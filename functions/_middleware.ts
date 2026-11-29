@@ -3,7 +3,7 @@ import { browserHeaders } from '../src/lib/browser-security.mjs';
 import documentCsp from './api/_generated/document-csp.json';
 
 const BEACON_STAGE1_HEADER =
-  'EFMSQ 1 OXQMD. RDMSYQZF AZQ = FDUMP. ZQJF OXGQ TUPPQZ MF /euszmxe/nqmoaz-omdp.bzs (OTQOW YQFMPMFM RUDEF); hint="caesar-shift=channels*4"';
+  'EFMSQ 1 OXQMD. RDMSYQZF AZQ = FDUMP. ZQJF OXGQ TUPPQZ MF /euszmxe/nqmoaz-omdp.bzs (OTQOW YQFMPMFM RUDEF); hint="caesar-shift=channels*3"';
 
 /** 统计直接访问，并为经过 Functions 的页面和接口补响应头。 */
 export const onRequest: PagesFunction<PageviewEnv> = async (context) => {

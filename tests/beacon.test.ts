@@ -366,7 +366,7 @@ describe('BEACON 前端无 innerHTML 渲染与全站埋点结构校验', () => {
       request: new Request('https://northcedar.top/posts/monitor-progress/'),
       next: async () => new Response('<html></html>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } }),
     } as never);
-    expect(targetRes.headers.get('X-Beacon-Signal')).toContain('caesar-shift=channels*4');
+    expect(targetRes.headers.get('X-Beacon-Signal')).toContain('caesar-shift=channels*3');
 
     const otherRes = await middlewareOnRequest({
       request: new Request('https://northcedar.top/about/'),
