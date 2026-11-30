@@ -18,7 +18,7 @@ coverAlt: 雪松绿色桌面上的笔记本电脑与贴着索引的编程笔记
 inputs = input("请输入多个整数，用空格隔开：")
 
 # split()按空格切分成列表，map()将每一个元素转换成int
-a, b, c = map(int, input.split())
+a, b, c = map(int, inputs.split())
 
 print(f"a={a}, b={b}, c={c}")
 ```
@@ -30,7 +30,7 @@ try:
     num = int(input("请输入一个整数："))
     print(f"输入的数字是{num}")
 except ValueError:
-    ptint("输入有误！请输入纯数字，且不包含小数")
+    print("输入有误！请输入纯数字，且不包含小数")
 ```
 
 
@@ -57,7 +57,7 @@ except ValueError:
 ## range语句
 1.range(num) 是从0开始到num-1结束。如range(5)取得的数据是:[0,1,2,3,4]
 
-2.rnage(num1,num2) 是从num1开始到num2-1结束
+2.range(num1,num2) 是从num1开始到num2-1结束
 
 3.range(num1,num2,step) 是从num1开始到num2-1结束,数字之间以step为步长。如range(5,10,2)取得的数据是:[5,7,9]
   eg:
@@ -149,7 +149,7 @@ print(my_list)   # 结果：[4, 2, 3],反向下标自己去敲
 eg:
 ```python
 mylist = ["northcedar", "website", "cool"]
-mtlist.insert(1, "python")
+mylist.insert(1, "python")
 print(f"列表插入元素后，结果是：{mylist}")  # 结果是["northcedar", "python", "website", "cool"]
 ```
 
@@ -176,7 +176,7 @@ eg:
 # 方法1：
 mylist = [4, 5, 6]
 del mylist[2]
-print(f"删除后的结果是：{mylist}")    #结果是[4, 6]
+print(f"删除后的结果是：{mylist}")    #结果是[4, 5]
 
 # 方法2：
 mylist = [4, 5, 6]

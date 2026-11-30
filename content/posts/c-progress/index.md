@@ -46,7 +46,7 @@ int main(int argc, char const **argv)
 ### 声明结构的形式
 
 ```c
-strcut point {
+struct point {
 
     int x;
 
@@ -132,7 +132,7 @@ int main(int argc, char const **argv) {
 
 - 和数组不同，结构变量的名字并不是结构变量的地址，必须使用&运算符
 
-- struc date \*pDate = &today;
+- struct date \*pDate = &today;
 
 ### 结构作为函数参数
 
@@ -158,7 +158,7 @@ int main(int argc, char const **argv) {
     struct date today, tomorrow;
 
     printf("Enter today's date (mm dd yyyy): ");
-    scanf("%i %i %i", &today.month, &today.day, &today.year);   // &的优先级高于.
+    scanf("%i %i %i", &today.month, &today.day, &today.year);   // .的优先级高于&，所以等价于 &(today.month)
 
     if (today.day != numberOfDays(today)) {
         tomorrow.day = today.day + 1;
@@ -664,7 +664,7 @@ typedef struct {
 Array array_create(int init_size);
 void array_free(Array *a);
 int array_size(const Array *a);
-int *array_at(Array *a, int more_size);
+int *array_at(Array *a, int index);
 void array_inflate(Array *a, int more_size);
 
 #endif    // 和一、二两行合起来叫“头文件卫士（Include Guards）”
@@ -672,15 +672,15 @@ void array_inflate(Array *a, int more_size);
 
 注：为什么 C 语言要自己写头文件（.h）
 
-- 为了跨文件共享代码，实现“接口（声明）与实现分离
+- 为了跨文件共享代码，实现“接口（声明）与实现分离”
 
-- 防止编译报错：C 语言单文件编译，如果 \`main.c\` 要调用 \`array.c\` 里的函数，编译器必须先认识它
+- 防止编译报错：C 语言单文件编译，如果 `main.c` 要调用 `array.c` 里的函数，编译器必须先认识它
 
-- 避免重复抄写：把结构体定义和函数声明（只有分号，没大括号）统一放进 \`.h\` 里。谁想用，直接 \`#include "array.h"\` 即可
+- 避免重复抄写：把结构体定义和函数声明（只有分号，没大括号）统一放进 `.h` 里。谁想用，直接 `#include "array.h"` 即可
 
-- 隐藏细节：\`.h\` 只有“长什么样”，具体的“怎么干活”写在对外的 \`.c\` 文件里
+- 隐藏细节：`.h` 只有“长什么样”，具体的“怎么干活”写在对外的 `.c` 文件里
 
-- 比喻：\`.h\` 是\*\*菜单\*\*（告诉别人有啥功能），\`.c\` 是\*\*后厨\*\*（真正炒菜的地方）。顾客（其他文件）看菜单点菜就行，不需要进后厨
+- 比喻：`.h` 是**菜单**（告诉别人有啥功能），`.c` 是**后厨**（真正炒菜的地方）。顾客（其他文件）看菜单点菜就行，不需要进后厨
 
 ```c
 #include "array.h"    // 双引号是给你自己写的头文件用的
@@ -738,7 +738,7 @@ void array_set(Array *a, int index, int value)
 void array_inflate(Array *a, int more_size)
 {
     int *p = (int*)malloc(sizeof(int) * (a->size + more_size));
-    int i;
+    // int i;
     // for (i = 0; i < a->size; i++) {
     //     p[i] = a->array[i];
     // }
