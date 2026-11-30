@@ -14,7 +14,7 @@ coverAlt: 我超喜欢这个白底红绿灯终端
 ```c
 #include <stdio.h>
 
-int main(int argc, char const *argv[])
+int main(int argc, char const **argv)
 {
     struct date {
         int month;
@@ -634,3 +634,156 @@ int main() {
 ```
 
 上面这个程序比设两个普通变量省内存
+
+## 可变数组
+
+那我们想要自己写一个可变数组需要写哪些函数呢
+
+- Array array_create(int init_size);    // 用来创建一个数组
+
+- void array_free(Array \*a);    // 用来回收这个数组的空间
+
+- int array_size(const Array \*a);    // 告诉我们现在这个数组里有多少个单元可以用
+
+- int \*array_at(Array \*a, int index);    // 访问数组里的某个单元
+
+- void array_inflate(Array \*a, int more_size);   // 让这个数组长大
+
+### 如何实现
+
+```c
+// 头文件写法 通常保存为array.h
+#ifndef _ARRAY_H_   // 意思是“如果没定义过”
+#define _ARRAY_H_   // 定义
+
+typedef struct {
+    int *array;
+    int size;
+} Array;
+
+Array array_create(int init_size);
+void array_free(Array *a);
+int array_size(const Array *a);
+int *array_at(Array *a, int more_size);
+void array_inflate(Array *a, int more_size);
+
+#endif    // 和一、二两行合起来叫“头文件卫士（Include Guards）”
+```
+
+注：为什么 C 语言要自己写头文件（.h）
+
+- 为了跨文件共享代码，实现“接口（声明）与实现分离
+
+- 防止编译报错：C 语言单文件编译，如果 \`main.c\` 要调用 \`array.c\` 里的函数，编译器必须先认识它
+
+- 避免重复抄写：把结构体定义和函数声明（只有分号，没大括号）统一放进 \`.h\` 里。谁想用，直接 \`#include "array.h"\` 即可
+
+- 隐藏细节：\`.h\` 只有“长什么样”，具体的“怎么干活”写在对外的 \`.c\` 文件里
+
+- 比喻：\`.h\` 是\*\*菜单\*\*（告诉别人有啥功能），\`.c\` 是\*\*后厨\*\*（真正炒菜的地方）。顾客（其他文件）看菜单点菜就行，不需要进后厨
+
+```c
+#include "array.h"    // 双引号是给你自己写的头文件用的
+#include <stdlib.h>   // 尖括号是给系统自带的标准库用的
+#include <stdio.h>
+#include <string.h>
+#define BLOCK_SIZE 20
+// 因为用到了memcpy所以要加#include <string.h>，用到谁，才写谁的头文件
+
+// typedef struct {
+//     int *array;
+//     int size;
+// } Array;
+
+Array array_create(int init_size)
+{
+    Array a;
+    a.size = init_size;
+    a.array = (int*)malloc(sizeof(int) * a.size);
+    return a;
+}
+void array_free(Array *a)
+{
+    free(a->array);
+    a->array = NULL;   // 防止调用两次array_free而出错，在c语言入门中讲过，free(0)和free(NULL)是无害的，不执行
+    a->size = 0;
+}
+
+// 封装，把a->size保护起来了
+int array_size(const Array *a)
+{
+    return a->size;
+}
+
+int *array_at(Array *a, int index)   //  为什么返回指针而不是int呢，下面会说
+{
+    if(index >= a->size) {
+        array_inflate(a, (index/BLOCK_SIZE+1)*BLOCK_SIZE-a->size);
+    }
+    return &(a->array[index]);
+}
+
+/*
+int array_get(const Array *a, int index)
+{
+    return a->array[index];
+}
+
+void array_set(Array *a, int index, int value)
+{
+    a->array[index] = value;
+}
+*/
+
+void array_inflate(Array *a, int more_size)
+{
+    int *p = (int*)malloc(sizeof(int) * (a->size + more_size));
+    int i;
+    // for (i = 0; i < a->size; i++) {
+    //     p[i] = a->array[i];
+    // }
+    memcpy(p, a->array, a->size * sizeof(int)); // 这行用来代替上面的for循环，这个函数后面会讲
+    free(a->array);
+    a->array = p;   // 让这个指针指向p
+    a->size += more_size;
+}
+
+int main(int argc, char const **argv)
+{
+    Array a = array_create(100);
+    printf("%d\n", array_size(&a));
+    // 为什么不直接printf("%d\n", a.size);呢，因为之后程序随着版本改进，可能a.size不能直接给，而这个函数把内部细节保护起来了，不知道函数里面怎么实现的
+
+    *array_at(&a, 0) = 10;   // 因为返回的是指针所以我们可以让他直接做左值进行赋值
+    printf("%d\n", *array_at(&a, 0));   // 因为是指针所以还要*
+    // 如果不习惯这两句的写法可以看上面get和set函数
+
+    int number = 0, cnt = 0;
+    while (number != -1) {
+        scanf("%d", &number);
+        if(number != -1)
+            *array_at(&a, cnt++) = number;
+    }
+    array_free(&a); 
+
+    return 0;
+}
+```
+
+### memcpy 函数
+
+memcpy 的作用是直接在内存层面进行数据的批量拷贝，它的运行速度通常比 for 循环一个一个赋值要快得多。
+
+它的标准定义如下：
+
+void \*memcpy(void \*dest, const void \*src, size_t n);
+
+- dest（目标地址）：数据要拷贝到哪里去。在上面代码中，新申请的内存地址是 p，所以填 p。
+
+- src（源地址）：数据从哪里来。在上面代码中，旧数据存放在 a->array，所以填 a->array。
+
+- n（字节数）：这是最容易出错的地方。它要求填入的是一共要拷贝多少个字节（Byte），而不是多少个元素。
+
+  &#32;&#32;&#32;&#32;所以总字节数必须是：a->size \* sizeof(int)
+
+memcpy 的思维是：“从旧地址开始，直接截取 N 个字节长度的数据，原封不动地贴到新地址去”。
