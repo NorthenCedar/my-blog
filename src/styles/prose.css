@@ -182,6 +182,12 @@ html.pt-reveal .prose > :nth-child(n + 9) {
 .astro-code .line {
   display: inline;
 }
+/* 亮暗点击切换时随主题平滑变色；拖动果冻软条时由 html.theme-previewing 自动关闭过渡并逐帧插值。 */
+@media (prefers-reduced-motion: no-preference) {
+  .astro-code span {
+    transition: color 360ms var(--ease-glass);
+  }
+}
 
 /* 代码块工具栏由文章页脚本注入。无 JavaScript 时展示完整代码。 */
 .code-holder {

@@ -294,21 +294,21 @@ html.theme-previewing *::after {
   --code-rule: #333333;    /* 工具栏与代码块之间的分隔线（装饰线） */
   --code-btn-line: #4a4a4a;
   --code-btn-bg: #242424;
-  --code-keyword: #6fcf8f;     /* 兜底关键字及折叠/聚焦强调色；对 --code-bg 实测 10.11:1 */
-  --code-comment: #828b9a;     /* 注释：Cursor 冷灰斜体（对 --code-bg 5.62:1） */
-  --code-control: #f27482;     /* 控制流 if/for/return 与预处理 #include/#define：Cursor 玫瑰珊瑚红（6.98:1） */
-  --code-type: #ec7c73;        /* 基础类型 int/char/void、修饰符 static/const 与 NULL：Cursor 暖珊瑚红（7.08:1） */
-  --code-entity-type: #79b8ff; /* 自定义类型/结构体名/类名：Cursor 钴海蓝（9.30:1） */
-  --code-func: #f09a59;        /* 函数名与调用 main/printf/malloc：Cursor 焦糖琥珀橙（8.71:1） */
-  --code-string: #b392f0;      /* 字符串、字符常量与 <stdlib.h>/"array.h"：Cursor 薰衣草紫（7.62:1） */
-  --code-escape: #d2b4ff;      /* 字符串转义 \n/\0：浅丁香紫（10.77:1） */
-  --code-number: #e879b9;      /* 数字字面量与进制后缀 0/100/0x64：Cursor 莓果品红（7.23:1） */
-  --code-macro: #6cc7e8;       /* 宏与全大写常量：冰青蓝（10.09:1） */
-  --code-var: #79b8ff;         /* 结构体成员/属性与格式占位符 %d：Cursor 钴海蓝（9.30:1） */
-  --code-param: #d8dee9;       /* 函数形参 init_size/argc/argv：Cursor 柔白斜体（14.29:1） */
-  --code-operator: #d0d6df;    /* 运算符 =/+/-/&/>/?：冷银白（13.21:1） */
-  --code-punct: #9aa3b2;       /* 标点括号 { } ( ) ; ,：冷灰（7.59:1） */
-  --code-link: #f09a59;        /* 代码内链接：焦糖琥珀橙（8.71:1） */
+  --code-keyword: #6fcf8f;     /* 亮色兜底关键字与折叠/聚焦强调色；对 --code-bg 实测 10.11:1 */
+  --code-comment: #828b9a;     /* 注释：冷灰斜体，亮暗一致（5.62:1） */
+  --code-control: #4fd18b;     /* 亮色控制流 if/for/return 与预处理 #include/#define：清翠亮绿（9.95:1） */
+  --code-type: #64c8ff;        /* 亮色基础类型 int/char/void、修饰符 static/const 与 NULL：天蓝（10.34:1） */
+  --code-entity-type: #5ce0c4; /* 亮色自定义类型/结构体名/类名：清透青绿（11.87:1） */
+  --code-func: #f7dc6f;        /* 亮色函数名与调用 main/printf/malloc：亮黄（14.18:1） */
+  --code-string: #cfa8ff;      /* 亮色字符串、字符常量与 <stdio.h>：浅紫（9.83:1） */
+  --code-escape: #ffe680;      /* 亮色字符串转义 \n/\0：柔亮金黄（15.52:1） */
+  --code-number: #ff9ebc;      /* 亮色数字字面量与进制后缀 0/100/0x64：亮浅桃粉（9.99:1） */
+  --code-macro: #6fe7ff;       /* 亮色宏与全大写常量：亮青（13.38:1） */
+  --code-var: #80d4ff;         /* 亮色结构体成员/属性与格式占位符 %d：亮冰天蓝（11.75:1） */
+  --code-param: #d8dee9;       /* 函数形参 init_size/argc/argv：柔白斜体，亮暗一致（14.29:1） */
+  --code-operator: #dce2eb;    /* 亮色运算符 =/+/-/&/>/?：亮冷银白（14.82:1） */
+  --code-punct: #a4adb8;       /* 亮色标点括号 { } ( ) ; ,：明快冷灰（8.50:1） */
+  --code-link: #f7dc6f;        /* 亮色代码内链接：亮黄（14.18:1） */
 
   /* 光标 token 不在这里：它们在 src/styles/cursors.css（**构建期生成**，因为 URL 必须带图片内容指纹，
      否则改了图浏览器还会用缓存里的旧光标 —— 站主 2026-09-26 就撞上过这个）。
@@ -782,7 +782,19 @@ html.dark {
     0 1px 2px #00000040,
     0 8px 28px -12px #00000080;
   --code-inline-bg: #242424;  /* 行内代码底（1.27:1）★ 原值沿用，换黑底后仍能辨出 */
-  --code-keyword: #ff9b4a;    /* 暗色代码块关键词橙（对 --code-bg #0e0e0e 实测 9.23:1），两档纯 hex 自动接入 theme-preview color-mix 连续插值 */
+  --code-keyword: #ff9b4a;    /* 暗色代码块兜底关键词亮橙（对 --code-bg #0e0e0e 实测 9.23:1），以下全纯 hex 自动接入 theme-preview 连续插值 */
+  --code-control: #ff9b4a;    /* 暗色控制流与预处理：原深色模式亮橙（9.23:1） */
+  --code-type: #5c9cf5;       /* 暗色基础类型与修饰符：钴海蓝（6.92:1） */
+  --code-entity-type: #4cb2c9;/* 暗色自定义类型/结构体名：深海青蓝（7.83:1） */
+  --code-func: #ff6e7a;       /* 暗色函数名与调用：亮珊瑚红，不发暗（7.14:1） */
+  --code-string: #a982e8;     /* 暗色字符串与头文件：薰衣草紫（6.48:1） */
+  --code-escape: #ffb870;     /* 暗色字符串转义：暖亮橙金（11.35:1） */
+  --code-number: #f56991;     /* 暗色数字字面量：亮莓红（6.72:1） */
+  --code-macro: #54a8e8;      /* 暗色宏与全大写常量：深电光蓝（7.49:1） */
+  --code-var: #7ea8f8;        /* 暗色属性成员与格式占位符：柔钴蓝（8.13:1） */
+  --code-operator: #c8d0dc;   /* 暗色运算符：柔冷银白（12.42:1） */
+  --code-punct: #919aa8;      /* 暗色标点括号：沉静冷灰（6.79:1） */
+  --code-link: #ff9b4a;       /* 暗色代码内链接：亮橙（9.23:1） */
   --signal-text: #eba55f;     /* HUD 橙字（**9.44:1**）★ 与新accent 同族，不再是"另一个橙" */
   --ink-motif: #ffb570;       /* 墨滴母题墨色（**11.33:1**）★ 原浅绿 #8fe0b0，同 --accent-ink */
   --deco-identity-ink: #f2f4f108; /* 身份舱水印：深底上用浅字 @ 3%（原 --ink @ 6%） */

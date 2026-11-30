@@ -306,5 +306,34 @@ describe('亮暗过渡 · 暗色代码块关键词橙色与连续插值', () => 
 
     const prose = strip(read('src/styles/prose.css'));
     expect(prose).toMatch(/\.astro-code\s*\{[^}]*--astro-code-token-keyword\s*:\s*var\(--code-keyword\)/);
+
+    // 其余多色语法 token 同样在 :root 与 html.dark 成对声明为纯 6 位 hex，保证 theme-preview 拖动时逐帧连续插值，且亮/中/暗三点均 ≥ 4.5
+    const dualTokens = [
+      '--code-control',
+      '--code-type',
+      '--code-entity-type',
+      '--code-func',
+      '--code-string',
+      '--code-escape',
+      '--code-number',
+      '--code-macro',
+      '--code-var',
+      '--code-operator',
+      '--code-punct',
+      '--code-link',
+    ];
+    for (const token of dualTokens) {
+      const re = new RegExp(`${token}\\s*:\\s*(#[0-9a-f]{6})\\s*;`, 'i');
+      const l = rootBlock.match(re)?.[1]?.toLowerCase();
+      const d = darkBlock.match(re)?.[1]?.toLowerCase();
+      expect(l, `:root 缺少纯 6 位 hex ${token}`).toMatch(/^#[0-9a-f]{6}$/);
+      expect(d, `html.dark 缺少纯 6 位 hex ${token}`).toMatch(/^#[0-9a-f]{6}$/);
+      expect(d, `${token} 亮暗档应区分色值以参与渐变`).not.toBe(l);
+      const midHex = '#' + [0, 1, 2].map((i) => Math.round((rgb(l!)[i] + rgb(d!)[i]) / 2).toString(16).padStart(2, '0')).join('');
+      for (const [label, hx] of [['亮色', l!], ['中点', midHex], ['暗色', d!]] as const) {
+        const [a, b] = [lum(hx), lum(codeBg!)].sort((x, y) => y - x);
+        expect((a + 0.05) / (b + 0.05), `${token} ${label}态在 --code-bg 上对比度必须 ≥ 4.5`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 });
