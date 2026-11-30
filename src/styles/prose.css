@@ -162,7 +162,8 @@ html.pt-reveal .prose > :nth-child(n + 9) {
   --astro-code-token-number: var(--code-number);
   --astro-code-token-macro: var(--code-macro);
   --astro-code-token-constant: var(--code-number);
-  --astro-code-token-parameter: var(--code-var);
+  --astro-code-token-property: var(--code-var);
+  --astro-code-token-parameter: var(--code-param);
   --astro-code-token-link: var(--code-link);
   padding: var(--sp-4) var(--sp-5);
   font-size: var(--fs-mono);

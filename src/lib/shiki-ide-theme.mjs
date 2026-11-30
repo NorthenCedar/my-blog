@@ -17,7 +17,7 @@ export const shikiIdeTheme = {
     {
       name: 'Comment',
       scope: ['comment', 'punctuation.definition.comment'],
-      settings: { foreground: 'var(--astro-code-token-comment)' },
+      settings: { foreground: 'var(--astro-code-token-comment)', fontStyle: 'italic' },
     },
     {
       name: 'Punctuation',
@@ -145,10 +145,14 @@ export const shikiIdeTheme = {
       settings: { foreground: 'var(--astro-code-token-escape)' },
     },
     {
-      name: 'Parameters, Properties, Attributes & Format Placeholders',
+      name: 'Function Parameters',
+      scope: ['variable.parameter'],
+      settings: { foreground: 'var(--astro-code-token-parameter)', fontStyle: 'italic' },
+    },
+    {
+      name: 'Properties, Attributes & Format Placeholders',
       scope: [
         'constant.other.placeholder',
-        'variable.parameter',
         'variable.other.property',
         'variable.other.member',
         'variable.other.object.property',
@@ -156,7 +160,7 @@ export const shikiIdeTheme = {
         'support.type.property-name',
         'entity.other.attribute-name',
       ],
-      settings: { foreground: 'var(--astro-code-token-parameter)' },
+      settings: { foreground: 'var(--astro-code-token-property)' },
     },
     {
       name: 'Links',
