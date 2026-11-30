@@ -294,7 +294,20 @@ html.theme-previewing *::after {
   --code-rule: #333333;    /* 工具栏与代码块之间的分隔线（装饰线） */
   --code-btn-line: #4a4a4a;
   --code-btn-bg: #242424;
-  --code-keyword: #6fcf8f; /* 代码里唯一的强调色；对 --code-bg 实测 10.11:1（旧橙 #ff8a66 是 8.35） */
+  --code-keyword: #6fcf8f;     /* 兜底关键字及折叠/聚焦强调色；对 --code-bg 实测 10.11:1 */
+  --code-comment: #6a9955;     /* 注释：森林绿（对 --code-bg 5.62:1） */
+  --code-control: #c586c0;     /* 控制流 if/for/return 与预处理 #include/#define：紫粉（6.96:1） */
+  --code-type: #569cd6;        /* 基础类型 int/char/void、修饰符 static/const 与 NULL：天蓝（6.72:1） */
+  --code-entity-type: #4ec9b0; /* 自定义类型/类名/结构体名：青绿（9.94:1） */
+  --code-func: #dcdcaa;        /* 函数名与调用 main/printf/scanf：暖黄（13.62:1） */
+  --code-string: #ce9178;      /* 字符串、字符常量与 <stdio.h>：暖陶橙（7.51:1） */
+  --code-escape: #d7ba7d;      /* 字符串转义 \n/\0：亮金黄（10.52:1） */
+  --code-number: #b5cea8;      /* 数字字面量与进制后缀：薄荷浅绿（11.63:1） */
+  --code-macro: #4fc1ff;       /* 宏与全大写常量：亮青蓝（10.22:1） */
+  --code-var: #9cdcfe;         /* 参数、属性与格式化占位符 %d：淡冰蓝（12.71:1） */
+  --code-operator: #d4d4d4;    /* 运算符 =/+/-/&/>/?：柔和银白（13.11:1） */
+  --code-punct: #a0a0a0;       /* 标点括号 { } ( ) ; ,：中性灰（7.34:1） */
+  --code-link: #ff8a66;        /* 代码内链接：暖珊瑚橙（8.35:1） */
 
   /* 光标 token 不在这里：它们在 src/styles/cursors.css（**构建期生成**，因为 URL 必须带图片内容指纹，
      否则改了图浏览器还会用缓存里的旧光标 —— 站主 2026-09-26 就撞上过这个）。

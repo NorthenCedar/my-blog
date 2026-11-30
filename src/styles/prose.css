@@ -142,31 +142,31 @@ html.pt-reveal .prose > :nth-child(n + 9) {
   white-space: nowrap;
 }
 
-/* ---------- 代码块（阶段 2 决策：黑底白字）----------
-   选择器与变量名以 Shiki 的真实输出为准，实测于 astro 7.3.5 + shikiConfig.theme='css-variables'：
-   <pre class="astro-code css-variables"
-        style="background-color:var(--astro-code-background);color:var(--astro-code-foreground); overflow-x: auto;"
-        tabindex="0" data-language="bash">
-   因为底色与前景色是内联样式引用的变量，所以改的是变量本身，不需要 !important。 */
+/* ---------- 代码块（黑底 IDE 级多色语法高亮）----------
+   自定义 Shiki 主题（src/lib/shiki-ide-theme.mjs）全部输出 var(--astro-code-*) 引用，
+   实际色值统一由 tokens.css 托管，既守住正文样式白名单，也满足全站对比度下限（≥ 4.5:1）。 */
 .astro-code {
   --astro-code-background: var(--code-bg);
   --astro-code-foreground: var(--code-fg);
-  /* 代码高亮只用一个强调色（关键词），其余靠灰阶 —— 与全站"一支墨 + 一个信号色"一致。
-     对 #0e0e0e 的实测对比度（scripts 复算，非估计）：
-     comment #8a8a8a 5.59 / punctuation #b4b4b4 9.31 / string #e8e8e8 15.76 /
-     keyword #ff8a66 8.35 / function #ffffff 19.3 / constant #dedede 14.35 —— 全部 ≥ 4.5。 */
-  --astro-code-token-comment: #8a8a8a;
-  --astro-code-token-punctuation: #b4b4b4;
-  --astro-code-token-string: #e8e8e8;
-  --astro-code-token-string-expression: #e8e8e8;
+  --astro-code-token-comment: var(--code-comment);
+  --astro-code-token-punctuation: var(--code-punct);
+  --astro-code-token-operator: var(--code-operator);
+  --astro-code-token-string: var(--code-string);
+  --astro-code-token-string-expression: var(--code-string);
+  --astro-code-token-escape: var(--code-escape);
   --astro-code-token-keyword: var(--code-keyword);
-  --astro-code-token-function: #ffffff;
-  --astro-code-token-constant: #dedede;
-  --astro-code-token-parameter: #dedede;
-  --astro-code-token-link: #ff8a66;
+  --astro-code-token-control: var(--code-control);
+  --astro-code-token-type: var(--code-type);
+  --astro-code-token-entity-type: var(--code-entity-type);
+  --astro-code-token-function: var(--code-func);
+  --astro-code-token-number: var(--code-number);
+  --astro-code-token-macro: var(--code-macro);
+  --astro-code-token-constant: var(--code-number);
+  --astro-code-token-parameter: var(--code-var);
+  --astro-code-token-link: var(--code-link);
   padding: var(--sp-4) var(--sp-5);
   font-size: var(--fs-mono);
-  line-height: 1.72;
+  line-height: 1.5;
   border-radius: 0;
   overflow-wrap: normal;
 }
@@ -176,8 +176,10 @@ html.pt-reveal .prose > :nth-child(n + 9) {
   padding: 0;
   overflow-wrap: normal;
 }
+/* Shiki 在 <pre><code> 的每个 .line 之间已输出真实换行符 \n；
+   若把 .line 设为 display: block 会额外撑出一整行空白，保持默认行内即可。 */
 .astro-code .line {
-  display: block;
+  display: inline;
 }
 
 /* 代码块工具栏由文章页脚本注入。无 JavaScript 时展示完整代码。 */

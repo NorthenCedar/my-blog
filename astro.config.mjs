@@ -8,6 +8,7 @@ import { isolateDraftMarkdown } from './src/lib/markdown-drafts.mjs';
 import { markdownContentPolicy } from './src/lib/markdown-content-policy.mjs';
 import { withPreservedIndent } from './src/lib/markdown-preserve-indent.mjs';
 import { withAudioMarkup } from './src/lib/markdown-audio.mjs';
+import { shikiIdeTheme } from './src/lib/shiki-ide-theme.mjs';
 import { satteri } from '@astrojs/markdown-satteri';
 
 /* ★★ 2026-11-13：Vite 依赖预打包缓存按进程分工目录，禁止互相覆写。
@@ -34,9 +35,8 @@ export default defineConfig({
     sitemap({ filter: page => !['/account/', '/avatar-sources/', '/write/', '/my-avatar', '/beacon/'].includes(new URL(page).pathname) }),
   ],
   markdown: {
-    // 用 CSS 变量接管代码块配色（design-spec.md：黑底白字），
-    // 这样 Shiki 输出的是变量引用，我们能在 prose.css 里覆盖，不必写自定义主题 JSON。
-    shikiConfig: { theme: 'css-variables' },
+    // 编译器/IDE 级多色主题，全部输出为 var(--astro-code-*) 变量，由 tokens.css 与 prose.css 统一托管。
+    shikiConfig: { theme: shikiIdeTheme },
     // ★ 2026-11-04：保住段落续行的行首缩进。CommonMark 在**解析阶段**就把续行开头的
     //   空格当缩进吃掉了（mdast 里已经查不到），所以只能包一层处理器、在喂给解析器
     //   之前把行首 1–3 个空格换成不换行空格；换行本身由 prose.css 的 pre-wrap 保住。

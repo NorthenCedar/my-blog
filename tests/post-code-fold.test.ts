@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
 import { expect, it, vi } from 'vitest';
 
@@ -68,4 +69,20 @@ it('文章长代码默认露出六行，能展开和收回，复制仍包含全�
     await win.happyDOM.close();
     vi.unstubAllGlobals();
   }
+});
+
+it('代码块行距不再被 .line display:block 翻倍，且产物 C 代码按 IDE 作用域分色', () => {
+  const prose = readFileSync('src/styles/prose.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, ' ');
+  expect(prose, '.astro-code .line 不得设为 display:block，否则会与 Shiki 换行符叠出双倍行距')
+    .not.toMatch(/\.astro-code\s+\.line\s*\{[^}]*display\s*:\s*block/);
+  expect(prose).toMatch(/\.astro-code\s*\{[^}]*line-height\s*:\s*1\.5\b/);
+
+  if (!existsSync('dist/posts/my-c-note/index.html')) return;
+  const html = readFileSync('dist/posts/my-c-note/index.html', 'utf8');
+  expect(html, '控制流/预处理应使用 --astro-code-token-control').toContain('var(--astro-code-token-control)');
+  expect(html, '基础类型与修饰符应使用 --astro-code-token-type').toContain('var(--astro-code-token-type)');
+  expect(html, '函数名应使用 --astro-code-token-function').toContain('var(--astro-code-token-function)');
+  expect(html, '字符串与头文件应使用 --astro-code-token-string').toContain('var(--astro-code-token-string)');
+  expect(html, '数字字面量应使用 --astro-code-token-number').toContain('var(--astro-code-token-number)');
+  expect(html, '注释应使用 --astro-code-token-comment').toContain('var(--astro-code-token-comment)');
 });
