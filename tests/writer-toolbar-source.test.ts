@@ -33,9 +33,9 @@ function mount(raw: string) {
 
 afterEach(() => { vi.restoreAllMocks(); });
 
-it('段落格式是三个按钮，不再是下拉选项', () => {
+it('段落格式是四个按钮，不再是下拉选项', () => {
   const { host, editor, find } = mount('甲');
-  for (const label of ['正文', '章节标题', '小标题']) expect(find(label), `少了「${label}」按钮`).toBeTruthy();
+  for (const label of ['正文', '章节标题', '小标题', '三级标题']) expect(find(label), `少了「${label}」按钮`).toBeTruthy();
   expect(host.querySelector('select.writer-block-type'), '段落格式还是下拉选项').toBeNull();
   const group = find('章节标题')!.parentElement!;
   expect(group.getAttribute('aria-label')).toBe('段落格式');
@@ -56,7 +56,7 @@ it('源码模式下格式按钮仍然可用，直接改写 Markdown', () => {
   editor.destroy();
 });
 
-it('源码模式下正文 / 章节标题 / 小标题互转', () => {
+it('源码模式下正文 / 章节标题 / 小标题 / 三级标题互转', () => {
   stubExecCommand();
   const { editor, find, area } = mount('一行标题');
   find('Markdown 源码')!.click();
@@ -66,6 +66,8 @@ it('源码模式下正文 / 章节标题 / 小标题互转', () => {
   expect(area.value).toBe('## 一行标题');
   find('小标题')!.click();
   expect(area.value).toBe('### 一行标题');
+  find('三级标题')!.click();
+  expect(area.value).toBe('#### 一行标题');
   find('正文')!.click();
   expect(area.value).toBe('一行标题');
   editor.destroy();

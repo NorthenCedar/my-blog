@@ -109,7 +109,7 @@ const shareCover = !entry.data.draft && entry.data.cover ? `/post-covers/${meta.
   @media (prefers-reduced-motion: no-preference) {
     :global(html:has(body.post-plate)) { scroll-behavior: smooth; }
   }
-  :global(body.post-plate .prose :is(h2,h3)) { scroll-margin-top: var(--sp-6); }
+  :global(body.post-plate .prose :is(h2,h3,h4)) { scroll-margin-top: var(--sp-6); }
   /* 页头版心收成 --measure，与正文列对齐（站主拍板 D）—— 避免 1440 下那条下缘实线横跨 1312px。
      四角定位点与页头内边距由外壳的 .pagehead 提供（内页外壳基础设施，各页复用）。 */
   .pagehead {

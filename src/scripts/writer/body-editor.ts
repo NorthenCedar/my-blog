@@ -77,14 +77,15 @@ export function mountWriterBody(host:HTMLElement,initial:string,options:Options)
   const bulletButton=button('圆点',()=>{if(sourceMode)editSourceBullet();else run(wrapInList(schema.nodes.bullet_list));});
   bulletButton.title='给选中的每一行加上「- 」圆点；整段都有圆点时再次点击取消';bulletButton.addEventListener('mousedown',event=>event.preventDefault());codeTools.append(bulletButton);
   modes.append(visualButton,sourceButton);host.append(el('p','正文','writer-body-label'),modes,note,codeTools,toolbar,visual,source);
-  /* 站主 2026-11-16：段落格式不再用下拉选项，正文 / 章节标题 / 小标题各给一个按钮，
+  /* 站主 2026-11-16：段落格式不再用下拉选项，正文 / 章节标题 / 小标题 / 三级标题各给一个按钮，
      可视化与 Markdown 源码两种模式都点得到（源码模式走 source-format 的纯函数）。 */
-  const blockButtons:{level:0|2|3;button:HTMLButtonElement}[]=[];
+  const blockFormat=(level:0|2|3|4):SourceFormat=>level===0?'h0':level===2?'h2':level===3?'h3':'h4';
+  const blockButtons:{level:0|2|3|4;button:HTMLButtonElement}[]=[];
   const blockGroup=el('div','','writer-block-group');
   blockGroup.setAttribute('role','group');blockGroup.setAttribute('aria-label','段落格式');
-  for(const [level,label]of [[0,'正文'],[2,'章节标题'],[3,'小标题']] as const){
+  for(const [level,label]of [[0,'正文'],[2,'章节标题'],[3,'小标题'],[4,'三级标题']] as const){
     const control=button(label,()=>{
-      if(sourceMode){editSourceFormat(level===0?'h0':level===2?'h2':'h3');return;}
+      if(sourceMode){editSourceFormat(blockFormat(level));return;}
       run(setBlockType(level===0?schema.nodes.paragraph:schema.nodes.heading,level===0?undefined:{level}));
     });
     control.title=level===0?'设为正文段落（去掉标题）':`设为${label}，会进入本文目录`;
@@ -255,7 +256,7 @@ export function mountWriterBody(host:HTMLElement,initial:string,options:Options)
     const level=$from.parent=== $to.parent&&$from.parent.type===schema.nodes.heading?Number($from.parent.attrs.level):0;
     // 源码模式没有编辑器状态可问，直接问那几行 Markdown 的写法。
     const marks=sourceMode?sourceFormatActive(source.value,source.selectionStart,source.selectionEnd):null;
-    for(const entry of blockButtons)entry.button.setAttribute('aria-pressed',String(sourceMode?marks?.[entry.level===0?'h0':entry.level===2?'h2':'h3']??false:level===entry.level));
+    for(const entry of blockButtons)entry.button.setAttribute('aria-pressed',String(sourceMode?marks?.[blockFormat(entry.level)]??false:level===entry.level));
     codeButton.disabled=!sourceMode&&!codeBlockCommand(preferredLanguage)(state);codeButton.setAttribute('aria-pressed',String(!sourceMode&&inCode));
     const current=inCode?String($from.parent.attrs.params??'').split(/\s/)[0]||'text':preferredLanguage;
     if(!sourceMode)showLanguage(current);
@@ -280,7 +281,7 @@ export function mountWriterBody(host:HTMLElement,initial:string,options:Options)
     visualButton.disabled=!!issue;visualButton.setAttribute('aria-pressed',String(!sourceMode));sourceButton.setAttribute('aria-pressed',String(sourceMode));
     let frozen=0;view.state.doc.descendants(node=>{if(node.type===schema.nodes.raw_block)frozen++;});
     const hint=frozen?'表格与视频以只读小块保留（原文一个字节都不会改），要改它们请切到源码模式。':'';
-    note.textContent=(issue?`正文包含${issue}，请在源码模式编辑；原始内容会完整保留。`:hint+'选中正文后设置格式。代码块可直接输入或粘贴代码，Ctrl / ⌘ + Enter 继续正文；章节标题和小标题会进入本文目录。')+' Tab 缩进四个空格，Shift+Tab 减少缩进。';
+    note.textContent=(issue?`正文包含${issue}，请在源码模式编辑；原始内容会完整保留。`:hint+'选中正文后设置格式。代码块可直接输入或粘贴代码，Ctrl / ⌘ + Enter 继续正文；章节标题、小标题和三级标题会进入本文目录。')+' Tab 缩进四个空格，Shift+Tab 减少缩进。';
   }
   function switchMode(next:boolean){
     if(next===sourceMode)return;

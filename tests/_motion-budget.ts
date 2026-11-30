@@ -12,7 +12,10 @@ export const NAVIGATION_UI_BOOT_BUDGET = 1024;
 // Base 共享 chunk 实测再增约 520 B（螺旋盘首屏闭包 63956 B、留言首屏 79954 B、文章全量 183158 B），由 2560 B 上调至 3072 B（+512 B），仍严控首屏不引入大型按需依赖。
 // 补齐方案 A（菜单展开/闲时/视口 IntersectionObserver 限流预取 + modulepreload 预热独享脚本）与方案 B 轻量版（10 分钟 LRU 会话缓存 + readyStyles 快路径 + 空闲预解析 DOM）后，
 // Base 共享 chunk 实测由 27567 B 增至 30400 B（+2833 B，零新增外部依赖）；螺旋盘首屏闭包 66789 B，按实测上调至 6144 B（留约 283 B 余量，所有按需引擎隔离门闩照旧）。
-export const NAVIGATION_FEEDBACK_BOOT_BUDGET = 6144;
+// 2026-11-30：补齐换页底层 4 项修复（真 AbortController 分级超时、防预取脏缓存污染、满 1s 慢加载历史占位与捕获阶段 popstate 回退拦截、超时重试循环），
+// Base 共享 chunk 实测由 30639 B 增至 33701 B（+3062 B，零新增外部依赖）；满 1s 经典小恐龙面板拆进独立按需模块 pt-wait-game.*.js（实测 5773 B，零进首屏静态闭包）。
+// 按实测净增上调至 9728 B（+3584 B，留言首屏 88576 vs 新上限 89600 B，所有按需引擎隔离门闩照旧）。
+export const NAVIGATION_FEEDBACK_BOOT_BUDGET = 9728;
 // 访问事件和页脚可见性控制的编译增量使用独立预算。
 export const PAGE_STATS_BOOT_BUDGET = 1024;
 // 只给评论和文章各自的并发归并、目录缓存、身份下拉按需挂载入口与邮件提醒表单/首登补绑计入新增开销
@@ -25,6 +28,9 @@ const SITE_MENU_BUDGET = 232 * 1024;
 // 同一模块覆盖页面内滚动区、顶层弹窗和横向滚动，实测约 3.8 KB。
 const INNER_SCROLLBAR_BUDGET = 4 * 1024;
 const INNER_SCROLLBAR = /[/\\]inner-scrollbar\.[^/\\]+\.js$/;
+// 慢加载等待面板与经典小恐龙小游戏（实测 5773 B）：满 1 秒或空闲预热才按需加载，不占首屏静态闭包。
+const PT_WAIT_GAME_BUDGET = 8 * 1024;
+const PT_WAIT_GAME = /[/\\]pt-wait-game\.[^/\\]+\.js$/;
 export const TECH_HEADING_BOOT_BUDGET = 768;
 const TECH_HEADING_BUDGET = 240 * 1024;
 
@@ -50,7 +56,7 @@ export const THEME_TOGGLE_BOOT_BUDGET = 5888;
 export const THEME_RENDERER_BUDGET = 480 * 1024;
 
 /** 全站共享的按需装置各有独立上限，从页面闭包中分开计量。 */
-const SITE_WIDE_LAZY = /[/\\](?:theme-toggle|inner-scrollbar)\.[^/\\]+\.js$/;
+const SITE_WIDE_LAZY = /[/\\](?:theme-toggle|inner-scrollbar|pt-wait-game)\.[^/\\]+\.js$/;
 export function siteWideLazyBytes(files: string[]): number {
   return files.filter((p) => SITE_WIDE_LAZY.test(p)).reduce((n, p) => n + statSync(p).size, 0);
 }
@@ -67,6 +73,10 @@ export function expectMotionStartup(page: string, budget: number) {
   expect(innerScrollbars, '站内滚动区共用一个滑块模块').toHaveLength(1);
   expect(initial.files.filter(path => INNER_SCROLLBAR.test(path)), '滑块按需加载').toEqual([]);
   expect(statSync(innerScrollbars[0]).size, '滑块模块超出独立预算').toBeLessThan(INNER_SCROLLBAR_BUDGET);
+  const waitGames = full.files.filter(path => PT_WAIT_GAME.test(path));
+  expect(waitGames, '慢加载小恐龙面板只拆一份全站按需模块').toHaveLength(1);
+  expect(initial.files.filter(path => PT_WAIT_GAME.test(path)), '慢加载小恐龙面板必须按需加载').toEqual([]);
+  expect(statSync(waitGames[0]).size, '慢加载小恐龙面板超出独立预算').toBeLessThan(PT_WAIT_GAME_BUDGET);
   expect(full.files.filter(isSiteMenuEntry), '原版导航有单独的按需入口').toHaveLength(1);
   expect(initial.files.filter(isSiteMenuEntry), '首屏不得静态加载原版导航').toEqual([]);
   expect(menuFiles.reduce((bytes, path) => bytes + statSync(path).size, 0), '原版导航及独占依赖超出预算')
@@ -86,7 +96,7 @@ export function expectMotionStartup(page: string, budget: number) {
     .toBeLessThan(MOTION_ENGINE_BUDGET);
   const html = readFileSync(page,'utf8');
   const preloads = [...html.matchAll(/<link\b[^>]*rel="modulepreload"[^>]*>/g)].map(m => m[0]).join('');
-  for (const path of [...engines, ...gsap, ...menuFiles, ...techFiles, ...innerScrollbars]) {
+  for (const path of [...engines, ...gsap, ...menuFiles, ...techFiles, ...innerScrollbars, ...waitGames]) {
     expect(preloads, '交互模块只能在操作意图后预热').not.toContain(path.split(/[/\\]/).at(-1)!);
   }
 }

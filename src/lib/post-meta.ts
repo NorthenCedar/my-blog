@@ -1,7 +1,7 @@
 import type { Tag } from '../tag-registry';
 import type { PostFrontmatter } from './schema';
 
-export type Heading = { depth: 2 | 3; text: string; id: string };
+export type Heading = { depth: 2 | 3 | 4; text: string; id: string };
 
 export type RawEntry = {
   id: string;
@@ -116,7 +116,7 @@ export function adjacentOf(posts: PostMeta[], slug: string): { prev?: PostMeta; 
 }
 
 /**
- * 从 Astro `render()` 的 headings 里挑出 h2/h3 做成目录条。
+ * 从 Astro `render()` 的 headings 里挑出 h2/h3/h4 做成目录条。
  *
  * **注意字段名**：Astro 的 `MarkdownHeading` 是 `{ depth, slug, text }` —— 没有 `id`。
  * 这里曾经写 `h.id`，于是每一条都取到 undefined，渲染成 `href="#undefined"`：
@@ -127,8 +127,8 @@ export function adjacentOf(posts: PostMeta[], slug: string): { prev?: PostMeta; 
  */
 export function headingTree(headings: { depth: number; text: string; slug?: string; id?: string }[]): Heading[] {
   return headings
-    .filter((h) => (h.depth === 2 || h.depth === 3) && (h.slug ?? h.id))
-    .map((h) => ({ depth: h.depth as 2 | 3, text: h.text, id: (h.slug ?? h.id)! }));
+    .filter((h) => (h.depth === 2 || h.depth === 3 || h.depth === 4) && (h.slug ?? h.id))
+    .map((h) => ({ depth: h.depth as 2 | 3 | 4, text: h.text, id: (h.slug ?? h.id)! }));
 }
 
 /** 契约 §3：URL 片段只允许小写字母、数字、单个连字符，长度 1–60。 */

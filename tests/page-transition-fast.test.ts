@@ -492,4 +492,161 @@ describe('换页过渡 · 即时覆盖、内存预取与长文分片', () => {
       await win.happyDOM.close();
     }
   });
+
+  it('后台预取 4.5s 超时即中止且不污染缓存；慢加载满 1s 出待命小恐龙，按浏览器回退键直接取消留在原页', async () => {
+    vi.useFakeTimers();
+    vi.resetModules();
+
+    const win = new Window({ url: 'https://northcedar.top/archive/' });
+    const doc = win.document;
+    doc.body.innerHTML = `
+      <main><a id="slow-link" href="/posts/pi-campus-router/">树莓派路由</a></main>
+      <div class="pt" data-transition aria-hidden="true"><div class="pt-ink"></div><div class="pt-word">北杉札记</div><div class="pt-scan"></div></div>
+    `;
+
+    const signals: AbortSignal[] = [];
+    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.signal) signals.push(init.signal);
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+      });
+    });
+
+    const pushSpy = vi.spyOn(win.history, 'pushState');
+    bindWindowTimersAndDom(win);
+    vi.stubGlobal('location', win.location);
+    vi.stubGlobal('history', win.history);
+    vi.stubGlobal('navigator', { onLine: true });
+    vi.stubGlobal('sessionStorage', win.sessionStorage);
+    vi.stubGlobal('DOMParser', win.DOMParser);
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+    vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '' }));
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => win.setTimeout(() => cb(performance.now()), 16));
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => win.clearTimeout(id));
+
+    try {
+      await import('../src/scripts/transition');
+
+      // 1. 悬停/按下触发预取，4.5s 超时自动 abort 并清理缓存，绝不污染下一次点击
+      const link = doc.getElementById('slow-link')!;
+      link.dispatchEvent(new win.Event('pointerdown', { bubbles: true }));
+      expect(signals).toHaveLength(1);
+      expect(signals[0].aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(4600);
+      expect(signals[0].aborted).toBe(true);
+
+      // 2. 正式点击进入弱网慢加载：重新发起第 2 次干净请求
+      const ac = new AbortController();
+      const prepEvent = Object.assign(new win.Event('astro:before-preparation', { cancelable: true }), {
+        from: new URL('https://northcedar.top/archive/'),
+        to: new URL('https://northcedar.top/posts/pi-campus-router/'),
+        direction: 'forward',
+        navigationType: 'push',
+        sourceElement: link,
+        newDocument: doc,
+        signal: ac.signal,
+        loader: async () => {},
+      });
+      doc.dispatchEvent(prepEvent);
+      const loadDone = (prepEvent.loader as () => Promise<void>)();
+      expect(signals).toHaveLength(2);
+
+      // 满 1 秒亮出方案 C 慢加载面板与待命小恐龙，并推入历史占位保护
+      await vi.advanceTimersByTimeAsync(1050);
+      expect(doc.documentElement.classList.contains('pt-slow')).toBe(true);
+      expect(doc.querySelector('.pt-wait')).not.toBeNull();
+      expect(doc.querySelector('.pt-dino-canvas')).not.toBeNull();
+      expect(pushSpy).toHaveBeenCalledTimes(1);
+
+      // 模拟用户在慢加载期间按浏览器返回键：捕获阶段拦截 popstate（不传给后续冒泡监听）并中止请求、撤掉蒙版
+      const leakedBubble = vi.fn();
+      win.addEventListener('popstate', leakedBubble);
+      win.dispatchEvent(new win.Event('popstate'));
+      await loadDone;
+
+      expect(leakedBubble).not.toHaveBeenCalled();
+      expect(signals[1].aborted).toBe(true);
+      expect(prepEvent.defaultPrevented).toBe(true);
+      expect(doc.documentElement.classList.contains('pt-on')).toBe(false);
+      expect(doc.documentElement.classList.contains('pt-slow')).toBe(false);
+      expect(doc.querySelector('.pt-wait')).toBeNull();
+    } finally {
+      await win.happyDOM.close();
+    }
+  });
+
+  it('正式换页 10s 超时后显示失败与重试按钮；点重试成功后自动收起小恐龙并切入新页面', async () => {
+    vi.useFakeTimers();
+    vi.resetModules();
+
+    const win = new Window({ url: 'https://northcedar.top/archive/' });
+    const doc = win.document;
+    doc.body.innerHTML = `
+      <main><a id="retry-link" href="/about/">关于</a></main>
+      <div class="pt" data-transition aria-hidden="true"><div class="pt-ink"></div><div class="pt-word">北杉札记</div><div class="pt-scan"></div></div>
+    `;
+
+    let call = 0;
+    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      call++;
+      if (call === 1) {
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+        });
+      }
+      return Promise.resolve(new Response(
+        '<!doctype html><html><head><meta name="astro-view-transitions-enabled" content="true"></head><body><main><h1>关于北杉</h1></main></body></html>',
+        { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } },
+      ));
+    });
+
+    bindWindowTimersAndDom(win);
+    vi.stubGlobal('location', win.location);
+    vi.stubGlobal('history', win.history);
+    vi.stubGlobal('navigator', { onLine: true });
+    vi.stubGlobal('sessionStorage', win.sessionStorage);
+    vi.stubGlobal('DOMParser', win.DOMParser);
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+    vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '' }));
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => win.setTimeout(() => cb(performance.now()), 16));
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => win.clearTimeout(id));
+
+    try {
+      await import('../src/scripts/transition');
+      const ac = new AbortController();
+      const prepEvent = Object.assign(new win.Event('astro:before-preparation', { cancelable: true }), {
+        from: new URL('https://northcedar.top/archive/'),
+        to: new URL('https://northcedar.top/about/'),
+        direction: 'forward',
+        navigationType: 'push',
+        sourceElement: doc.getElementById('retry-link'),
+        newDocument: doc,
+        signal: ac.signal,
+        loader: async () => {},
+      });
+      doc.dispatchEvent(prepEvent);
+      const loadDone = (prepEvent.loader as () => Promise<void>)();
+
+      // 推进 10.2s 触发正式导航超时，进入失败提示态并显示「重新加载」按钮
+      await vi.advanceTimersByTimeAsync(10_200);
+      const retryBtn = [...doc.querySelectorAll('button')].find((b) => b.textContent === '重新加载');
+      expect(retryBtn, '超时后应显示重新加载按钮').toBeTruthy();
+      expect(retryBtn!.hidden).toBe(false);
+
+      // 点击重新加载：第 2 次请求立即成功，自动清理慢加载小恐龙面板并完成文档赋值
+      retryBtn!.click();
+      await vi.advanceTimersByTimeAsync(300);
+      await loadDone;
+
+      expect(call).toBe(2);
+      expect(prepEvent.defaultPrevented).toBe(false);
+      expect(prepEvent.newDocument.querySelector('h1')?.textContent).toBe('关于北杉');
+      expect(doc.documentElement.classList.contains('pt-slow')).toBe(false);
+      expect(doc.querySelector('.pt-wait')).toBeNull();
+    } finally {
+      await win.happyDOM.close();
+    }
+  });
 });

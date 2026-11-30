@@ -34,7 +34,8 @@ html.pt-reveal .prose > :nth-child(n + 9) {
 }
 
 .prose h2,
-.prose h3 {
+.prose h3,
+.prose h4 {
   margin: var(--sp-7) 0 var(--sp-3);
   line-height: var(--lh-heading);
 }
@@ -45,8 +46,15 @@ html.pt-reveal .prose > :nth-child(n + 9) {
 .prose h3 {
   font-size: var(--fs-h3);
 }
+.prose h4 {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  margin-top: var(--sp-5);
+  margin-bottom: var(--sp-2);
+}
 .prose h2:first-child,
-.prose h3:first-child {
+.prose h3:first-child,
+.prose h4:first-child {
   margin-top: 0;
 }
 

@@ -63,12 +63,14 @@ describe('行首格式', () => {
 });
 
 describe('标题级别', () => {
-  it('正文 → 章节标题 → 小标题 → 正文', () => {
+  it('正文 → 章节标题 → 小标题 → 三级标题 → 正文', () => {
     const h2 = markdownFormat('标题一行', 0, 4, 'h2');
     expect(h2.body).toBe('## 标题一行');
     const h3 = markdownFormat(h2.body, h2.start, h2.end, 'h3');
     expect(h3.body).toBe('### 标题一行');
-    const body = markdownFormat(h3.body, h3.start, h3.end, 'h0');
+    const h4 = markdownFormat(h3.body, h3.start, h3.end, 'h4');
+    expect(h4.body).toBe('#### 标题一行');
+    const body = markdownFormat(h4.body, h4.start, h4.end, 'h0');
     expect(body.body).toBe('标题一行');
   });
 
@@ -119,6 +121,7 @@ describe('格式状态（点亮按钮）', () => {
     expect(sourceFormatActive('> 甲', 2, 2).quote).toBe(true);
     expect(sourceFormatActive('## 甲', 3, 3).h2).toBe(true);
     expect(sourceFormatActive('### 甲', 4, 4).h3).toBe(true);
+    expect(sourceFormatActive('#### 甲', 5, 5).h4).toBe(true);
     expect(sourceFormatActive('甲', 1, 1)).toMatchObject({ h0: true, strong: false, bullet: false });
   });
 });

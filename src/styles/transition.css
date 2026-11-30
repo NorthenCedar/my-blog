@@ -359,6 +359,99 @@ html.pt-reveal .shell {
   }
 }
 
+/* ================= 6. 慢加载等待面板与经典小恐龙跑道（满 1 秒出现，全走 token） ================= */
+html.pt-slow .pt {
+  pointer-events: auto;
+}
+html.pt-slow .pt-word {
+  transform: translate3d(-50%, calc(-50% - 7.5rem), 0) scale(0.76);
+  transition: transform 280ms var(--ease-glass);
+}
+.pt-wait {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate3d(-50%, -22%, 0);
+  width: min(404px, calc(100vw - var(--sp-6)));
+  display: grid;
+  gap: var(--sp-3);
+  justify-items: center;
+  padding: var(--sp-4) var(--sp-4) var(--sp-3);
+  border: 1px solid var(--dglass-line);
+  background: var(--pt-ink);
+  color: var(--pt-letter);
+  animation: pt-wait-in 240ms var(--ease-glass) both;
+}
+@keyframes pt-wait-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, -14%, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(-50%, -22%, 0);
+  }
+}
+.pt-wait-msg {
+  margin: 0;
+  font-family: var(--font-mono, monospace);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.04em;
+  color: var(--pt-letter);
+  text-align: center;
+}
+.pt-wait-stage {
+  position: relative;
+  width: 100%;
+  display: grid;
+  justify-items: center;
+  padding: var(--sp-2) 0 var(--sp-1);
+  border-block: 1px solid var(--dglass-line);
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+}
+.pt-dino-canvas {
+  display: block;
+  width: min(380px, 100%);
+  height: auto;
+  aspect-ratio: 380 / 104;
+  image-rendering: pixelated;
+}
+.pt-dino-hint {
+  margin-top: var(--sp-1);
+  font-family: var(--font-mono, monospace);
+  font-size: var(--fs-xs);
+  color: var(--pt-accent);
+  text-align: center;
+}
+.pt-wait-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sp-2);
+}
+.pt-wait-btn {
+  padding: var(--sp-1) var(--sp-3);
+  border: 1px solid var(--dglass-line);
+  background: transparent;
+  color: var(--pt-letter);
+  font: inherit;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+  transition: border-color 180ms ease, color 180ms ease;
+}
+.pt-wait-btn:hover,
+.pt-wait-btn:focus-visible {
+  border-color: var(--pt-accent);
+  color: var(--pt-accent);
+  outline: none;
+}
+.pt-wait-btn.pt-wait-primary {
+  border-color: var(--pt-accent);
+  color: var(--pt-accent);
+}
+
 /* 系统开了「减少动态效果」：整套不出现（连蒙版本身都不显示） */
 @media (prefers-reduced-motion: reduce) {
   html.pt-on .pt,

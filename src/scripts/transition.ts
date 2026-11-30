@@ -1,9 +1,11 @@
-// 页面过渡（2026-09-30 站主定案换成 v3；2026-11-22 改为即时两段式 + 内存预取）：
+// 页面过渡（2026-09-30 站主定案换成 v3；2026-11-22 改为即时两段式 + 内存预取；
+// 2026-11-30 补齐分级超时、防缓存污染、慢加载浏览器回退拦截与满 1 秒待命小恐龙面板）：
 // SPA 换页时点击当帧立刻起播墨色覆盖（pt-cover），同时后台并行拉取页面与样式，
 // DOM 替换后立刻平滑斜切揭幕（pt-reveal），避免点完干等加载再播动画。
 // 非 SPA 整页刷新仍走 Base.astro 首帧同步标记 + pt-play 完整兜底。
 
 import type { TransitionBeforePreparationEvent, TransitionBeforeSwapEvent } from 'astro:transitions/client';
+import type { SlowWaitHandle } from './pt-wait-game';
 
 const KEY = 'pt';
 const root = document.documentElement;
@@ -13,6 +15,10 @@ const STALE_MS = 1500;
 const COVER_MS = 230;
 const REVEAL_MS = 480;
 const HOLD_MAX_MS = 600;
+const PREFETCH_TIMEOUT_MS = 4500;
+const NAV_TIMEOUT_MS = 10_000;
+const STYLE_TIMEOUT_MS = 4000;
+const SLOW_UI_MS = 1000;
 const CACHE_TTL = 600_000;
 const CACHE_MAX = 32;
 const PARSED_MAX = 8;
@@ -26,7 +32,13 @@ const SKIP_EXT = /\.(?:xml|json|webp|png|jpe?g|gif|svg|ico|pdf|mp3|mp4|m4a|zip|g
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 type PageDoc = { html: string; redirected?: string; mediaType: 'text/html' | 'application/xhtml+xml'; parsed?: Document };
-type CacheEntry = { at: number; promise: Promise<PageDoc | null> };
+type CacheEntry = {
+  at: number;
+  settled: boolean;
+  promise: Promise<PageDoc | null>;
+  abort: () => void;
+  setTimeoutMs: (ms: number) => void;
+};
 
 const pageCache = new Map<string, CacheEntry>();
 const warmedStyles = new Set<string>();
@@ -42,6 +54,7 @@ let viewportCount = 0;
 let io: IntersectionObserver | undefined;
 let idleTimer: number | undefined;
 let idleCancel: (() => void) | undefined;
+let waitGameModule: Promise<typeof import('./pt-wait-game')> | undefined;
 
 const absUrl = (raw: string): string | null => {
   try { return new URL(raw, location.href).href; } catch { return null; }
@@ -54,6 +67,10 @@ function runWhenIdle(fn: () => void, ms: number): () => void {
   }
   const id = window.setTimeout(fn, ms);
   return () => window.clearTimeout(id);
+}
+
+function loadWaitGameModule() {
+  return (waitGameModule ??= import('./pt-wait-game'));
 }
 
 /** 站内、可整页跳转的普通左键点击才值得盖（其余一律放行，别影响正常浏览）。 */
@@ -152,26 +169,53 @@ function preloadAssetsFromHtml(html: string) {
   }
 }
 
-function fetchPage(url: string, prefetch: boolean): Promise<PageDoc | null> {
+function fetchPage(url: string, prefetch: boolean, forceFresh = false): CacheEntry {
   const cached = pageCache.get(url);
-  if (cached && Date.now() - cached.at < CACHE_TTL) {
+  if (!forceFresh && cached && Date.now() - cached.at < CACHE_TTL) {
+    // 复用同源在途预取；若升格为正式换页则同步延长超时，避免被预取短超时误杀。
+    if (!prefetch && !cached.settled) cached.setTimeoutMs(NAV_TIMEOUT_MS);
     pageCache.delete(url);
     pageCache.set(url, cached);
-    return cached.promise;
+    return cached;
   }
-  if (cached) pageCache.delete(url);
+  if (cached) {
+    if (!cached.settled) cached.abort();
+    pageCache.delete(url);
+  }
+
+  const controller = new AbortController();
+  let timer = 0;
+  const entry: CacheEntry = {
+    at: Date.now(),
+    settled: false,
+    promise: Promise.resolve(null),
+    abort() {
+      window.clearTimeout(timer);
+      if (!controller.signal.aborted) controller.abort();
+      if (pageCache.get(url) === entry) pageCache.delete(url);
+    },
+    setTimeoutMs(ms: number) {
+      window.clearTimeout(timer);
+      if (entry.settled) return;
+      timer = window.setTimeout(() => entry.abort(), ms);
+    },
+  };
 
   const init: RequestInit & { priority?: string } = {
     headers: prefetch ? { Accept: 'text/html', Purpose: 'prefetch' } : { Accept: 'text/html' },
+    signal: controller.signal,
   };
   if (prefetch) init.priority = 'low';
 
-  const promise = fetch(url, init)
+  entry.setTimeoutMs(prefetch ? PREFETCH_TIMEOUT_MS : NAV_TIMEOUT_MS);
+
+  entry.promise = fetch(url, init)
     .then(async (res) => {
       if (!res.ok) return null;
       const mediaType = (res.headers.get('content-type') ?? '').split(';', 1)[0].trim();
       if (mediaType !== 'text/html' && mediaType !== 'application/xhtml+xml') return null;
       const html = await res.text();
+      if (controller.signal.aborted) return null;
       if (prefetch) preloadAssetsFromHtml(html);
       const doc: PageDoc = { html, redirected: res.redirected ? res.url : undefined, mediaType: mediaType as PageDoc['mediaType'] };
       if (prefetch) scheduleIdleParse(doc);
@@ -179,7 +223,9 @@ function fetchPage(url: string, prefetch: boolean): Promise<PageDoc | null> {
     })
     .catch(() => null)
     .then((doc) => {
-      if (!doc) pageCache.delete(url);
+      entry.settled = true;
+      window.clearTimeout(timer);
+      if (!doc && pageCache.get(url) === entry) pageCache.delete(url);
       return doc;
     });
 
@@ -191,15 +237,18 @@ function fetchPage(url: string, prefetch: boolean): Promise<PageDoc | null> {
       pageCache.delete(oldest);
     }
   }
-  pageCache.set(url, { at: Date.now(), promise });
-  return promise;
+  pageCache.set(url, entry);
+  return entry;
 }
 
 function withAbort<T>(signal: AbortSignal, start: (done: (val: T | null) => void) => () => void): Promise<T | null> {
   if (signal.aborted) return Promise.resolve(null);
   return new Promise((resolve) => {
     let stop = () => {};
+    let finished = false;
     const done = (val: T | null) => {
+      if (finished) return;
+      finished = true;
       signal.removeEventListener('abort', onAbort);
       stop();
       resolve(val);
@@ -226,51 +275,26 @@ function waitStyles(doc: Document, signal: AbortSignal): Promise<void> {
     pending.push(withAbort<void>(signal, (done) => {
       const fin = () => { readyStyles.add(abs); done(); };
       const fail = () => done();
+      const timeout = window.setTimeout(fail, STYLE_TIMEOUT_MS);
       el.addEventListener('load', fin, { once: true });
       el.addEventListener('error', fail, { once: true });
       document.head.append(el);
-      return () => { el.removeEventListener('load', fin); el.removeEventListener('error', fail); };
+      return () => {
+        window.clearTimeout(timeout);
+        el.removeEventListener('load', fin);
+        el.removeEventListener('error', fail);
+      };
     }).then(() => {}));
   }
   return pending.length ? Promise.all(pending).then(() => {}) : Promise.resolve();
 }
 
-async function loadFromCache(nav: TransitionBeforePreparationEvent): Promise<boolean> {
-  const url = normalizeUrl(nav.to.href);
-  if (!url || nav.formData) return false;
-  const page = await withAbort(nav.signal, (done) => {
-    let active = true;
-    void fetchPage(url, false).then((v) => { if (active) done(v); });
-    return () => { active = false; };
-  });
-  if (nav.signal.aborted) return true;
-  if (!page) return nav.preventDefault(), true;
-  if (page.redirected) {
-    const target = new URL(page.redirected);
-    if (target.origin !== nav.to.origin) return nav.preventDefault(), true;
-    const hash = nav.to.hash;
-    nav.to = target;
-    nav.to.hash = hash;
-  }
-  let doc = page.parsed;
-  if (doc) {
-    page.parsed = undefined;
-    const idx = parsedQueue.indexOf(page);
-    if (idx >= 0) parsedQueue.splice(idx, 1);
-  } else {
-    doc = parseDocument(page.html, page.mediaType);
-  }
-  nav.newDocument = doc;
-  if (!nav.newDocument.querySelector('[name="astro-view-transitions-enabled"]')) return nav.preventDefault(), true;
-  await waitStyles(nav.newDocument, nav.signal);
-  return true;
-}
-
-// ---- 收尾：目标页播完就把标记摘掉 ----
+// ---- 收尾与慢加载状态机 ----
 // **必须摘**：结束帧带着 transform，留在类上会给 .shell 留下多余层叠上下文。
 let cleanupTimer: number | undefined;
 let hoverTimer: number | undefined;
 let holdTimer: number | undefined;
+let slowTimer: number | undefined;
 let revealRaf1 = 0;
 let revealRaf2 = 0;
 let coverDone = false;
@@ -279,6 +303,72 @@ let onCoverDone: (() => void) | undefined;
 let waitingReveal = false;
 let preparing: AbortSignal | undefined;
 let swapping: AbortSignal | undefined;
+let activeCancel: (() => void) | undefined;
+let waitHandle: SlowWaitHandle | undefined;
+let guardPushed = false;
+let guardPopWaiter: (() => void) | undefined;
+let guardSeq = 0;
+
+function destroySlowWait() {
+  window.clearTimeout(slowTimer);
+  slowTimer = undefined;
+  waitHandle?.destroy();
+  waitHandle = undefined;
+  root.classList.remove('pt-slow');
+  const veil = document.querySelector<HTMLElement>('[data-transition]');
+  if (veil) veil.setAttribute('aria-hidden', 'true');
+}
+
+function pushPendingGuard() {
+  if (guardPushed) return;
+  try {
+    const base = history.state && typeof history.state === 'object' ? history.state : {};
+    history.pushState({ ...base, __ptPending: ++guardSeq }, '', location.href);
+    guardPushed = true;
+  } catch { /* 沙箱/受限环境跳过 */ }
+}
+
+function releasePendingGuard(): Promise<void> {
+  if (!guardPushed) return Promise.resolve();
+  guardPushed = false;
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      if (guardPopWaiter === finish) guardPopWaiter = undefined;
+      window.clearTimeout(fallback);
+      resolve();
+    };
+    const fallback = window.setTimeout(finish, 120);
+    guardPopWaiter = finish;
+    try { history.back(); } catch { finish(); }
+  });
+}
+
+// 捕获阶段拦截：慢加载期间按浏览器返回键/手机侧滑返回时，直接中止当前跳转并留在原页，绝不踹去上上一页。
+window.addEventListener('popstate', (event) => {
+  if (guardPopWaiter) {
+    event.stopImmediatePropagation();
+    const done = guardPopWaiter;
+    guardPopWaiter = undefined;
+    done();
+    return;
+  }
+  if (guardPushed) {
+    event.stopImmediatePropagation();
+    guardPushed = false;
+    activeCancel?.();
+  }
+}, { capture: true });
+
+// 还没满 1 秒时按 Esc 也能直接取消慢加载，回到当前页。
+window.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && preparing && activeCancel && !waitHandle) {
+    event.preventDefault();
+    activeCancel();
+  }
+});
 
 function cancelRevealSchedule() {
   window.clearTimeout(holdTimer);
@@ -292,6 +382,7 @@ function cancelRevealSchedule() {
 function clearOverlay() {
   window.clearTimeout(cleanupTimer);
   cancelRevealSchedule();
+  destroySlowWait();
   waitingReveal = false;
   onCoverDone = undefined;
   root.classList.remove('pt-on', 'pt-play');
@@ -307,6 +398,7 @@ function beginReveal() {
   if (!waitingReveal) return;
   waitingReveal = false;
   cancelRevealSchedule();
+  destroySlowWait();
   if (!reducedMotion.matches) {
     root.classList.remove('pt-cover', 'pt-hold', 'pt-play');
     root.classList.add('pt-on', 'pt-reveal');
@@ -364,7 +456,7 @@ function pumpQueue() {
       continue;
     }
     bgActive++;
-    void fetchPage(url, true).finally(() => {
+    void fetchPage(url, true).promise.finally(() => {
       bgActive--;
       bgQueued.delete(url);
       pumpQueue();
@@ -403,6 +495,8 @@ function scheduleIdleWarmup() {
     idleCancel = runWhenIdle(() => {
       idleCancel = undefined;
       if (!root.classList.contains('boot-on') && canBackgroundPrefetch()) {
+        // 空闲期静默预热慢加载小游戏模块到内存，真正断网/弱网时 0ms 秒开。
+        void loadWaitGameModule().catch(() => { waitGameModule = undefined; });
         warmNavLinks(false);
         pumpQueue();
       }
@@ -501,30 +595,176 @@ window.addEventListener('pageshow', (event) => {
 });
 
 // 客户端换页：点击即刻覆盖，并行等待内容与最小覆盖时长后稳幕待命，等新页脚本及首帧就绪再揭幕。
+// 停留满 1 秒时亮出方案 C 慢加载面板（待命小恐龙 + 取消返回 + 浏览器返回键拦截），超时绝不死锁。
 document.addEventListener('astro:before-preparation', (event) => {
   const navigation = event as TransitionBeforePreparationEvent;
-  const { signal, loader } = navigation;
+  const { signal, loader, navigationType } = navigation;
   const started = performance.now();
+  const targetHref = navigation.to.href;
+
   window.clearTimeout(cleanupTimer);
   cancelIdleWarmup();
   cancelRevealSchedule();
+  destroySlowWait();
   waitingReveal = false;
   coverDone = false;
   coverAnchor = started;
   onCoverDone = undefined;
   try { sessionStorage.removeItem(KEY); } catch { /* 忽略无权限场景。 */ }
   preparing = signal;
-  root.classList.remove('pt-play', 'pt-hold', 'pt-reveal');
+  root.classList.remove('pt-play', 'pt-hold', 'pt-reveal', 'pt-slow');
   if (!reducedMotion.matches) root.classList.add('pt-on', 'pt-cover');
+
+  const navCancel = new AbortController();
+  let currentEntry: CacheEntry | undefined;
+  let retryWaiter: ((action: 'retry' | 'cancel') => void) | undefined;
+
+  const combined = new AbortController();
+  const abortCombined = () => { if (!combined.signal.aborted) combined.abort(); };
+  signal.addEventListener('abort', abortCombined, { once: true });
+  navCancel.signal.addEventListener('abort', abortCombined, { once: true });
+
+  const cancelThisNav = () => {
+    if (preparing !== signal) return;
+    preparing = undefined;
+    activeCancel = undefined;
+    if (currentEntry && !currentEntry.settled) currentEntry.abort();
+    currentEntry = undefined;
+    if (!navCancel.signal.aborted) navCancel.abort();
+    const waiter = retryWaiter;
+    retryWaiter = undefined;
+    waiter?.('cancel');
+    void releasePendingGuard();
+    clearOverlay();
+    scheduleIdleWarmup();
+  };
+  activeCancel = cancelThisNav;
+
+  async function ensureSlowWaitUi(failed = false, reason?: string): Promise<boolean> {
+    if (preparing !== signal || combined.signal.aborted || reducedMotion.matches) return false;
+    const veil = document.querySelector<HTMLElement>('[data-transition]');
+    if (!veil) return false;
+    if (navigationType === 'push') pushPendingGuard();
+    root.classList.add('pt-on', 'pt-cover', 'pt-slow');
+    veil.setAttribute('aria-hidden', 'false');
+    if (waitHandle) {
+      if (failed) waitHandle.setFailed(reason);
+      return true;
+    }
+    try {
+      const mod = await loadWaitGameModule();
+      if (preparing !== signal || combined.signal.aborted) return false;
+      waitHandle = mod.mountSlowWait(veil, {
+        targetUrl: targetHref,
+        startedAt: started,
+        onCancel: cancelThisNav,
+        onRetry() {
+          const waiter = retryWaiter;
+          retryWaiter = undefined;
+          waiter?.('retry');
+        },
+      });
+      if (failed) waitHandle.setFailed(reason);
+      return true;
+    } catch {
+      waitGameModule = undefined;
+      return false;
+    }
+  }
+
+  if (!reducedMotion.matches) {
+    slowTimer = window.setTimeout(() => {
+      slowTimer = undefined;
+      void ensureSlowWaitUi(false);
+    }, SLOW_UI_MS);
+  }
+
+  async function loadWithRetry(): Promise<boolean> {
+    const url = normalizeUrl(navigation.to.href);
+    if (!url || navigation.formData) return false;
+    let attempt = 0;
+    while (!combined.signal.aborted) {
+      const entry = fetchPage(url, false, attempt > 0);
+      currentEntry = entry;
+      const page = await withAbort(combined.signal, (done) => {
+        let active = true;
+        void entry.promise.then((v) => { if (active) done(v); });
+        return () => { active = false; };
+      });
+      currentEntry = undefined;
+      if (combined.signal.aborted) {
+        navigation.preventDefault();
+        return true;
+      }
+      if (!page) {
+        const shown = await ensureSlowWaitUi(true, navigator.onLine ? '连接超时或网络较慢，页面暂时没拉下来' : '当前已离线，请检查网络连接');
+        if (!shown) {
+          navigation.preventDefault();
+          clearOverlay();
+          return true;
+        }
+        const decision = await new Promise<'retry' | 'cancel'>((resolve) => {
+          retryWaiter = resolve;
+        });
+        if (decision === 'cancel' || combined.signal.aborted) {
+          navigation.preventDefault();
+          return true;
+        }
+        attempt++;
+        waitHandle?.setLoading(performance.now());
+        continue;
+      }
+      if (page.redirected) {
+        const target = new URL(page.redirected);
+        if (target.origin !== navigation.to.origin) {
+          navigation.preventDefault();
+          return true;
+        }
+        const hash = navigation.to.hash;
+        navigation.to = target;
+        navigation.to.hash = hash;
+      }
+      let doc = page.parsed;
+      if (doc) {
+        page.parsed = undefined;
+        const idx = parsedQueue.indexOf(page);
+        if (idx >= 0) parsedQueue.splice(idx, 1);
+      } else {
+        doc = parseDocument(page.html, page.mediaType);
+      }
+      navigation.newDocument = doc;
+      if (!navigation.newDocument.querySelector('[name="astro-view-transitions-enabled"]')) {
+        navigation.preventDefault();
+        return true;
+      }
+      await waitStyles(navigation.newDocument, combined.signal);
+      return true;
+    }
+    navigation.preventDefault();
+    return true;
+  }
 
   navigation.loader = async () => {
     try {
       let handled = false;
-      try { handled = await loadFromCache(navigation); } catch { handled = false; }
-      if (!handled && !signal.aborted) await loader();
-      if (preparing !== signal || signal.aborted) return;
+      try { handled = await loadWithRetry(); } catch { handled = false; }
+      if (!handled && !combined.signal.aborted) await loader();
+      if (preparing !== signal || combined.signal.aborted) {
+        navigation.preventDefault();
+        return;
+      }
       if (navigation.defaultPrevented) {
-        finishAfter(STALE_MS);
+        activeCancel = undefined;
+        preparing = undefined;
+        await releasePendingGuard();
+        clearOverlay();
+        return;
+      }
+      // 加载成功准备切入新页：立刻收起慢加载面板与临时历史占位，不留任何多余历史记录。
+      destroySlowWait();
+      await releasePendingGuard();
+      if (preparing !== signal || combined.signal.aborted) {
+        navigation.preventDefault();
         return;
       }
       if (!reducedMotion.matches && !coverDone) {
@@ -533,7 +773,7 @@ document.addEventListener('astro:before-preparation', (event) => {
           COVER_MS - (performance.now() - coverAnchor),
         );
         if (left > 8) {
-          await withAbort(signal, (done) => {
+          await withAbort(combined.signal, (done) => {
             const finish = () => {
               if (onCoverDone === finish) onCoverDone = undefined;
               done(null);
@@ -548,7 +788,12 @@ document.addEventListener('astro:before-preparation', (event) => {
         }
       }
     } catch (error) {
-      if (preparing === signal) clearOverlay();
+      if (preparing === signal) {
+        activeCancel = undefined;
+        preparing = undefined;
+        void releasePendingGuard();
+        clearOverlay();
+      }
       throw error;
     }
   };
@@ -556,6 +801,13 @@ document.addEventListener('astro:before-preparation', (event) => {
   signal.addEventListener('abort', () => {
     if (preparing !== signal) return;
     preparing = undefined;
+    activeCancel = undefined;
+    if (currentEntry && !currentEntry.settled) currentEntry.abort();
+    currentEntry = undefined;
+    const waiter = retryWaiter;
+    retryWaiter = undefined;
+    waiter?.('cancel');
+    void releasePendingGuard();
     clearOverlay();
   }, { once: true });
 });
@@ -564,6 +816,8 @@ document.addEventListener('astro:after-swap', () => {
   if (!preparing || preparing !== swapping) return;
   const signal = preparing;
   preparing = undefined;
+  activeCancel = undefined;
+  destroySlowWait();
   if (!reducedMotion.matches) {
     cancelRevealSchedule();
     root.classList.remove('pt-cover', 'pt-play', 'pt-reveal');
@@ -589,11 +843,12 @@ document.addEventListener('astro:before-swap', (event) => {
   swapping = signal;
   cleanupViewport();
   cancelIdleWarmup();
+  destroySlowWait();
   if (preparing === signal) {
     const nextRoot = newDocument.documentElement;
     if (root.classList.contains('dark')) nextRoot.classList.add('dark');
     if (!reducedMotion.matches) {
-      nextRoot.classList.remove('pt-cover', 'pt-play', 'pt-reveal');
+      nextRoot.classList.remove('pt-cover', 'pt-play', 'pt-reveal', 'pt-slow');
       nextRoot.classList.add('pt-on', 'pt-hold');
     }
   }

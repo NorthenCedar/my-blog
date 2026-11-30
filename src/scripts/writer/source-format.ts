@@ -18,7 +18,7 @@ type TextEdit={body:string;start:number;end:number};
  *   · CRLF 原样保留（写作台在 Windows 上回写用 CRLF，见 verbatim.ts）；
  *   · 选中的行全是空行或代码时抛错，由调用方显示给站主，绝不静默改坏原文。
  */
-export type SourceFormat='strong'|'em'|'strike'|'bullet'|'ordered'|'quote'|'h0'|'h2'|'h3';
+export type SourceFormat='strong'|'em'|'strike'|'bullet'|'ordered'|'quote'|'h0'|'h2'|'h3'|'h4';
 
 const MARKERS:Record<'strong'|'em'|'strike',string>={strong:'**',em:'*',strike:'~~'};
 const clamp=(value:number,max:number)=>Math.max(0,Math.min(value,max));
@@ -87,7 +87,7 @@ function togglePrefix(raw:string,start:number,end:number,prefix:string):TextEdit
   return {body,start:mapPosition(lines,steps,start),end:mapPosition(lines,steps,end)};
 }
 
-/** 标题级别：0 = 正文（去掉原有 `#` 前缀），2 / 3 = 章节与小标题。 */
+/** 标题级别：0 = 正文（去掉原有 `#` 前缀），2 / 3 / 4 = 章节、小标题与三级标题。 */
 function setHeading(raw:string,start:number,end:number,level:number):TextEdit{
   const {lines,targets}=lineTargets(raw,start,end);
   if(!targets.length)throw Error('选中的行是空行或代码，标题未改动。');
@@ -113,6 +113,7 @@ export function markdownFormat(raw:string,start:number,end:number,format:SourceF
   if(format==='h0')return setHeading(raw,start,end,0);
   if(format==='h2')return setHeading(raw,start,end,2);
   if(format==='h3')return setHeading(raw,start,end,3);
+  if(format==='h4')return setHeading(raw,start,end,4);
   return toggleInline(raw,start,end,MARKERS[format]);
 }
 
@@ -139,7 +140,7 @@ export function markdownUnlink(raw:string,start:number,end:number):TextEdit{
 /** 当前光标处的格式状态：给工具栏点亮 aria-pressed 用，不修改原文。 */
 export function sourceFormatActive(raw:string,start:number,end:number):Record<SourceFormat,boolean>{
   const active:Record<SourceFormat,boolean>={
-    strong:false,em:false,strike:false,bullet:false,ordered:false,quote:false,h0:false,h2:false,h3:false,
+    strong:false,em:false,strike:false,bullet:false,ordered:false,quote:false,h0:false,h2:false,h3:false,h4:false,
   };
   start=clamp(start,raw.length);end=clamp(end,raw.length);
   for(const [format,marker] of Object.entries(MARKERS) as ['strong'|'em'|'strike',string][]){
@@ -154,6 +155,6 @@ export function sourceFormatActive(raw:string,start:number,end:number):Record<So
   active.ordered=/^ {0,3}\d+[.)][ \t]+/.test(line);
   active.quote=/^ {0,3}>/.test(line);
   const heading=/^ {0,3}(#{1,6})[ \t]+/.exec(line);
-  active.h0=!heading;active.h2=heading?.[1]==='##';active.h3=heading?.[1]==='###';
+  active.h0=!heading;active.h2=heading?.[1]==='##';active.h3=heading?.[1]==='###';active.h4=heading?.[1]==='####';
   return active;
 }

@@ -84,11 +84,11 @@ it('图片说明保留内部强调、行内代码与转义文字',()=>{
   const doc=parseWriterMarkdown('![说明 **加粗** 与 `代码` 和 \\[括号\\]](./image.png)');
   expect(doc.firstChild?.firstChild?.attrs.alt).toBe('说明 加粗 与 代码 和 [括号]');
 });
-it('编辑器输出经实际文章 Markdown 渲染生成两级目录和对应锚点',async()=>{
-  const body=serializeWriterMarkdown(parseWriterMarkdown('正文\n\n## 一、开始写作\n\n段落\n\n### 1.1 插入图片\n\n说明'));
+it('编辑器输出经实际文章 Markdown 渲染生成三级目录和对应锚点',async()=>{
+  const body=serializeWriterMarkdown(parseWriterMarkdown('正文\n\n## 一、开始写作\n\n段落\n\n### 1.1 插入图片\n\n说明\n\n#### 1.1.1 封面说明\n\n细则'));
   const processor=await createSatteriMarkdownProcessor(),rendered=await processor.render(body);
   const headings=headingTree(rendered.metadata.headings);
-  expect(headings).toHaveLength(2);expect(headings.map(h=>h.depth)).toEqual([2,3]);
+  expect(headings).toHaveLength(3);expect(headings.map(h=>h.depth)).toEqual([2,3,4]);
   for(const h of headings)expect(rendered.code).toContain(`id="${h.id}"`);
 });
 it('撤销移图恢复已知配图说明，忽略代码和未知配图，不制造重复',()=>{

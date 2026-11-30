@@ -133,17 +133,19 @@ describe('排序 / 分组 / 标签 / 相邻 / 标题树', () => {
     expect(adjacentOf(ps, '不存在')).toEqual({});
   });
 
-  it('标题树只保留 h2/h3', () => {
+  it('标题树只保留 h2/h3/h4', () => {
     expect(
       headingTree([
         { depth: 1, text: '一', id: 'a' },
         { depth: 2, text: '二', id: 'b' },
         { depth: 3, text: '三', id: 'c' },
         { depth: 4, text: '四', id: 'd' },
+        { depth: 5, text: '五', id: 'e' },
       ])
     ).toEqual([
       { depth: 2, text: '二', id: 'b' },
       { depth: 3, text: '三', id: 'c' },
+      { depth: 4, text: '四', id: 'd' },
     ]);
   });
 });
