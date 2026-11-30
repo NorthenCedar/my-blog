@@ -306,61 +306,46 @@ let swapping: AbortSignal | undefined;
 let activeCancel: (() => void) | undefined;
 let waitHandle: SlowWaitHandle | undefined;
 let guardPushed = false;
-let guardPopWaiter: (() => void) | undefined;
+let suppressGuardPop = false;
+let onPendingEntry = false;
 let guardSeq = 0;
 
-function destroySlowWait() {
+function waitUntilAborted(signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.resolve();
+  return new Promise((resolve) => signal.addEventListener('abort', () => resolve(), { once: true }));
+}
+
+function destroySlowWait(graceful = false) {
   window.clearTimeout(slowTimer);
   slowTimer = undefined;
-  waitHandle?.destroy();
+  const h = waitHandle;
   waitHandle = undefined;
+  if (h) {
+    if (graceful) h.fadeOut();
+    else h.destroy();
+  }
   root.classList.remove('pt-slow');
   const veil = document.querySelector<HTMLElement>('[data-transition]');
   if (veil) veil.setAttribute('aria-hidden', 'true');
 }
 
+function readHistoryState(): { __ptPending?: unknown } | null {
+  try {
+    const s = window.history?.state;
+    return s && typeof s === 'object' ? (s as { __ptPending?: unknown }) : null;
+  } catch {
+    return null;
+  }
+}
+
 function pushPendingGuard() {
   if (guardPushed) return;
   try {
-    const base = history.state && typeof history.state === 'object' ? history.state : {};
-    history.pushState({ ...base, __ptPending: ++guardSeq }, '', location.href);
+    const base = readHistoryState() ?? {};
+    window.history?.pushState({ ...base, __ptPending: ++guardSeq }, '', location.href);
     guardPushed = true;
   } catch { /* 沙箱/受限环境跳过 */ }
 }
-
-function releasePendingGuard(): Promise<void> {
-  if (!guardPushed) return Promise.resolve();
-  guardPushed = false;
-  return new Promise((resolve) => {
-    let settled = false;
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      if (guardPopWaiter === finish) guardPopWaiter = undefined;
-      window.clearTimeout(fallback);
-      resolve();
-    };
-    const fallback = window.setTimeout(finish, 120);
-    guardPopWaiter = finish;
-    try { history.back(); } catch { finish(); }
-  });
-}
-
-// 捕获阶段拦截：慢加载期间按浏览器返回键/手机侧滑返回时，直接中止当前跳转并留在原页，绝不踹去上上一页。
-window.addEventListener('popstate', (event) => {
-  if (guardPopWaiter) {
-    event.stopImmediatePropagation();
-    const done = guardPopWaiter;
-    guardPopWaiter = undefined;
-    done();
-    return;
-  }
-  if (guardPushed) {
-    event.stopImmediatePropagation();
-    guardPushed = false;
-    activeCancel?.();
-  }
-}, { capture: true });
 
 // 还没满 1 秒时按 Esc 也能直接取消慢加载，回到当前页。
 window.addEventListener('keydown', (event) => {
@@ -398,7 +383,7 @@ function beginReveal() {
   if (!waitingReveal) return;
   waitingReveal = false;
   cancelRevealSchedule();
-  destroySlowWait();
+  destroySlowWait(true);
   if (!reducedMotion.matches) {
     root.classList.remove('pt-cover', 'pt-hold', 'pt-play');
     root.classList.add('pt-on', 'pt-reveal');
@@ -570,12 +555,25 @@ document.addEventListener('focusin', (e) => schedulePrefetch(e.target), { passiv
 document.addEventListener('focusout', cancelHover, { passive: true });
 document.addEventListener('pointerdown', (e) => schedulePrefetch(e.target, true), { passive: true });
 document.addEventListener('touchstart', (e) => schedulePrefetch(e.target, true), { passive: true });
-document.addEventListener('click', (e) => {
-  if ((e.target as Element | null)?.closest?.(NAV_TRIGGER)) warmNavLinks(true);
-}, { passive: true });
 
 observeViewportLinks();
 scheduleIdleWarmup();
+
+const stripSlash = (p: string) => (p.length > 1 && p.endsWith('/') ? p.slice(0, -1) : p);
+
+// 捕获阶段处理两件事：① 触发菜单时抢跑预热导航；② 点击指向当前页的普通链接时拦截路由重加载与过场动画，
+// 不阻断冒泡让菜单照常收起，并直接平滑回到页头。
+document.addEventListener('click', (event) => {
+  const target = event.target as Element | null;
+  if (target?.closest?.(NAV_TRIGGER)) warmNavLinks(true);
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const link = target?.closest?.('a[href]') as HTMLAnchorElement | null;
+  if (!link || link.matches('[target="_blank"],[download],[data-astro-reload]')) return;
+  if (link.origin !== location.origin || link.hash || link.search !== location.search) return;
+  if (stripSlash(link.pathname) !== stripSlash(location.pathname)) return;
+  event.preventDefault();
+  window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+}, true);
 
 // 兜底未被客户端路由接管的站内整页跳转（如 [data-astro-reload]）。
 window.addEventListener('click', (event) => {
@@ -595,10 +593,35 @@ window.addEventListener('pageshow', (event) => {
 });
 
 // 客户端换页：点击即刻覆盖，并行等待内容与最小覆盖时长后稳幕待命，等新页脚本及首帧就绪再揭幕。
-// 停留满 1 秒时亮出方案 C 慢加载面板（待命小恐龙 + 取消返回 + 浏览器返回键拦截），超时绝不死锁。
+// 停留满 1 秒时亮出方案 C 底部全宽经典小恐龙（淡入淡出 + 取消返回 + 浏览器返回键拦截），超时绝不死锁。
 document.addEventListener('astro:before-preparation', (event) => {
   const navigation = event as TransitionBeforePreparationEvent;
   const { signal, loader, navigationType } = navigation;
+  const samePath = navigation.to.pathname === navigation.from.pathname && navigation.to.search === navigation.from.search;
+
+  // 1. 慢加载期间用户按浏览器返回键，或点击取消主动回弹临时占位：
+  //    Astro 的 onPopState 先中止旧请求并派发这次同页 traverse；这里直接静默吸收，
+  //    不播第二遍动画、不发请求、不触发 location.href 刷新，0ms 稳稳留在原页。
+  if (navigationType === 'traverse' && samePath && (guardPushed || suppressGuardPop)) {
+    guardPushed = suppressGuardPop = false;
+    preparing = activeCancel = undefined;
+    clearOverlay();
+    scheduleIdleWarmup();
+    navigation.loader = () => waitUntilAborted(signal);
+    return;
+  }
+
+  // 2. 以后从目标页退回带有 __ptPending 占位的原页后，再按一次后退时自动跨过重复占位，一步回到上一页。
+  if (navigationType === 'traverse' && samePath && navigation.to.hash === navigation.from.hash && onPendingEntry && !readHistoryState()?.__ptPending) {
+    onPendingEntry = false;
+    clearOverlay();
+    navigation.loader = () => waitUntilAborted(signal);
+    try { window.history?.back(); } catch { /* 忽略受限环境 */ }
+    return;
+  }
+
+  guardPushed = suppressGuardPop = false;
+
   const started = performance.now();
   const targetHref = navigation.to.href;
 
@@ -615,30 +638,36 @@ document.addEventListener('astro:before-preparation', (event) => {
   root.classList.remove('pt-play', 'pt-hold', 'pt-reveal', 'pt-slow');
   if (!reducedMotion.matches) root.classList.add('pt-on', 'pt-cover');
 
-  const navCancel = new AbortController();
   let currentEntry: CacheEntry | undefined;
   let retryWaiter: ((action: 'retry' | 'cancel') => void) | undefined;
-
   const combined = new AbortController();
-  const abortCombined = () => { if (!combined.signal.aborted) combined.abort(); };
-  signal.addEventListener('abort', abortCombined, { once: true });
-  navCancel.signal.addEventListener('abort', abortCombined, { once: true });
 
-  const cancelThisNav = () => {
-    if (preparing !== signal) return;
-    preparing = undefined;
-    activeCancel = undefined;
+  const teardown = () => {
+    preparing = activeCancel = undefined;
     if (currentEntry && !currentEntry.settled) currentEntry.abort();
     currentEntry = undefined;
-    if (!navCancel.signal.aborted) navCancel.abort();
     const waiter = retryWaiter;
     retryWaiter = undefined;
     waiter?.('cancel');
-    void releasePendingGuard();
     clearOverlay();
-    scheduleIdleWarmup();
   };
-  activeCancel = cancelThisNav;
+
+  signal.addEventListener('abort', () => {
+    combined.abort();
+    if (preparing === signal) teardown();
+  }, { once: true });
+
+  activeCancel = () => {
+    if (preparing !== signal) return;
+    combined.abort();
+    teardown();
+    scheduleIdleWarmup();
+    if (guardPushed) {
+      guardPushed = false;
+      suppressGuardPop = true;
+      try { window.history?.back(); } catch { suppressGuardPop = false; }
+    }
+  };
 
   async function ensureSlowWaitUi(failed = false, reason?: string): Promise<boolean> {
     if (preparing !== signal || combined.signal.aborted || reducedMotion.matches) return false;
@@ -654,16 +683,18 @@ document.addEventListener('astro:before-preparation', (event) => {
     try {
       const mod = await loadWaitGameModule();
       if (preparing !== signal || combined.signal.aborted) return false;
-      waitHandle = mod.mountSlowWait(veil, {
-        targetUrl: targetHref,
-        startedAt: started,
-        onCancel: cancelThisNav,
-        onRetry() {
-          const waiter = retryWaiter;
-          retryWaiter = undefined;
-          waiter?.('retry');
-        },
-      });
+      if (!waitHandle) {
+        waitHandle = mod.mountSlowWait(veil, {
+          targetUrl: targetHref,
+          startedAt: started,
+          onCancel: () => activeCancel?.(),
+          onRetry() {
+            const waiter = retryWaiter;
+            retryWaiter = undefined;
+            waiter?.('retry');
+          },
+        });
+      }
       if (failed) waitHandle.setFailed(reason);
       return true;
     } catch {
@@ -693,7 +724,6 @@ document.addEventListener('astro:before-preparation', (event) => {
       });
       currentEntry = undefined;
       if (combined.signal.aborted) {
-        navigation.preventDefault();
         return true;
       }
       if (!page) {
@@ -707,7 +737,6 @@ document.addEventListener('astro:before-preparation', (event) => {
           retryWaiter = resolve;
         });
         if (decision === 'cancel' || combined.signal.aborted) {
-          navigation.preventDefault();
           return true;
         }
         attempt++;
@@ -750,23 +779,21 @@ document.addEventListener('astro:before-preparation', (event) => {
       try { handled = await loadWithRetry(); } catch { handled = false; }
       if (!handled && !combined.signal.aborted) await loader();
       if (preparing !== signal || combined.signal.aborted) {
-        navigation.preventDefault();
+        // 如果是用户主动点取消/Esc（而 Astro 的 signal 尚未中止），静默挂起到下次真实导航自动 abort，
+        // 绝不调 navigation.preventDefault()，否则 Astro 会误执行 location.href = to.href 强行整页跳转。
+        if (!signal.aborted) await waitUntilAborted(signal);
         return;
       }
       if (navigation.defaultPrevented) {
         activeCancel = undefined;
         preparing = undefined;
-        await releasePendingGuard();
+        guardPushed = false;
         clearOverlay();
         return;
       }
-      // 加载成功准备切入新页：立刻收起慢加载面板与临时历史占位，不留任何多余历史记录。
-      destroySlowWait();
-      await releasePendingGuard();
-      if (preparing !== signal || combined.signal.aborted) {
-        navigation.preventDefault();
-        return;
-      }
+      // 加载成功准备切入新页：柔和淡出小恐龙并清除待机占位标记（绝不在此调 history.back() 与 Astro 抢 popstate）。
+      guardPushed = false;
+      destroySlowWait(true);
       if (!reducedMotion.matches && !coverDone) {
         const left = Math.min(
           COVER_MS + 140 - (performance.now() - started),
@@ -789,35 +816,22 @@ document.addEventListener('astro:before-preparation', (event) => {
       }
     } catch (error) {
       if (preparing === signal) {
-        activeCancel = undefined;
-        preparing = undefined;
-        void releasePendingGuard();
+        activeCancel = preparing = undefined;
+        guardPushed = false;
         clearOverlay();
       }
       throw error;
     }
   };
-
-  signal.addEventListener('abort', () => {
-    if (preparing !== signal) return;
-    preparing = undefined;
-    activeCancel = undefined;
-    if (currentEntry && !currentEntry.settled) currentEntry.abort();
-    currentEntry = undefined;
-    const waiter = retryWaiter;
-    retryWaiter = undefined;
-    waiter?.('cancel');
-    void releasePendingGuard();
-    clearOverlay();
-  }, { once: true });
 });
 
 document.addEventListener('astro:after-swap', () => {
+  onPendingEntry = Boolean(readHistoryState()?.__ptPending);
   if (!preparing || preparing !== swapping) return;
   const signal = preparing;
   preparing = undefined;
   activeCancel = undefined;
-  destroySlowWait();
+  destroySlowWait(true);
   if (!reducedMotion.matches) {
     cancelRevealSchedule();
     root.classList.remove('pt-cover', 'pt-play', 'pt-reveal');
@@ -843,7 +857,7 @@ document.addEventListener('astro:before-swap', (event) => {
   swapping = signal;
   cleanupViewport();
   cancelIdleWarmup();
-  destroySlowWait();
+  destroySlowWait(true);
   if (preparing === signal) {
     const nextRoot = newDocument.documentElement;
     if (root.classList.contains('dark')) nextRoot.classList.add('dark');

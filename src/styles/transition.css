@@ -325,15 +325,16 @@ html.pt-reveal .shell {
   }
 }
 @keyframes pt-scan-in {
-  0% {
+  0%,
+  100% {
     opacity: 0;
     transform: translate3d(0, 0, 0);
   }
-  20%,
-  80% {
+  18%,
+  82% {
     opacity: 0.85;
   }
-  100% {
+  98% {
     opacity: 0;
     transform: translate3d(0, 100vh, 0);
   }
@@ -359,38 +360,52 @@ html.pt-reveal .shell {
   }
 }
 
-/* ================= 6. 慢加载等待面板与经典小恐龙跑道（满 1 秒出现，全走 token） ================= */
+/* ================= 6. 底部全宽沉浸式慢加载与经典小恐龙跑道（满 1 秒柔和淡入，无框融进墨幕，亮暗自适应） ================= */
 html.pt-slow .pt {
   pointer-events: auto;
 }
+html.pt-slow .pt-scan {
+  opacity: 0;
+  animation: none;
+  transition: opacity 240ms ease;
+}
 html.pt-slow .pt-word {
-  transform: translate3d(-50%, calc(-50% - 7.5rem), 0) scale(0.76);
-  transition: transform 280ms var(--ease-glass);
+  transform: translate3d(-50%, calc(-50% - 17vh), 0);
+  transition: transform 420ms var(--ease-glass);
 }
 .pt-wait {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate3d(-50%, -22%, 0);
-  width: min(404px, calc(100vw - var(--sp-6)));
-  display: grid;
-  gap: var(--sp-3);
-  justify-items: center;
-  padding: var(--sp-4) var(--sp-4) var(--sp-3);
-  border: 1px solid var(--dglass-line);
-  background: var(--pt-ink);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: min(50vh, 360px);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  padding: 0 0 var(--sp-4);
   color: var(--pt-letter);
-  animation: pt-wait-in 240ms var(--ease-glass) both;
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+  transition: opacity 420ms var(--ease-glass), transform 420ms var(--ease-glass);
 }
-@keyframes pt-wait-in {
-  0% {
-    opacity: 0;
-    transform: translate3d(-50%, -14%, 0);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(-50%, -22%, 0);
-  }
+.pt-wait.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+.pt-wait.is-leaving {
+  opacity: 0;
+  transform: translate3d(0, 10px, 0);
+  transition-duration: 220ms;
+  pointer-events: none;
+}
+.pt-wait-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-4);
+  padding-inline: clamp(var(--sp-4), 4vw, var(--sp-7));
 }
 .pt-wait-msg {
   margin: 0;
@@ -398,42 +413,52 @@ html.pt-slow .pt-word {
   font-size: var(--fs-xs);
   letter-spacing: 0.04em;
   color: var(--pt-letter);
-  text-align: center;
+  opacity: 0.85;
 }
 .pt-wait-stage {
   position: relative;
   width: 100%;
-  display: grid;
-  justify-items: center;
-  padding: var(--sp-2) 0 var(--sp-1);
-  border-block: 1px solid var(--dglass-line);
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
   cursor: pointer;
   user-select: none;
   touch-action: manipulation;
 }
 .pt-dino-canvas {
   display: block;
-  width: min(380px, 100%);
-  height: auto;
-  aspect-ratio: 380 / 104;
+  width: 100%;
+  height: 196px;
   image-rendering: pixelated;
 }
 .pt-dino-hint {
-  margin-top: var(--sp-1);
+  margin-top: var(--sp-2);
+  min-height: 1.5em;
+  line-height: 1.5;
   font-family: var(--font-mono, monospace);
   font-size: var(--fs-xs);
   color: var(--pt-accent);
+  opacity: 0.9;
   text-align: center;
+  transition: opacity 180ms ease;
+}
+.pt-dino-hint.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 .pt-wait-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: flex-end;
   gap: var(--sp-2);
 }
 .pt-wait-btn {
   padding: var(--sp-1) var(--sp-3);
   border: 1px solid var(--dglass-line);
+  border-radius: var(--sp-2);
   background: transparent;
   color: var(--pt-letter);
   font: inherit;
@@ -450,6 +475,15 @@ html.pt-slow .pt-word {
 .pt-wait-btn.pt-wait-primary {
   border-color: var(--pt-accent);
   color: var(--pt-accent);
+}
+@media (max-width: 640px) {
+  .pt-wait-bar {
+    justify-content: center;
+    text-align: center;
+  }
+  .pt-wait-actions {
+    justify-content: center;
+  }
 }
 
 /* 系统开了「减少动态效果」：整套不出现（连蒙版本身都不显示） */

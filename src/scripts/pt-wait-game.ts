@@ -1,5 +1,6 @@
-// 换页慢加载交互面板（方案 C）：满 1 秒浮出进度提示、取消返回与静止待命的经典像素小恐龙跑道。
-// 仅按需懒加载（空闲时静默预热到浏览器内存，弱网下 0ms 秒开），不占首屏静态闭包预算。
+// 换页慢加载底部沉浸式经典小恐龙跑道（方案 C）：
+// 无方框、无背景卡片，直接融在换页墨幕下半部并横跨全屏宽度，柔和淡入淡出；
+// 配色全取自站点亮/暗模式 token（--pt-letter / --pt-accent），亮暗双模自动适配。
 
 export type SlowWaitCallbacks = {
   targetUrl: string;
@@ -11,6 +12,7 @@ export type SlowWaitCallbacks = {
 export type SlowWaitHandle = {
   setFailed: (reason?: string) => void;
   setLoading: (startedAt: number) => void;
+  fadeOut: () => void;
   destroy: () => void;
 };
 
@@ -57,15 +59,13 @@ const CACTUS_TALL = [
 ];
 
 const HI_KEY = 'pt-dino-hi';
-const LOGIC_W = 380;
-const LOGIC_H = 104;
-const GROUND_Y = 86;
-const PX = 2; // 每个像素点 2×2 逻辑像素
-const DINO_X = 34;
+const LOGIC_H = 196;
+const GROUND_Y = 166;
+const PX = 3; // 每个像素点 3×3 逻辑像素，全宽底部观感清晰利落
 const DINO_W = 12 * PX;
 const DINO_H = 13 * PX;
-const GRAVITY = 1520;
-const JUMP_VY = -470;
+const GRAVITY = 1950;
+const JUMP_VY = -610;
 const DT_MAX = 0.05;
 
 function readHiScore(): number {
@@ -102,43 +102,31 @@ function drawSprite(
 }
 
 export function mountSlowWait(host: HTMLElement, cb: SlowWaitCallbacks): SlowWaitHandle {
-  const panel = document.createElement('div');
-  panel.className = 'pt-wait';
-  panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-label', '页面加载等待与小游戏');
+  const layer = document.createElement('div');
+  layer.className = 'pt-wait';
+  layer.setAttribute('role', 'region');
+  layer.setAttribute('aria-label', '页面慢加载状态与底部小恐龙跑道');
+
+  const meta = document.createElement('div');
+  meta.className = 'pt-wait-bar';
 
   const statusLine = document.createElement('p');
   statusLine.className = 'pt-wait-msg';
   statusLine.setAttribute('aria-live', 'polite');
 
-  const stage = document.createElement('div');
-  stage.className = 'pt-wait-stage';
-
-  const canvas = document.createElement('canvas');
-  canvas.className = 'pt-dino-canvas';
-  canvas.width = LOGIC_W;
-  canvas.height = LOGIC_H;
-  canvas.setAttribute('aria-label', '经典小恐龙跳障小游戏：按空格或点击跳跃');
-
-  const hint = document.createElement('span');
-  hint.className = 'pt-dino-hint';
-  hint.textContent = '按空格 / 点击画布，跳一下解闷';
-
-  stage.append(canvas, hint);
-
   const actions = document.createElement('div');
   actions.className = 'pt-wait-actions';
-
-  const cancelBtn = document.createElement('button');
-  cancelBtn.type = 'button';
-  cancelBtn.className = 'pt-wait-btn pt-wait-primary';
-  cancelBtn.textContent = '取消并返回上一页';
 
   const retryBtn = document.createElement('button');
   retryBtn.type = 'button';
   retryBtn.className = 'pt-wait-btn pt-wait-primary';
   retryBtn.textContent = '重新加载';
   retryBtn.hidden = true;
+
+  const cancelBtn = document.createElement('button');
+  cancelBtn.type = 'button';
+  cancelBtn.className = 'pt-wait-btn pt-wait-primary';
+  cancelBtn.textContent = '取消并返回上一页';
 
   const nativeBtn = document.createElement('button');
   nativeBtn.type = 'button';
@@ -147,74 +135,129 @@ export function mountSlowWait(host: HTMLElement, cb: SlowWaitCallbacks): SlowWai
   nativeBtn.hidden = true;
 
   actions.append(retryBtn, cancelBtn, nativeBtn);
-  panel.append(statusLine, stage, actions);
-  host.append(panel);
+  meta.append(statusLine, actions);
 
-  // ---- 状态与游戏循环 ----
+  const stage = document.createElement('div');
+  stage.className = 'pt-wait-stage';
+
+  const canvas = document.createElement('canvas');
+  canvas.className = 'pt-dino-canvas';
+  canvas.setAttribute('aria-label', '经典小恐龙跳障小游戏：按空格或点击跳跃');
+
+  const hint = document.createElement('span');
+  hint.className = 'pt-dino-hint';
+  hint.textContent = '按空格 / 点击底部跑道，跳一下解闷';
+
+  stage.append(canvas, hint);
+  layer.append(meta, stage);
+  host.append(layer);
+
+  // ---- 全宽响应式画布与游戏状态 ----
   let destroyed = false;
+  let fading = false;
   let failed = false;
   let startedAt = cb.startedAt;
   let rafId = 0;
   let tickTimer = 0;
+  let fadeTimer = 0;
+
+  let logicW = Math.max(320, Math.min(1600, Math.round(window.innerWidth || 960)));
+  let dinoX = Math.max(36, Math.round(logicW * 0.1));
 
   type Obstacle = { x: number; sprite: readonly string[]; w: number; h: number };
   let mode: 'standby' | 'running' | 'over' = 'standby';
   let dinoY = GROUND_Y - DINO_H;
   let dinoVy = 0;
   let jumpBuffer = 0;
-  let speed = 195;
+  let speed = 260;
   let score = 0;
   let hiScore = readHiScore();
   let runPhase = 0;
   let groundOffset = 0;
   let nextSpawn = 0.7;
   let lastFrame = 0;
-  const obstacles: Obstacle[] = [
-    { x: LOGIC_W - 76, sprite: CACTUS_SMALL, w: 6 * PX, h: CACTUS_SMALL.length * PX },
-  ];
-  const pebbles = [28, 92, 148, 215, 274, 340];
-  const clouds = [
-    { x: 110, y: 22, w: 22 },
-    { x: 268, y: 30, w: 18 },
-  ];
 
+  const obstacles: Obstacle[] = [];
+  const pebbles: number[] = [];
+  const clouds: { x: number; y: number; w: number }[] = [];
   const ctx = canvas.getContext('2d');
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  if (ctx) {
-    canvas.width = Math.round(LOGIC_W * dpr);
+
+  function seedScene() {
+    pebbles.length = 0;
+    for (let x = 24; x < logicW; x += 68) pebbles.push(x + (x % 29));
+    clouds.length = 0;
+    const cloudCount = Math.max(2, Math.floor(logicW / 280));
+    for (let i = 0; i < cloudCount; i++) {
+      clouds.push({
+        x: Math.round((logicW / cloudCount) * (i + 0.45)),
+        y: 22 + (i % 3) * 14,
+        w: 26 + (i % 2) * 10,
+      });
+    }
+    if (mode === 'standby') {
+      obstacles.length = 0;
+      const firstX = Math.min(logicW - 56, dinoX + Math.round(Math.max(210, Math.min(310, logicW * 0.24))));
+      obstacles.push({
+        x: firstX,
+        sprite: CACTUS_SMALL,
+        w: 6 * PX,
+        h: CACTUS_SMALL.length * PX,
+      });
+      let cursorX = firstX + Math.round(Math.max(280, Math.min(380, logicW * 0.27)));
+      let tall = true;
+      while (cursorX < logicW - 48) {
+        const sprite = tall ? CACTUS_TALL : CACTUS_SMALL;
+        obstacles.push({
+          x: cursorX,
+          sprite,
+          w: sprite[0].length * PX,
+          h: sprite.length * PX,
+        });
+        cursorX += Math.round(Math.max(300, Math.min(410, logicW * 0.29)));
+        tall = !tall;
+      }
+    }
+  }
+
+  function resizeCanvas() {
+    logicW = Math.max(320, Math.round(stage.clientWidth || window.innerWidth || 960));
+    dinoX = Math.max(32, Math.min(140, Math.round(logicW * 0.09)));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(logicW * dpr);
     canvas.height = Math.round(LOGIC_H * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    seedScene();
+    renderFrame();
   }
 
   function updateStatusText() {
     if (destroyed || failed) return;
     const elapsed = Math.max(1, (performance.now() - startedAt) / 1000);
     statusLine.textContent = `网络较慢，正在读取目标页面 · ${elapsed.toFixed(1)}s`;
-    if (elapsed >= 4 && nativeBtn.hidden) nativeBtn.hidden = false;
   }
 
   function renderFrame() {
     if (!ctx) return;
     const { accent, letter } = readPalette();
-    ctx.clearRect(0, 0, LOGIC_W, LOGIC_H);
+    ctx.clearRect(0, 0, logicW, LOGIC_H);
 
     // 淡云朵
     ctx.save();
-    ctx.globalAlpha = 0.28;
+    ctx.globalAlpha = 0.22;
     ctx.fillStyle = letter;
     for (const c of clouds) {
       ctx.fillRect(Math.round(c.x), c.y, c.w, 2);
-      ctx.fillRect(Math.round(c.x + 4), c.y - 2, c.w - 8, 2);
+      ctx.fillRect(Math.round(c.x + 5), c.y - 3, c.w - 10, 3);
     }
     ctx.restore();
 
-    // 地平线与细石子
+    // 贯通全屏宽度的细地平线与滚动砂石
     ctx.fillStyle = letter;
-    ctx.globalAlpha = 0.55;
-    ctx.fillRect(0, GROUND_Y, LOGIC_W, 1);
+    ctx.globalAlpha = 0.42;
+    ctx.fillRect(0, GROUND_Y, logicW, 1);
     for (const px of pebbles) {
-      const x = ((px - groundOffset) % LOGIC_W + LOGIC_W) % LOGIC_W;
-      ctx.fillRect(Math.round(x), GROUND_Y + 4 + (px % 3), px % 2 ? 4 : 2, 1);
+      const x = ((px - groundOffset) % logicW + logicW) % logicW;
+      ctx.fillRect(Math.round(x), GROUND_Y + 6 + (px % 5), px % 2 ? 6 : 3, 2);
     }
     ctx.globalAlpha = 1;
 
@@ -228,17 +271,17 @@ export function mountSlowWait(host: HTMLElement, cb: SlowWaitCallbacks): SlowWai
     const legs = mode === 'running' && onGround
       ? (Math.floor(runPhase) % 2 === 0 ? DINO_LEGS_A : DINO_LEGS_B)
       : DINO_LEGS_IDLE;
-    drawSprite(ctx, [...DINO_HEAD, ...legs], DINO_X, dinoY, letter);
+    drawSprite(ctx, [...DINO_HEAD, ...legs], dinoX, dinoY, letter);
 
     // 右上角等宽分数
     if (mode !== 'standby') {
-      ctx.font = '11px "IBM Plex Mono", monospace';
+      ctx.font = '12px "IBM Plex Mono", monospace';
       ctx.textAlign = 'right';
       const cur = String(Math.floor(score)).padStart(5, '0');
       const hi = hiScore > 0 ? `HI ${String(Math.floor(hiScore)).padStart(5, '0')}  ` : '';
       ctx.fillStyle = letter;
-      ctx.globalAlpha = 0.85;
-      ctx.fillText(`${hi}${cur}`, LOGIC_W - 6, 16);
+      ctx.globalAlpha = 0.8;
+      ctx.fillText(`${hi}${cur}`, logicW - 20, 22);
       ctx.globalAlpha = 1;
     }
   }
@@ -248,18 +291,31 @@ export function mountSlowWait(host: HTMLElement, cb: SlowWaitCallbacks): SlowWai
     dinoY = GROUND_Y - DINO_H;
     dinoVy = JUMP_VY;
     jumpBuffer = 0;
-    speed = 195;
+    speed = Math.max(260, Math.min(340, logicW * 0.28));
     score = 0;
     runPhase = 0;
     obstacles.length = 0;
-    nextSpawn = 0.65;
-    hint.hidden = true;
+    // 起跑瞬间在恐龙前方铺好前几棵仙人掌，宽屏下也不用干等几秒才遇到第一棵树
+    let spawnX = dinoX + Math.round(speed * 0.96);
+    while (spawnX < logicW + 40) {
+      const sprite = obstacles.length === 0 ? CACTUS_SMALL : (Math.random() < 0.45 ? CACTUS_TALL : CACTUS_SMALL);
+      obstacles.push({
+        x: spawnX,
+        sprite,
+        w: sprite[0].length * PX,
+        h: sprite.length * PX,
+      });
+      spawnX += Math.round(Math.max(260, speed * (0.88 + Math.random() * 0.48)));
+    }
+    nextSpawn = Math.max(0.25, (spawnX - logicW) / speed);
+    hint.classList.add('is-hidden');
+    hint.setAttribute('aria-hidden', 'true');
     lastFrame = performance.now();
     if (!rafId) rafId = requestAnimationFrame(loop);
   }
 
   function triggerJump() {
-    if (destroyed) return;
+    if (destroyed || fading) return;
     if (mode === 'standby' || mode === 'over') {
       resetAndJump();
       return;
@@ -268,7 +324,7 @@ export function mountSlowWait(host: HTMLElement, cb: SlowWaitCallbacks): SlowWai
       dinoVy = JUMP_VY;
       jumpBuffer = 0;
     } else {
-      jumpBuffer = 0.09; // 落地前 90ms 预输入缓冲
+      jumpBuffer = 0.1;
     }
   }
 
@@ -281,17 +337,15 @@ export function mountSlowWait(host: HTMLElement, cb: SlowWaitCallbacks): SlowWai
     const dt = Math.min(DT_MAX, Math.max(0.001, (now - lastFrame) / 1000));
     lastFrame = now;
 
-    // 速度温和加速与计分
-    speed = Math.min(360, speed + dt * 7);
-    score += dt * 14;
+    speed = Math.min(520, speed + dt * 9);
+    score += dt * 15;
     runPhase += dt * 11;
-    groundOffset = (groundOffset + speed * dt) % LOGIC_W;
+    groundOffset = (groundOffset + speed * dt) % logicW;
     for (const c of clouds) {
-      c.x -= speed * 0.12 * dt;
-      if (c.x + c.w < 0) c.x = LOGIC_W + 12;
+      c.x -= speed * 0.1 * dt;
+      if (c.x + c.w < 0) c.x = logicW + 18;
     }
 
-    // 跳跃物理
     dinoVy += GRAVITY * dt;
     dinoY += dinoVy * dt;
     if (dinoY >= GROUND_Y - DINO_H) {
@@ -305,31 +359,29 @@ export function mountSlowWait(host: HTMLElement, cb: SlowWaitCallbacks): SlowWai
       jumpBuffer = Math.max(0, jumpBuffer - dt);
     }
 
-    // 生成与移动仙人掌
     nextSpawn -= dt;
     if (nextSpawn <= 0) {
       const sprite = Math.random() < 0.45 ? CACTUS_TALL : CACTUS_SMALL;
       const w = sprite[0].length * PX;
       const h = sprite.length * PX;
-      obstacles.push({ x: LOGIC_W + 8, sprite, w, h });
-      const minGap = Math.max(0.68, 220 / speed);
-      nextSpawn = minGap + Math.random() * 0.65;
+      obstacles.push({ x: logicW + 12, sprite, w, h });
+      const minGap = Math.max(0.68, 280 / speed);
+      nextSpawn = minGap + Math.random() * 0.72;
     }
     for (let i = obstacles.length - 1; i >= 0; i--) {
       const ob = obstacles[i];
       ob.x -= speed * dt;
-      if (ob.x + ob.w < -4) {
+      if (ob.x + ob.w < -8) {
         obstacles.splice(i, 1);
         continue;
       }
-      // 略微内缩的友好碰撞盒
-      const dx1 = DINO_X + 5;
-      const dx2 = DINO_X + DINO_W - 4;
-      const dy1 = dinoY + 4;
-      const dy2 = dinoY + DINO_H - 2;
-      const ox1 = ob.x + 2;
-      const ox2 = ob.x + ob.w - 2;
-      const oy1 = GROUND_Y - ob.h + 2;
+      const dx1 = dinoX + 7;
+      const dx2 = dinoX + DINO_W - 6;
+      const dy1 = dinoY + 5;
+      const dy2 = dinoY + DINO_H - 3;
+      const ox1 = ob.x + 3;
+      const ox2 = ob.x + ob.w - 3;
+      const oy1 = GROUND_Y - ob.h + 3;
       if (dx2 > ox1 && dx1 < ox2 && dy2 > oy1 && dy1 < GROUND_Y) {
         mode = 'over';
         if (score > hiScore) {
@@ -337,7 +389,8 @@ export function mountSlowWait(host: HTMLElement, cb: SlowWaitCallbacks): SlowWai
           saveHiScore(hiScore);
         }
         hint.textContent = `撞到仙人掌 · 得分 ${Math.floor(score)}（空格 / 点击再跳一次）`;
-        hint.hidden = false;
+        hint.classList.remove('is-hidden');
+        hint.removeAttribute('aria-hidden');
         break;
       }
     }
@@ -351,15 +404,19 @@ export function mountSlowWait(host: HTMLElement, cb: SlowWaitCallbacks): SlowWai
     triggerJump();
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (destroyed) return;
+    if (destroyed || fading) return;
     if (event.key === 'Escape') {
       event.preventDefault();
+      event.stopPropagation();
       cb.onCancel();
       return;
     }
     if (event.code === 'Space' || event.key === ' ' || event.key === 'ArrowUp') {
-      if ((event.target as Element | null)?.closest?.('button')) return;
+      const target = event.target as Element | null;
+      // 只放行聚焦在慢加载面板自身按钮上的按键，绝不把空格漏给背后页面的菜单按钮或滚动条
+      if (target && layer.contains(target) && target.closest('button')) return;
       event.preventDefault();
+      event.stopPropagation();
       triggerJump();
     }
   };
@@ -369,19 +426,45 @@ export function mountSlowWait(host: HTMLElement, cb: SlowWaitCallbacks): SlowWai
     try { location.assign(cb.targetUrl); } catch { /* 忽略导航限制 */ }
   };
 
+  // 清掉背后页面（如导航 Menu 按钮）残留的焦点，防止敲空格误触背后按钮
+  const active = document.activeElement as HTMLElement | null;
+  if (active && typeof active.blur === 'function' && !layer.contains(active)) {
+    active.blur();
+  }
+
   stage.addEventListener('pointerdown', onStagePointer);
-  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keydown', onKeyDown, true);
+  window.addEventListener('resize', resizeCanvas, { passive: true });
   cancelBtn.addEventListener('click', onCancelClick);
   retryBtn.addEventListener('click', onRetryClick);
   nativeBtn.addEventListener('click', onNativeClick);
 
+  resizeCanvas();
   updateStatusText();
-  renderFrame();
   tickTimer = window.setInterval(updateStatusText, 200);
+  // 下一帧挂上 .is-visible 触发柔和淡入（无突兀跳出）
+  requestAnimationFrame(() => {
+    if (!destroyed && !fading) layer.classList.add('is-visible');
+  });
+
+  function cleanupNow() {
+    if (destroyed) return;
+    destroyed = true;
+    window.clearTimeout(fadeTimer);
+    window.clearInterval(tickTimer);
+    if (rafId) cancelAnimationFrame(rafId);
+    stage.removeEventListener('pointerdown', onStagePointer);
+    window.removeEventListener('keydown', onKeyDown, true);
+    window.removeEventListener('resize', resizeCanvas);
+    cancelBtn.removeEventListener('click', onCancelClick);
+    retryBtn.removeEventListener('click', onRetryClick);
+    nativeBtn.removeEventListener('click', onNativeClick);
+    layer.remove();
+  }
 
   return {
     setFailed(reason?: string) {
-      if (destroyed) return;
+      if (destroyed || fading) return;
       failed = true;
       window.clearInterval(tickTimer);
       tickTimer = 0;
@@ -392,7 +475,7 @@ export function mountSlowWait(host: HTMLElement, cb: SlowWaitCallbacks): SlowWai
       nativeBtn.hidden = false;
     },
     setLoading(nextStartedAt: number) {
-      if (destroyed) return;
+      if (destroyed || fading) return;
       failed = false;
       startedAt = nextStartedAt;
       cancelBtn.textContent = '取消并返回上一页';
@@ -402,17 +485,19 @@ export function mountSlowWait(host: HTMLElement, cb: SlowWaitCallbacks): SlowWai
       updateStatusText();
       if (!tickTimer) tickTimer = window.setInterval(updateStatusText, 200);
     },
-    destroy() {
-      if (destroyed) return;
-      destroyed = true;
+    fadeOut() {
+      if (destroyed || fading) return;
+      fading = true;
       window.clearInterval(tickTimer);
-      if (rafId) cancelAnimationFrame(rafId);
-      stage.removeEventListener('pointerdown', onStagePointer);
-      window.removeEventListener('keydown', onKeyDown);
-      cancelBtn.removeEventListener('click', onCancelClick);
-      retryBtn.removeEventListener('click', onRetryClick);
-      nativeBtn.removeEventListener('click', onNativeClick);
-      panel.remove();
+      tickTimer = 0;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      layer.classList.remove('is-visible');
+      layer.classList.add('is-leaving');
+      fadeTimer = window.setTimeout(cleanupNow, 260);
     },
+    destroy: cleanupNow,
   };
 }

@@ -121,7 +121,9 @@ const MARK = 'M12 6c-2-2.67-4-4-6-4a4 4 0 1 0 0 8c2 0 4-1.33 6-4c2-2.67 4-4 6-4a
     try {
       const seen = sessionStorage.getItem('boot-intro');
       sessionStorage.setItem('boot-intro', '1');
-      if (seen || reduce.matches || typeof overlay?.showModal !== 'function') return;
+      const ref = document.referrer ? new URL(document.referrer) : null;
+      const fromOtherPage = Boolean(ref && ref.origin === location.origin && !/^\/(index\.html)?$/.test(ref.pathname));
+      if (seen || fromOtherPage || reduce.matches || typeof overlay?.showModal !== 'function') return;
     } catch {
       return;
     }

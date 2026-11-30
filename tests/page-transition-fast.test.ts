@@ -214,6 +214,7 @@ describe('换页过渡 · 即时覆盖、内存预取与长文分片', () => {
     vi.stubGlobal('cancelAnimationFrame', (id: number) => win.clearTimeout(id));
 
     try {
+      await import('../src/scripts/pt-wait-game');
       await import('../src/scripts/transition');
       const ac = new AbortController();
       const ev = Object.assign(new win.Event('astro:before-preparation', { cancelable: true }), {
@@ -500,6 +501,7 @@ describe('换页过渡 · 即时覆盖、内存预取与长文分片', () => {
     const win = new Window({ url: 'https://northcedar.top/archive/' });
     const doc = win.document;
     doc.body.innerHTML = `
+      <button id="menu-btn" type="button">Menu</button>
       <main><a id="slow-link" href="/posts/pi-campus-router/">树莓派路由</a></main>
       <div class="pt" data-transition aria-hidden="true"><div class="pt-ink"></div><div class="pt-word">北杉札记</div><div class="pt-scan"></div></div>
     `;
@@ -526,6 +528,7 @@ describe('换页过渡 · 即时覆盖、内存预取与长文分片', () => {
     vi.stubGlobal('cancelAnimationFrame', (id: number) => win.clearTimeout(id));
 
     try {
+      await import('../src/scripts/pt-wait-game');
       await import('../src/scripts/transition');
 
       // 1. 悬停/按下触发预取，4.5s 超时自动 abort 并清理缓存，绝不污染下一次点击
@@ -552,25 +555,47 @@ describe('换页过渡 · 即时覆盖、内存预取与长文分片', () => {
       const loadDone = (prepEvent.loader as () => Promise<void>)();
       expect(signals).toHaveLength(2);
 
-      // 满 1 秒亮出方案 C 慢加载面板与待命小恐龙，并推入历史占位保护
+      // 满 1 秒亮出方案 C 慢加载面板与待命小恐龙，并推入历史占位保护；同时清掉背后菜单按钮的焦点，敲空格不误触菜单
+      const menuBtn = doc.getElementById('menu-btn') as HTMLButtonElement;
+      const menuKeySpy = vi.fn();
+      menuBtn.addEventListener('keydown', menuKeySpy);
+      menuBtn.focus();
       await vi.advanceTimersByTimeAsync(1050);
       expect(doc.documentElement.classList.contains('pt-slow')).toBe(true);
       expect(doc.querySelector('.pt-wait')).not.toBeNull();
       expect(doc.querySelector('.pt-dino-canvas')).not.toBeNull();
+      expect(doc.activeElement).not.toBe(menuBtn);
       expect(pushSpy).toHaveBeenCalledTimes(1);
 
-      // 模拟用户在慢加载期间按浏览器返回键：捕获阶段拦截 popstate（不传给后续冒泡监听）并中止请求、撤掉蒙版
-      const leakedBubble = vi.fn();
-      win.addEventListener('popstate', leakedBubble);
-      win.dispatchEvent(new win.Event('popstate'));
-      await loadDone;
+      const spaceEv = new win.KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true });
+      menuBtn.dispatchEvent(spaceEv);
+      expect(spaceEv.defaultPrevented).toBe(true);
+      expect(menuKeySpy).not.toHaveBeenCalled();
 
-      expect(leakedBubble).not.toHaveBeenCalled();
+      // 模拟用户在慢加载期间按浏览器返回键（完整复现 Astro ClientRouter 的真实顺序）：
+      // ① Astro onPopState 先 abort 旧导航 signal；② 紧接着派发同页 traverse 的 astro:before-preparation。
+      // transition.ts 应直接中止底层 fetch、静默吸收这次同页 traverse（不挂蒙版、不发请求、不触发 preventDefault 刷新）。
+      ac.abort();
+      await loadDone;
+      const backAc = new AbortController();
+      const backEvent = Object.assign(new win.Event('astro:before-preparation', { cancelable: true }), {
+        from: new URL('https://northcedar.top/archive/'),
+        to: new URL('https://northcedar.top/archive/'),
+        direction: 'back',
+        navigationType: 'traverse',
+        sourceElement: undefined,
+        newDocument: doc,
+        signal: backAc.signal,
+        loader: async () => {},
+      });
+      doc.dispatchEvent(backEvent);
+
       expect(signals[1].aborted).toBe(true);
-      expect(prepEvent.defaultPrevented).toBe(true);
+      expect(backEvent.defaultPrevented).toBe(false);
       expect(doc.documentElement.classList.contains('pt-on')).toBe(false);
       expect(doc.documentElement.classList.contains('pt-slow')).toBe(false);
       expect(doc.querySelector('.pt-wait')).toBeNull();
+      backAc.abort();
     } finally {
       await win.happyDOM.close();
     }
@@ -614,6 +639,7 @@ describe('换页过渡 · 即时覆盖、内存预取与长文分片', () => {
     vi.stubGlobal('cancelAnimationFrame', (id: number) => win.clearTimeout(id));
 
     try {
+      await import('../src/scripts/pt-wait-game');
       await import('../src/scripts/transition');
       const ac = new AbortController();
       const prepEvent = Object.assign(new win.Event('astro:before-preparation', { cancelable: true }), {
@@ -629,11 +655,18 @@ describe('换页过渡 · 即时覆盖、内存预取与长文分片', () => {
       doc.dispatchEvent(prepEvent);
       const loadDone = (prepEvent.loader as () => Promise<void>)();
 
-      // 推进 10.2s 触发正式导航超时，进入失败提示态并显示「重新加载」按钮
-      await vi.advanceTimersByTimeAsync(10_200);
+      // 5s 加载中时「浏览器直接打开」应仍保持隐藏，只在 10s 超时失败后才出现
+      await vi.advanceTimersByTimeAsync(5_000);
+      const nativeMid = [...doc.querySelectorAll('button')].find((b) => b.textContent === '浏览器直接打开');
+      expect(nativeMid, '应预置浏览器直接打开兜底按钮').toBeTruthy();
+      expect(nativeMid!.hidden, '10s 超时前不应提前露出浏览器直接打开按钮').toBe(true);
+
+      // 推进至 10.2s 触发正式导航超时，进入失败提示态并显示「重新加载」与「浏览器直接打开」按钮
+      await vi.advanceTimersByTimeAsync(5_200);
       const retryBtn = [...doc.querySelectorAll('button')].find((b) => b.textContent === '重新加载');
       expect(retryBtn, '超时后应显示重新加载按钮').toBeTruthy();
       expect(retryBtn!.hidden).toBe(false);
+      expect(nativeMid!.hidden, '10s 超时失败后应显示浏览器直接打开按钮').toBe(false);
 
       // 点击重新加载：第 2 次请求立即成功，自动清理慢加载小恐龙面板并完成文档赋值
       retryBtn!.click();
@@ -645,6 +678,43 @@ describe('换页过渡 · 即时覆盖、内存预取与长文分片', () => {
       expect(prepEvent.newDocument.querySelector('h1')?.textContent).toBe('关于北杉');
       expect(doc.documentElement.classList.contains('pt-slow')).toBe(false);
       expect(doc.querySelector('.pt-wait')).toBeNull();
+    } finally {
+      await win.happyDOM.close();
+    }
+  });
+
+  it('在当前页再次点击指向同一页的菜单链接时不触发换页重加载，菜单可照常冒泡收起并平滑回到页头', async () => {
+    vi.useFakeTimers();
+    vi.resetModules();
+
+    const win = new Window({ url: 'https://northcedar.top/archive/' });
+    const doc = win.document;
+    doc.body.innerHTML = `
+      <nav id="menu"><a id="same-link" class="sm-panel-item" href="/archive/">归档</a><a id="hash-link" href="#sec-1">锚点</a></nav>
+    `;
+
+    const scrollSpy = vi.spyOn(win, 'scrollTo').mockImplementation(() => {});
+    bindWindowTimersAndDom(win);
+    vi.stubGlobal('location', win.location);
+    vi.stubGlobal('navigator', { onLine: true });
+    vi.stubGlobal('sessionStorage', win.sessionStorage);
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+
+    try {
+      await import('../src/scripts/transition');
+
+      const menuCloseSpy = vi.fn();
+      doc.getElementById('menu')!.addEventListener('click', menuCloseSpy);
+
+      const sameEv = new win.MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+      doc.getElementById('same-link')!.dispatchEvent(sameEv);
+      expect(sameEv.defaultPrevented, '同页链接应阻止路由重加载').toBe(true);
+      expect(menuCloseSpy, '不应阻断冒泡，菜单面板需照常收起').toHaveBeenCalledTimes(1);
+      expect(scrollSpy).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+
+      const hashEv = new win.MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+      doc.getElementById('hash-link')!.dispatchEvent(hashEv);
+      expect(hashEv.defaultPrevented, '页内锚点链接应原样放行').toBe(false);
     } finally {
       await win.happyDOM.close();
     }

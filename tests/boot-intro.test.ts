@@ -299,4 +299,10 @@ describe.skipIf(!hasDist)('开场动画：产物契约', () => {
     expect(musicSrc).toMatch(/:global\(html\.boot-reveal\)\s*\.music:not\(\[data-dock-yielding\]\)\s*\.music-bar\s*\{[^}]*animation:\s*music-boot-in/);
     expect(musicSrc).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?html\.boot-reveal[\s\S]*?animation:\s*none/);
   });
+
+  it('从站内其他页面进入主页时不再重播首页开场动画', () => {
+    const baseSrc = readFileSync('src/layouts/Base.astro', 'utf8');
+    expect(baseSrc, '非首页首次落地应写下 boot-intro 标记').toContain("sessionStorage.setItem('boot-intro','1')");
+    expect(SRC, '跨标签页从同源非首页跳转至主页也应跳过开场动画').toContain('document.referrer');
+  });
 });
