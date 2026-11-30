@@ -179,7 +179,7 @@ const imageURL = /^https?:$/.test(shareURL.protocol) ? shareURL.href : new URL('
            会把注释文本当成脚本抽出来 ⇒ PARSE_ERROR ⇒ **跳过整个依赖预打包** ⇒
            react / gsap 等裸导入在 dev 全挂（菜单没动画、点阵不渲染）。
            2026-11-13 站主报障「菜单没动画／点阵失灵」的真根因，就是这个。 */}
-    <script is:inline data-astro-rerun>try{var r=document.documentElement.classList,t=localStorage.getItem('theme');if(t==='dark'||!t&&matchMedia('(prefers-color-scheme: dark)').matches)r.add('dark')}catch{}try{if(!/^\/(index\.html)?$/.test(location.pathname))sessionStorage.setItem('boot-intro','1');for(var[k,c]of[['pt',['pt-on','pt-play']],['tsl-nav',['tsl-in']]])if(sessionStorage.getItem(k)){sessionStorage.removeItem(k);r.add(...c)}}catch{}</script>
+    <script is:inline data-astro-rerun>try{var r=document.documentElement.classList,t=localStorage.getItem('theme');if(t==='dark'||!t&&matchMedia('(prefers-color-scheme: dark)').matches)r.add('dark')}catch{}try{for(var[k,c]of[['pt',['pt-on','pt-play']],['tsl-nav',['tsl-in']]])if(sessionStorage.getItem(k)){sessionStorage.removeItem(k);r.add(...c)}}catch{}try{if(!/^\/(index\.html)?$/.test(location.pathname))sessionStorage.setItem('boot-intro','1')}catch{}</script>
   </head>
   <body
     class={[
