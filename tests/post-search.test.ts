@@ -21,8 +21,12 @@ describe('文章页内搜索', () => {
       <aside class="post-search" data-post-search>
         <input data-post-search-input type="search" />
         <button data-post-search-clear type="button" hidden>×</button>
-        <p data-post-search-meta hidden></p>
-        <ol data-post-search-results hidden></ol>
+        <div class="post-search-drop" data-post-search-drop hidden>
+          <p data-post-search-meta hidden></p>
+          <div class="post-search-panel music-glass" data-post-search-panel hidden>
+            <ol data-post-search-results hidden></ol>
+          </div>
+        </div>
       </aside>
       <div class="prose">
         <p>最开头的引子提到 pivot 概念。</p>
@@ -63,11 +67,13 @@ describe('文章页内搜索', () => {
     const meta = root.querySelector<HTMLElement>('[data-post-search-meta]')!;
     const list = root.querySelector<HTMLElement>('[data-post-search-results]')!;
     const clearBtn = root.querySelector<HTMLButtonElement>('[data-post-search-clear]')!;
+    const panel = root.querySelector<HTMLElement>('[data-post-search-panel]')!;
 
     input.value = 'pivot';
     input.dispatchEvent(new Event('input'));
 
     expect(clearBtn.hidden).toBe(false);
+    expect(panel.hidden).toBe(false);
     expect(meta.textContent).toBe('共 3 处匹配');
     const items = [...list.querySelectorAll<HTMLButtonElement>('.post-search-item')];
     expect(items).toHaveLength(3);
@@ -87,6 +93,7 @@ describe('文章页内搜索', () => {
     // 点击清空
     clearBtn.click();
     expect(input.value).toBe('');
+    expect(panel.hidden).toBe(true);
     expect(list.hidden).toBe(true);
     expect(meta.hidden).toBe(true);
     dispose();

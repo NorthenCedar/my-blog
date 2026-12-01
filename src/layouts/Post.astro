@@ -89,8 +89,12 @@ const shareCover = !entry.data.draft && entry.data.cover ? `/post-covers/${meta.
       />
       <button type="button" class="post-search-clear" data-post-search-clear aria-label="清空搜索" hidden>×</button>
     </div>
-    <p class="post-search-meta" data-post-search-meta role="status" aria-live="polite" hidden></p>
-    <ol class="post-search-results" data-post-search-results data-scrollbars hidden></ol>
+    <div class="post-search-drop" data-post-search-drop hidden>
+      <p class="post-search-meta" data-post-search-meta role="status" aria-live="polite" hidden></p>
+      <div class="post-search-panel music-glass" data-post-search-panel hidden>
+        <ol class="post-search-results" data-post-search-results data-scrollbars></ol>
+      </div>
+    </div>
   </aside>
 
   {/* 电脑目录与页头一起进入两栏；手机继续按页头、目录、正文的自然顺序阅读。 */}
@@ -157,11 +161,24 @@ const shareCover = !entry.data.draft && entry.data.cover ? `/post-covers/${meta.
   }
   .post-tools,
   .post-related { display: none; }
-  /* 本文搜索栏：长条胶囊造型，全 token 配色，亮暗模式随主题自然过渡。 */
+  /* 本文搜索栏：长条胶囊造型，全 token 配色，亮暗模式随主题自然过渡。
+     结果与提示用绝对定位浮层挂在胶囊下方（不占文档流高度 + 关闭 scroll anchoring），
+     避免输入或按回退键时触发重排或滚动锚点把正文拉动。 */
   .post-search {
+    position: relative;
+    z-index: 6;
     margin-block: var(--sp-5) var(--sp-4);
     max-width: var(--measure);
+    overflow-anchor: none;
   }
+  .post-search-drop {
+    position: absolute;
+    inset-inline: 0;
+    top: calc(100% + var(--sp-2));
+    z-index: 8;
+    overflow-anchor: none;
+  }
+  .post-search-drop[hidden] { display: none; }
   .post-search-pill {
     display: flex;
     align-items: center;
@@ -227,33 +244,39 @@ const shareCover = !entry.data.draft && entry.data.cover ? `/post-covers/${meta.
     background: var(--accent-wash);
   }
   .post-search-meta {
-    margin: var(--sp-2) 0 0 var(--sp-3);
+    margin: 0 0 var(--sp-2) var(--sp-3);
     font-size: var(--fs-xs);
     color: var(--muted);
   }
+  .post-search-meta[hidden] { display: none; }
+  /* 搜索结果面板：复用顶栏消息提示（.notices-panel）同款 .music-glass 液态玻璃材质。
+     外层承载玻璃与裁切，内层列表独立滚动，确保 ::before 模糊层不随内容滚走。 */
+  .post-search-panel {
+    position: relative;
+    border-radius: 28px;
+    overflow: clip;
+  }
+  .post-search-panel[hidden] { display: none; }
   .post-search-results {
     list-style: none;
-    margin: var(--sp-2) 0 0;
-    padding: var(--sp-1);
+    margin: 0;
+    padding: var(--sp-2) var(--sp-3);
     max-block-size: min(46svh, 24rem);
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
-    border: 1px solid var(--hair);
-    border-radius: var(--sp-3);
-    background: color-mix(in srgb, var(--paper) 94%, transparent);
-    box-shadow: var(--glass-shadow);
+    border-radius: inherit;
   }
-  .post-search-results[data-inner-scroll] { padding-inline-end: calc(var(--sp-1) + 12px); }
+  .post-search-results[data-inner-scroll] { padding-inline-end: calc(var(--sp-3) + 12px); }
   .post-search-results :global(li + li) {
-    border-top: 1px solid var(--hair);
+    border-top: 1px solid var(--glass-line);
   }
   .post-search-results :global(.post-search-item) {
     display: flex;
     flex-direction: column;
     gap: 2px;
     inline-size: 100%;
-    padding: var(--sp-2) var(--sp-3);
+    padding: var(--sp-2);
     border: 0;
     border-radius: var(--sp-2);
     background: transparent;
@@ -265,7 +288,7 @@ const shareCover = !entry.data.draft && entry.data.cover ? `/post-covers/${meta.
       transform var(--dur-hover) var(--ease-interact);
   }
   .post-search-results :global(.post-search-item:is(:hover, :focus-visible)) {
-    background: var(--accent-wash);
+    background: var(--music-glass-hover);
     transform: translateX(3px);
   }
   .post-search-results :global(.post-search-sec) {
@@ -293,9 +316,9 @@ const shareCover = !entry.data.draft && entry.data.cover ? `/post-covers/${meta.
   }
   :global(.post-search-hit) {
     border-radius: var(--sp-1);
-    background: var(--accent-wash);
-    box-shadow: 0 0 0 3px var(--accent-wash);
-    transition: background-color 420ms var(--ease-interact), box-shadow 420ms var(--ease-interact);
+    background: color-mix(in srgb, var(--code-keyword) 36%, transparent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--code-keyword) 30%, transparent);
+    transition: background-color 480ms var(--ease-interact), box-shadow 480ms var(--ease-interact);
   }
   @media (prefers-reduced-motion: reduce) {
     .post-search-results :global(.post-search-item:is(:hover, :focus-visible)) { transform: none; }
@@ -449,43 +472,43 @@ const shareCover = !entry.data.draft && entry.data.cover ? `/post-covers/${meta.
     .post-layout :global(.comments) { max-width: calc(100% - var(--post-rail-width) - var(--post-rail-gap)); }
   }
 
-  /* 宽屏桌面：正文左侧留白充裕时，把长条胶囊搜索栏吸顶放进左栏，居中正文与右栏目录保持对称。 */
+  /* 宽屏桌面：正文居中，左右两侧对称分栏；搜索栏加长并居中放在左侧空白区，固定在初始高度不随滚动上移碰顶栏。 */
   @media (min-width: 1360px) {
-    :global(body.post-plate .shell) { max-width: 96rem; }
+    :global(body.post-plate .shell) { max-width: 100%; }
     .post-layout {
-      --post-search-width: clamp(12.5rem, 15.5vw, 15.5rem);
-      --post-search-gap: clamp(1.75rem, 2.8vw, 3.5rem);
-      max-width: calc(var(--post-search-width) + var(--post-search-gap) + var(--post-measure) + var(--post-search-gap) + var(--post-rail-width));
+      --post-search-gap: clamp(1.5rem, 2.6vw, var(--post-rail-gap));
+      max-width: none;
     }
     .post-body {
-      grid-template-columns: var(--post-search-width) minmax(0, var(--post-measure)) minmax(0, var(--post-rail-width));
+      grid-template-columns: minmax(15rem, 1fr) minmax(0, var(--post-measure)) minmax(15rem, 1fr);
       column-gap: var(--post-search-gap);
     }
     .post-body > .post-search {
       grid-column: 1;
       grid-row: 1 / span 2;
+      justify-self: center;
       align-self: start;
+      width: min(100%, 20.5rem);
       position: sticky;
-      top: var(--sp-6);
+      top: 11rem;
       margin: var(--sp-8) 0 0;
       max-width: none;
-      max-height: calc(100dvh - var(--sp-6) * 2);
-      display: flex;
-      flex-direction: column;
     }
     .post-body > .post-search .post-search-results {
-      max-block-size: calc(100dvh - 11.5rem);
+      max-block-size: calc(100dvh - 17rem);
     }
     .post-body > .pagehead { grid-column: 2; grid-row: 1; }
     .post-body > .prose { grid-column: 2; grid-row: 2; }
     .post-rail {
       grid-column: 3;
       grid-row: 1 / span 2;
+      justify-self: start;
+      width: min(100%, var(--post-rail-width));
     }
     .adj,
     .post-layout :global(.comments) {
-      margin-inline-start: calc(var(--post-search-width) + var(--post-search-gap));
       max-width: var(--post-measure);
+      margin-inline: auto;
     }
   }
 

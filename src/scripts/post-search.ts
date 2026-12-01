@@ -1,3 +1,5 @@
+import { createAnchorMotion } from './anchor-motion';
+
 export interface SearchEntry {
   section: string;
   text: string;
@@ -11,220 +13,157 @@ export interface Snippet {
   after: string;
 }
 
-const MAX_RESULTS = 60;
-const SNIPPET_RADIUS = 16;
-const SENTENCE_END = /[。！？；.!?\n]/;
-const NESTED_BLOCKS = new Set(['UL', 'OL', 'PRE', 'BLOCKQUOTE', 'TABLE', 'DIV']);
+const MAX = 60;
+const END = /[。！？；.!?\n]/;
+const NESTED = /^(?:UL|OL|PRE|BLOCKQUOTE|TABLE|DIV)$/;
 
-/** 从一段文本里切出包含关键字的那一句，左右超出窗口时补省略号。 */
-export function extractSnippet(raw: string, query: string, radius = SNIPPET_RADIUS): Snippet | null {
+/** 从文本里切出包含关键字的那一句，左右超出窗口时补省略号。 */
+export function extractSnippet(raw: string, query: string, radius = 16): Snippet | null {
   const text = raw.replace(/\s+/g, ' ').trim();
   const q = query.trim().toLowerCase();
-  if (!text || !q) return null;
-  const idx = text.toLowerCase().indexOf(q);
+  const idx = text && q ? text.toLowerCase().indexOf(q) : -1;
   if (idx < 0) return null;
 
-  let left = idx;
-  while (left > 0 && !SENTENCE_END.test(text[left - 1])) left--;
-  while (left < idx && text[left] === ' ') left++;
+  let l = idx;
+  while (l > 0 && !END.test(text[l - 1])) l--;
+  while (l < idx && text[l] === ' ') l++;
 
-  let right = idx + q.length;
-  while (right < text.length && !SENTENCE_END.test(text[right])) right++;
-  if (right < text.length && /[。！？.!?]/.test(text[right])) right++;
+  let r = idx + q.length;
+  while (r < text.length && !END.test(text[r])) r++;
+  if (r < text.length && /[。！？.!?]/.test(text[r])) r++;
 
-  let sliceStart = left;
-  let leadEllipsis = left > 0;
-  if (idx - sliceStart > radius) {
-    sliceStart = idx - radius;
-    leadEllipsis = true;
-  }
-
-  let sliceEnd = right;
-  let tailEllipsis = right < text.length;
-  if (sliceEnd - (idx + q.length) > radius) {
-    sliceEnd = idx + q.length + radius;
-    tailEllipsis = true;
-  }
-
-  const before = (leadEllipsis ? '…' : '') + text.slice(sliceStart, idx);
-  const match = text.slice(idx, idx + q.length);
-  const after = text.slice(idx + q.length, sliceEnd) + (tailEllipsis ? '…' : '');
-  return { before, match, after };
-}
-
-function ownInlineText(el: HTMLElement): string {
-  let out = '';
-  for (const child of el.childNodes) {
-    if (child.nodeType === 3) out += child.textContent ?? '';
-    else if (child.nodeType === 1 && !NESTED_BLOCKS.has((child as Element).tagName)) {
-      out += (child as Element).textContent ?? '';
-    }
-  }
-  return out;
+  const s = Math.max(l, idx - radius);
+  const e = Math.min(r, idx + q.length + radius);
+  return {
+    before: (s > 0 ? '…' : '') + text.slice(s, idx),
+    match: text.slice(idx, idx + q.length),
+    after: text.slice(idx + q.length, e) + (e < text.length ? '…' : ''),
+  };
 }
 
 /** 扫描正文生成「所属目录 + 文本 + 跳转节点」索引。 */
 export function buildPostSearchIndex(prose: HTMLElement): SearchEntry[] {
   const entries: SearchEntry[] = [];
-  const stack: [string, string, string] = ['', '', ''];
-  const currentSection = () => stack.filter(Boolean).join(' / ') || '正文开头';
-  const push = (section: string, raw: string, target: HTMLElement) => {
-    const text = raw.replace(/\s+/g, ' ').trim();
-    if (!text) return;
-    entries.push({ section, text, lower: text.toLowerCase(), target });
+  const stack = ['', '', ''];
+  const push = (section: string, raw: string | null, target: HTMLElement) => {
+    const text = (raw ?? '').replace(/\s+/g, ' ').trim();
+    if (text) entries.push({ section, text, lower: text.toLowerCase(), target });
   };
 
   for (const node of prose.querySelectorAll<HTMLElement>('h2,h3,h4,p,li,pre.astro-code,blockquote,td,th')) {
     const tag = node.tagName;
-    if (tag === 'H2' || tag === 'H3' || tag === 'H4') {
-      const level = Number(tag[1]) - 2;
+    if (tag[0] === 'H') {
+      const lv = +tag[1] - 2;
       const title = (node.textContent ?? '').replace(/\s+/g, ' ').trim();
-      const parent = stack.slice(0, level).filter(Boolean).join(' / ') || '目录标题';
-      stack[level] = title;
-      for (let i = level + 1; i < 3; i++) stack[i] = '';
-      push(parent, title, node);
+      push(stack.slice(0, lv).filter(Boolean).join(' / ') || '目录标题', title, node);
+      stack[lv] = title;
+      stack.fill('', lv + 1);
       continue;
     }
-    const section = currentSection();
+    const sec = stack.filter(Boolean).join(' / ') || '正文开头';
     if (tag === 'PRE') {
       const lines = node.querySelectorAll<HTMLElement>('.line');
-      if (lines.length) {
-        for (const line of lines) push(section, line.textContent ?? '', line);
-      } else {
-        push(section, node.textContent ?? '', node);
-      }
-      continue;
-    }
-    if (tag === 'BLOCKQUOTE') {
-      if (node.querySelector('p')) continue;
-      push(section, node.textContent ?? '', node);
-      continue;
-    }
-    if (tag === 'LI') {
+      if (lines.length) for (const line of lines) push(sec, line.textContent, line);
+      else push(sec, node.textContent, node);
+    } else if (tag === 'BLOCKQUOTE') {
+      if (!node.querySelector('p')) push(sec, node.textContent, node);
+    } else if (tag === 'LI') {
       if (node.querySelector(':scope > p')) continue;
-      push(section, ownInlineText(node), node);
-      continue;
-    }
-    push(section, node.textContent ?? '', node);
+      let own = '';
+      for (const c of node.childNodes) {
+        if (c.nodeType === 3 || (c.nodeType === 1 && !NESTED.test((c as Element).tagName))) own += c.textContent ?? '';
+      }
+      push(sec, own, node);
+    } else push(sec, node.textContent, node);
   }
   return entries;
 }
 
-/** 挂载文章页内搜索：输入即时筛选、展示目录路径与截断句、点击平滑跳转并展开折叠代码块。 */
+/** 挂载文章页内搜索：输入即时筛选、展示目录路径与截断句、远距复用目录短滑跳转。 */
 export function initPostSearch(root: HTMLElement, prose: HTMLElement): () => void {
   const doc = root.ownerDocument;
   const win = doc.defaultView;
-  const input = root.querySelector<HTMLInputElement>('[data-post-search-input]');
-  const clearBtn = root.querySelector<HTMLButtonElement>('[data-post-search-clear]');
-  const meta = root.querySelector<HTMLElement>('[data-post-search-meta]');
-  const list = root.querySelector<HTMLElement>('[data-post-search-results]');
+  const pick = <T extends HTMLElement>(s: string) => root.querySelector<T>(`[data-post-search-${s}]`);
+  const input = pick<HTMLInputElement>('input');
+  const clearBtn = pick<HTMLButtonElement>('clear');
+  const drop = pick('drop');
+  const meta = pick('meta');
+  const panel = pick('panel');
+  const list = pick('results');
   if (!input || !meta || !list || !win) return () => {};
 
-  const events = new AbortController();
-  const { signal } = events;
+  const ac = new AbortController();
+  const { signal } = ac;
   const entries = buildPostSearchIndex(prose);
+  const motion = createAnchorMotion(doc, prose);
+  const head = doc.querySelector<HTMLElement>('.post-body > .pagehead');
+  const areas = head ? [head, prose] : [prose];
   let hitEl: HTMLElement | undefined;
-  let hitTimer = 0;
+  let timer = 0;
 
-  const clearHighlight = () => {
-    win.clearTimeout(hitTimer);
-    hitEl?.classList.remove('post-search-hit');
-    hitEl = undefined;
-  };
-
+  const show = (v: boolean) => { if (panel) panel.hidden = !v; list.hidden = !v; };
+  const clearHit = () => { win.clearTimeout(timer); hitEl?.classList.remove('post-search-hit'); hitEl = undefined; };
   const jumpTo = (target: HTMLElement) => {
-    // 若命中行位于已折叠的代码块中，先点击其展开按钮再定位。
-    const folded = target.closest('.code-rest[hidden]');
-    if (folded) {
-      const foldBtn = target.closest('.code-holder')?.querySelector<HTMLButtonElement>('.code-fold-btn[aria-expanded="false"]');
-      foldBtn?.click();
-    }
-    const reduced = win.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    target.scrollIntoView({ behavior: reduced ? 'instant' : 'smooth', block: 'center' });
-    clearHighlight();
-    hitEl = target;
-    target.classList.add('post-search-hit');
-    hitTimer = win.setTimeout(clearHighlight, 1800);
+    if (target.closest('.code-rest[hidden]')) target.closest('.code-holder')?.querySelector<HTMLButtonElement>('.code-fold-btn[aria-expanded="false"]')?.click();
+    motion.jump(target, areas, behavior => {
+      target.scrollIntoView({ behavior, block: 'center' });
+      clearHit();
+      (hitEl = target).classList.add('post-search-hit');
+      timer = win.setTimeout(clearHit, 3600);
+    });
+  };
+  const mk = <K extends keyof HTMLElementTagNameMap>(t: K, cls?: string, txt?: string) => {
+    const el = doc.createElement(t);
+    if (cls) el.className = cls;
+    if (txt) el.textContent = txt;
+    return el;
   };
 
   const render = () => {
     const q = input.value.trim();
     if (clearBtn) clearBtn.hidden = !q;
     list.replaceChildren();
-    if (!q) {
-      meta.hidden = true;
-      meta.textContent = '';
-      list.hidden = true;
-      return;
-    }
-    const qLower = q.toLowerCase();
-    const matches: { entry: SearchEntry; snippet: Snippet }[] = [];
-    for (const entry of entries) {
-      if (!entry.lower.includes(qLower)) continue;
-      const snippet = extractSnippet(entry.text, q);
-      if (snippet) matches.push({ entry, snippet });
+    if (!q) { if (drop) drop.hidden = true; meta.hidden = true; meta.textContent = ''; return show(false); }
+    if (drop) drop.hidden = false;
+    const ql = q.toLowerCase();
+    const hits: [SearchEntry, Snippet][] = [];
+    for (const e of entries) {
+      if (e.lower.includes(ql)) {
+        const s = extractSnippet(e.text, q);
+        if (s) hits.push([e, s]);
+      }
     }
     meta.hidden = false;
-    if (!matches.length) {
-      meta.textContent = '未找到匹配内容';
-      list.hidden = true;
-      return;
-    }
-    const shown = matches.slice(0, MAX_RESULTS);
-    meta.textContent = matches.length > MAX_RESULTS
-      ? `共 ${matches.length} 处匹配（显示前 ${MAX_RESULTS} 处）`
-      : `共 ${matches.length} 处匹配`;
+    if (!hits.length) { meta.textContent = '未找到匹配内容'; return show(false); }
+    meta.textContent = `共 ${hits.length} 处匹配` + (hits.length > MAX ? `（显示前 ${MAX} 处）` : '');
     const frag = doc.createDocumentFragment();
-    for (const { entry, snippet } of shown) {
-      const li = doc.createElement('li');
-      const btn = doc.createElement('button');
+    for (const [e, s] of hits.slice(0, MAX)) {
+      const li = mk('li');
+      const btn = mk('button', 'post-search-item');
       btn.type = 'button';
-      btn.className = 'post-search-item';
-
-      const sec = doc.createElement('span');
-      sec.className = 'post-search-sec';
-      sec.textContent = entry.section;
-
-      const line = doc.createElement('span');
-      line.className = 'post-search-snippet';
-      if (snippet.before) line.append(doc.createTextNode(snippet.before));
-      const mark = doc.createElement('mark');
-      mark.textContent = snippet.match;
-      line.append(mark);
-      if (snippet.after) line.append(doc.createTextNode(snippet.after));
-
-      btn.append(sec, line);
-      btn.addEventListener('click', () => jumpTo(entry.target), { signal });
+      const line = mk('span', 'post-search-snippet');
+      line.append(s.before, mk('mark', '', s.match), s.after);
+      btn.append(mk('span', 'post-search-sec', e.section), line);
+      btn.addEventListener('click', () => jumpTo(e.target), { signal });
       li.append(btn);
       frag.append(li);
     }
     list.append(frag);
-    list.hidden = false;
+    show(true);
   };
 
   input.addEventListener('input', render, { signal });
-  input.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && input.value) {
-      input.value = '';
-      render();
-    } else if (event.key === 'Enter') {
+  input.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && input.value) { input.value = ''; render(); }
+    else if (ev.key === 'Enter') {
       const first = list.querySelector<HTMLButtonElement>('.post-search-item');
-      if (first) {
-        event.preventDefault();
-        first.click();
-      }
+      if (first) { ev.preventDefault(); first.click(); }
     }
   }, { signal });
-  clearBtn?.addEventListener('click', () => {
-    input.value = '';
-    render();
-    input.focus();
-  }, { signal });
+  clearBtn?.addEventListener('click', () => { input.value = ''; render(); input.focus({ preventScroll: true }); }, { signal });
+  win.addEventListener('wheel', motion.cancel, { signal, passive: true });
+  win.addEventListener('touchmove', motion.cancel, { signal, passive: true });
 
   if (input.value.trim()) render();
-
-  return () => {
-    events.abort();
-    clearHighlight();
-  };
+  return () => { ac.abort(); motion.cancel(); clearHit(); };
 }
