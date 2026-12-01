@@ -820,14 +820,15 @@ describe.skipIf(!hasDist)('全局硬约束', () => {
      那行手写花体用的（站主要"参考站同款字体" ⇒ Homemade Apple，OFL ⇒ 允许自托管）。
      2026-11-12 新增 Staggered Menu 的官网 Geist 字体。
      ★★ 钉**文件名**而不是只钉个数：只钉个数的话，删掉一个再多加一个也照样过。 */
-  it('字体全部自托管（6 个 woff2，且没有任何外链字体）', () => {
+  it('字体全部自托管（7 个 woff2，且没有任何外链字体）', () => {
     const fonts = walk(DIST, (n) => n.endsWith('.woff2')).map((p) => p.split(/[\\/]/).pop());
-    expect(fonts.length).toBe(6);
+    expect(fonts.length).toBe(7);
     for (const want of [
       'archivo-latin.woff2',
       'plex-sans-400.woff2',
       'plex-sans-600.woff2',
       'plex-mono-400.woff2',
+      'plex-mono-500.woff2',
       'homemade-apple.woff2',
       'geist-variable.woff2',
     ]) {

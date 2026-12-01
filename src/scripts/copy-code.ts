@@ -4,6 +4,7 @@ const BLOCKS = '.post-body .prose pre.astro-code';
 const PREVIEW_LINES = 6;
 const SYNC_BLOCKS = 6;
 const BATCH_SIZE = 8;
+const EXT: Record<string, string> = { python: 'py', javascript: 'js', typescript: 'ts', bash: 'sh', shell: 'sh', zsh: 'sh', powershell: 'ps1', markdown: 'md', rust: 'rs', 'c++': 'cpp' };
 
 onPage(({ document, window, matchMedia, setTimeout, keep }) => {
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -13,8 +14,16 @@ onPage(({ document, window, matchMedia, setTimeout, keep }) => {
 
   const yieldToMain = (): Promise<void> => {
     const win = window as Window & { scheduler?: { yield?: () => Promise<void> } };
-    if (typeof win.scheduler?.yield === 'function') return win.scheduler.yield();
-    return new Promise((resolve) => setTimeout(resolve, 0));
+    return typeof win.scheduler?.yield === 'function' ? win.scheduler.yield() : new Promise((r) => setTimeout(r, 0));
+  };
+
+  const mkBtn = (cls: string, tip: string) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = cls;
+    b.setAttribute('aria-label', tip);
+    b.title = tip;
+    return b;
   };
 
   const enhance = (pre: HTMLPreElement) => {
@@ -24,9 +33,10 @@ onPage(({ document, window, matchMedia, setTimeout, keep }) => {
     holder.className = 'code-holder';
     const bar = document.createElement('div');
     bar.className = 'code-bar';
+    const langName = (pre.dataset.language || 'text').trim();
     const lang = document.createElement('span');
     lang.className = 'code-lang';
-    lang.textContent = pre.dataset.language || 'text';
+    lang.textContent = langName;
     const actions = document.createElement('div');
     actions.className = 'code-actions';
 
@@ -42,17 +52,17 @@ onPage(({ document, window, matchMedia, setTimeout, keep }) => {
       while (lastVisible.nextSibling) rest.append(lastVisible.nextSibling);
       lastVisible.after(rest);
 
-      const toggle = document.createElement('button');
-      toggle.type = 'button';
-      toggle.className = 'code-fold-btn';
+      const toggle = mkBtn('code-fold-btn', '');
       toggle.setAttribute('aria-controls', rest.id);
       let expanded = false;
       let animation: Animation | undefined;
       const update = () => {
         rest.hidden = !expanded;
         rest.inert = !expanded;
+        const tip = expanded ? '收起代码' : `展开全部（${lines.length} 行）`;
         toggle.setAttribute('aria-expanded', String(expanded));
-        toggle.textContent = expanded ? '收起' : `展开全部（${lines.length} 行）`;
+        toggle.setAttribute('aria-label', tip);
+        toggle.title = tip;
       };
       const finish = () => {
         if (!animation) return;
@@ -63,7 +73,6 @@ onPage(({ document, window, matchMedia, setTimeout, keep }) => {
       update();
       toggle.addEventListener('click', () => {
         const animate = !reduceMotion.matches && typeof pre.animate === 'function';
-        // 连续点按从当时的高度接续，避免先跳到上一段动画的终点。
         const from = animate ? pre.offsetHeight : 0;
         finish();
         expanded = !expanded;
@@ -72,15 +81,10 @@ onPage(({ document, window, matchMedia, setTimeout, keep }) => {
         const to = pre.offsetHeight;
         if (from === to) return;
 
-        // 收起时在过渡期间继续绘制余下行，到终点再隐藏。
         rest.hidden = false;
         const motion = pre.animate(
           { height: [`${from}px`, `${to}px`] },
-          {
-            duration: expanded ? 460 : 380,
-            easing: 'cubic-bezier(.38,.08,.24,1)',
-            fill: 'both',
-          },
+          { duration: expanded ? 460 : 380, easing: 'cubic-bezier(.38,.08,.24,1)', fill: 'both' },
         );
         animation = motion;
         motion.onfinish = () => { if (animation === motion) finish(); };
@@ -90,18 +94,37 @@ onPage(({ document, window, matchMedia, setTimeout, keep }) => {
       actions.append(toggle);
     }
 
-    const copy = document.createElement('button');
-    copy.type = 'button';
-    copy.className = 'copy-btn';
-    copy.textContent = '复制';
+    const download = mkBtn('code-download-btn', '下载代码');
+    download.addEventListener('click', () => {
+      const k = langName.toLowerCase();
+      const ext = EXT[k] ?? (/^[a-z0-9]{1,4}$/.test(k) ? k : 'txt');
+      const url = URL.createObjectURL(new Blob([pre.textContent ?? ''], { type: 'text/plain;charset=utf-8' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `code.${ext}`;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+
+    const copy = mkBtn('copy-btn', '复制代码');
+    let copyTimer = 0;
     copy.addEventListener('click', () => {
       navigator.clipboard.writeText(pre.textContent ?? '').then(() => {
-        copy.textContent = '已复制';
-        setTimeout(() => (copy.textContent = '复制'), 1200);
+        window.clearTimeout(copyTimer);
+        copy.classList.add('is-copied');
+        copy.setAttribute('aria-label', '已复制');
+        copy.title = '已复制';
+        copyTimer = setTimeout(() => {
+          copy.classList.remove('is-copied');
+          copy.setAttribute('aria-label', '复制代码');
+          copy.title = '复制代码';
+        }, 1200);
       });
     });
 
-    actions.append(copy);
+    actions.append(download, copy);
     bar.append(lang, actions);
     pre.replaceWith(holder);
     holder.append(bar, pre);

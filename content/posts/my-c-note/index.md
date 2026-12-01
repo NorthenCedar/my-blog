@@ -1,7 +1,7 @@
 ---
 title: C语言入门
 date: 2026-10-29
-updated: 2026-11-30
+updated: 2026-12-01
 summary: 了解c语言，也同样是一篇笔记
 tags: [教程, 个人, 备忘]
 draft: false
@@ -1934,3 +1934,375 @@ int main()
 - 枚举作为类型不好用，所以不建议用
 
 - 枚举比宏（macro）好，因为枚举有int类型，宏没有类型
+
+## 排序算法（一组数的排列）
+
+前面已经学完了数组、函数、指针、`void *` 和 `malloc`，这里正好把“给一组数从小到大排序”的经典算法从**最基础**到**最高效、最常用**一次性串起来。
+
+### 先看一张全局对比表
+
+在看代码前，先建立一个直观感受：假设要排 **1 万个**数：
+- `O(n²)` 的基础排序大约要做 **5000 万次**比较；
+- `O(n log n)` 的高效排序只需要大约 **13 万次**比较，速度能差出几百倍。
+
+（“稳定”的意思是：如果数组里有两个相同的数，排完后它们原本谁在前、谁在后不会被打乱。）
+
+| 算法 | 平均时间 | 最坏时间 | 额外空间 | 稳定 | 一句话定位 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 冒泡排序 | `O(n²)` | `O(n²)` | `O(1)` | 稳定 | 最直观、入门最容易手写 |
+| 选择排序 | `O(n²)` | `O(n²)` | `O(1)` | 不稳定 | 交换次数最少（最多 `n-1` 次） |
+| 插入排序 | `O(n²)` | `O(n²)` | `O(1)` | 稳定 | 小数组和基本有序时极快，现代混合排序的收尾利器 |
+| 快速排序 | `O(n log n)` | `O(n²)` | `O(log n)` | 不稳定 | 平均速度最快、原地排序、面试和算法题最常考 |
+| 归并排序 | `O(n log n)` | `O(n log n)` | `O(n)` | 稳定 | 稳稳的 `O(n log n)` 且稳定，代价是要额外借一块内存 |
+| 堆排序 | `O(n log n)` | `O(n log n)` | `O(1)` | 不稳定 | 最坏也保证 `O(n log n)`，而且完全不用额外内存 |
+| `qsort()` | `O(n log n)` | 视实现而定 | 视实现而定 | 不保证 | C 标准库自带，日常写 C 项目**最普遍** |
+| Introsort / Timsort | `O(n log n)` | `O(n log n)` | `O(log n)` / `O(n)` | 视算法 | 现代工业界**综合最高效**的混合排序（C++ / Python 底层） |
+
+### 一、最基础的三种排序（入门必学）
+
+#### 1. 冒泡排序（Bubble Sort）
+
+- **思路**：每一轮从头到尾两两比较相邻的数，左边比右边大就交换。这样每一轮结束，最大的数就会像气泡一样“浮”到数组末尾。
+- **优化**：加一个 `swapped` 标志；如果某一轮一次交换都没发生，说明数组已经完全有序，直接提前结束（对原本有序的数组只需要 `O(n)`）。
+
+```c
+#include <stdio.h>
+
+void bubbleSort(int a[], int n)
+{
+    for (int i = 0; i < n - 1; i++) {
+        int swapped = 0; // 记录本轮有没有发生交换
+        // 每跑完一轮，最后 i 个数就已经排好了，所以范围缩到 n - 1 - i
+        for (int j = 0; j < n - 1 - i; j++) {
+            if (a[j] > a[j + 1]) {
+                int t = a[j];
+                a[j] = a[j + 1];
+                a[j + 1] = t;
+                swapped = 1;
+            }
+        }
+        if (!swapped) break; // 一整轮都没交换，说明已经排好，直接收工
+    }
+}
+
+int main(void)
+{
+    int a[] = {64, 25, 12, 22, 11};
+    int n = (int)(sizeof(a) / sizeof(a[0]));
+
+    bubbleSort(a, n);
+
+    for (int i = 0; i < n; i++) {
+        printf("%d ", a[i]);
+    }
+    printf("\n"); // 输出: 11 12 22 25 64
+    return 0;
+}
+```
+
+#### 2. 选择排序（Selection Sort）
+
+- **思路**：每一轮在“还没排好”的那一段里扫描一遍，找到**最小元素的下标**，然后只交换一次，把它放到当前最前面。
+- **特点**：比冒泡少了很多无谓的交换，但就算数组本来就是有序的，它依然得老老实实把每轮都扫完。
+
+```c
+#include <stdio.h>
+
+void selectionSort(int a[], int n)
+{
+    for (int i = 0; i < n - 1; i++) {
+        int minIdx = i; // 先假设当前位置就是最小的
+        for (int j = i + 1; j < n; j++) {
+            if (a[j] < a[minIdx]) {
+                minIdx = j; // 更新最小值的下标
+            }
+        }
+        if (minIdx != i) {
+            int t = a[i];
+            a[i] = a[minIdx];
+            a[minIdx] = t;
+        }
+    }
+}
+
+int main(void)
+{
+    int a[] = {64, 25, 12, 22, 11};
+    int n = (int)(sizeof(a) / sizeof(a[0]));
+
+    selectionSort(a, n);
+
+    for (int i = 0; i < n; i++) {
+        printf("%d ", a[i]);
+    }
+    printf("\n"); // 输出: 11 12 22 25 64
+    return 0;
+}
+```
+
+#### 3. 插入排序（Insertion Sort）
+
+- **思路**：就像打扑克牌摸牌理牌——默认左手第一张已经排好，每摸到一张新牌 `key`，就从右往左把比它大的牌依次往后挪一格，再把 `key` 插进空出来的正确位置。
+- **别小看它**：虽然数据量很大时它也是 `O(n²)`，但当数组很小（比如十几个数）或者**基本有序**时，插入排序因为代码极简、没有递归开销，反而比快速排序还快，所以 C++ 和 Python 底层都会用它来做最后收尾。
+
+```c
+#include <stdio.h>
+
+void insertionSort(int a[], int n)
+{
+    for (int i = 1; i < n; i++) {
+        int key = a[i]; // 摸到的新牌
+        int j = i - 1;
+        // 把前面比 key 大的元素统一往右挪一格
+        while (j >= 0 && a[j] > key) {
+            a[j + 1] = a[j];
+            j--;
+        }
+        a[j + 1] = key; // 插进空出来的位置
+    }
+}
+
+int main(void)
+{
+    int a[] = {64, 25, 12, 22, 11};
+    int n = (int)(sizeof(a) / sizeof(a[0]));
+
+    insertionSort(a, n);
+
+    for (int i = 0; i < n; i++) {
+        printf("%d ", a[i]);
+    }
+    printf("\n"); // 输出: 11 12 22 25 64
+    return 0;
+}
+```
+
+### 二、高效主流排序（进阶核心，`O(n log n)`）
+
+数据一旦到几万、几十万个，上面的 `O(n²)` 就会明显卡顿，必须换用分治或树结构的 `O(n log n)` 排序。
+
+#### 4. 快速排序（Quick Sort）
+
+- **思路**（分治）：选一个基准值 `pivot`（这里取中间位置，能避免已经有序的数组退化成 `O(n²)`），用左右两个下标往中间靠拢，把比 `pivot` 小的甩到左边、大的甩到右边，然后再递归排左半边和右半边。
+- **地位**：平均实测速度最快、不需要额外大数组、对 CPU 缓存极度友好，是算法题和面试里**最常考的排序**。
+
+```c
+#include <stdio.h>
+
+void quickSort(int a[], int left, int right)
+{
+    if (left >= right) return;
+
+    int i = left, j = right;
+    int pivot = a[left + (right - left) / 2]; // 选中点做基准，防止有序数组退化
+
+    while (i <= j) {
+        while (a[i] < pivot) i++; // 从左找 >= pivot 的数
+        while (a[j] > pivot) j--; // 从右找 <= pivot 的数
+        if (i <= j) {
+            int t = a[i];
+            a[i] = a[j];
+            a[j] = t;
+            i++;
+            j--;
+        }
+    }
+
+    // 递归排左右两半
+    if (left < j) quickSort(a, left, j);
+    if (i < right) quickSort(a, i, right);
+}
+
+int main(void)
+{
+    int a[] = {38, 27, 43, 3, 9, 82, 10};
+    int n = (int)(sizeof(a) / sizeof(a[0]));
+
+    quickSort(a, 0, n - 1);
+
+    for (int i = 0; i < n; i++) {
+        printf("%d ", a[i]);
+    }
+    printf("\n"); // 输出: 3 9 10 27 38 43 82
+    return 0;
+}
+```
+
+#### 5. 归并排序（Merge Sort）
+
+- **思路**（分治）：先把数组不断对半拆，拆到每份只剩 1 个数（1 个数天然有序），然后再两两把两个有序小数组合并成一个有序大数组。
+- **特点**：**无论输入数据多极端，最坏也是稳稳的 `O(n log n)`，而且是稳定排序**；代价是需要用 `malloc` 临时借一块和原数组一样大的辅助空间 `tmp`。
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+
+// 把有序的 [left..mid] 和 [mid+1..right] 合并到一起
+static void mergeRange(int a[], int tmp[], int left, int mid, int right)
+{
+    int i = left, j = mid + 1, k = left;
+    while (i <= mid && j <= right) {
+        // 用 <= 保证相等元素保持原有顺序（稳定性）
+        if (a[i] <= a[j]) tmp[k++] = a[i++];
+        else tmp[k++] = a[j++];
+    }
+    while (i <= mid) tmp[k++] = a[i++];
+    while (j <= right) tmp[k++] = a[j++];
+    for (int idx = left; idx <= right; idx++) {
+        a[idx] = tmp[idx];
+    }
+}
+
+static void mergeSortRec(int a[], int tmp[], int left, int right)
+{
+    if (left >= right) return;
+    int mid = left + (right - left) / 2;
+    mergeSortRec(a, tmp, left, mid);
+    mergeSortRec(a, tmp, mid + 1, right);
+    mergeRange(a, tmp, left, mid, right);
+}
+
+void mergeSort(int a[], int n)
+{
+    if (n <= 1) return;
+    int *tmp = (int *)malloc((size_t)n * sizeof(int));
+    if (tmp == NULL) return; // 申请内存失败时的安全检查
+    mergeSortRec(a, tmp, 0, n - 1);
+    free(tmp);
+}
+
+int main(void)
+{
+    int a[] = {38, 27, 43, 3, 9, 82, 10};
+    int n = (int)(sizeof(a) / sizeof(a[0]));
+
+    mergeSort(a, n);
+
+    for (int i = 0; i < n; i++) {
+        printf("%d ", a[i]);
+    }
+    printf("\n"); // 输出: 3 9 10 27 38 43 82
+    return 0;
+}
+```
+
+#### 6. 堆排序（Heap Sort）
+
+- **思路**：把数组看成一棵完全二叉树（节点 `i` 的左右孩子分别是 `2*i+1` 和 `2*i+2`），先建成**大顶堆**（堆顶 `a[0]` 永远是最大值）。每轮把堆顶最大值换到数组末尾，再把剩下的部分重新调整回大顶堆。
+- **特点**：既有归并排序“最坏也不超过 `O(n log n)`”的安全下限，又不需要像归并那样额外 `malloc` 内存（原地 `O(1)` 空间），所以常被拿来给快速排序兜底。
+
+```c
+#include <stdio.h>
+
+// 把以 i 为根的子树向下调整成大顶堆，n 是当前堆的有效大小
+static void siftDown(int a[], int n, int i)
+{
+    while (1) {
+        int largest = i;
+        int left = 2 * i + 1;
+        int right = 2 * i + 2;
+
+        if (left < n && a[left] > a[largest]) largest = left;
+        if (right < n && a[right] > a[largest]) largest = right;
+        if (largest == i) break; // 父亲已经比两个孩子都大，调整结束
+
+        int t = a[i];
+        a[i] = a[largest];
+        a[largest] = t;
+        i = largest;
+    }
+}
+
+void heapSort(int a[], int n)
+{
+    // 1. 从最后一个非叶子节点开始建大顶堆
+    for (int i = n / 2 - 1; i >= 0; i--) {
+        siftDown(a, n, i);
+    }
+    // 2. 每次把堆顶最大值换到末尾，再缩小堆规模重新调整
+    for (int end = n - 1; end > 0; end--) {
+        int t = a[0];
+        a[0] = a[end];
+        a[end] = t;
+        siftDown(a, end, 0);
+    }
+}
+
+int main(void)
+{
+    int a[] = {38, 27, 43, 3, 9, 82, 10};
+    int n = (int)(sizeof(a) / sizeof(a[0]));
+
+    heapSort(a, n);
+
+    for (int i = 0; i < n; i++) {
+        printf("%d ", a[i]);
+    }
+    printf("\n"); // 输出: 3 9 10 27 38 43 82
+    return 0;
+}
+```
+
+### 三、实际开发里最普遍 & 现在最高效的是什么？
+
+#### 7. 日常写 C 最普遍：直接调用标准库 `qsort()`
+
+真正写项目时，基本不会每次都手写排序——C 标准库 `<stdlib.h>` 已经自带了通用排序函数 `qsort()`，它不仅能排 `int`，只要你提供一个比较函数，**任何类型（`double`、字符串、结构体）都能排**。
+
+- 函数原型：`void qsort(void *base, size_t nmemb, size_t size, int (*compar)(const void *, const void *));`
+- 四个参数依次是：**数组首地址**、**元素个数**、**单个元素的字节大小**、**怎么比大小的比较函数**。
+- 比较函数返回规则：`< 0` 表示第一个数排前面，`0` 表示相等，`> 0` 表示第二个数排前面。
+- **避坑**：比较两个 `int` 时，不要图省事直接写 `return *x - *y;`（如果一个是极大正数、一个是极小负数，相减会整数溢出），写成 `return (*x > *y) - (*x < *y);` 最安全。
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+
+// 升序比较函数（从小到大）
+int cmpAsc(const void *a, const void *b)
+{
+    int x = *(const int *)a; // 把通用的 const void * 转回 const int * 再解引用
+    int y = *(const int *)b;
+    return (x > y) - (x < y);
+}
+
+// 降序比较函数（从大到小，把 x 和 y 对调即可）
+int cmpDesc(const void *a, const void *b)
+{
+    int x = *(const int *)a;
+    int y = *(const int *)b;
+    return (y > x) - (y < x);
+}
+
+int main(void)
+{
+    int a[] = {38, 27, 43, 3, 9, 82, 10};
+    size_t n = sizeof(a) / sizeof(a[0]);
+
+    qsort(a, n, sizeof(a[0]), cmpAsc);
+    printf("升序: ");
+    for (size_t i = 0; i < n; i++) printf("%d ", a[i]);
+    printf("\n"); // 输出: 3 9 10 27 38 43 82
+
+    qsort(a, n, sizeof(a[0]), cmpDesc);
+    printf("降序: ");
+    for (size_t i = 0; i < n; i++) printf("%d ", a[i]);
+    printf("\n"); // 输出: 82 43 38 27 10 9 3
+
+    return 0;
+}
+```
+
+#### 8. 现代最高效的排序思路：混合排序与非比较排序
+
+如果问“现在工业界最高效的排序算法是哪一个”，答案其实不是某一个单一算法，而是**把上面几个算法的优点拼在一起的“混合排序”**：
+
+- **Introsort（内省排序，C++ `std::sort` 底层）**：
+  - 平时用**快速排序**抢最快速度；
+  - 一旦递归深度太深、有退化成 `O(n²)` 的苗头，自动切换成**堆排序**保底；
+  - 当子数组切小到十几个元素时，自动切回**插入排序**收尾。
+- **Timsort（Python `list.sort()` / `sorted()`、Java 对象排序底层）**：
+  - 现实世界里的数据往往“局部本来就是有序的”，Timsort 把**归并排序 + 插入排序**结合起来，专挑已经排好的片段直接合并，既稳定又极快。
+- **拓展：能突破 `O(n log n)` 的非比较排序**：
+  - 凡是靠“两两比大小”的排序，理论上最快都不可能超过 `O(n log n)`；
+  - 但如果你事先知道数据全是**范围不大的整数**（比如 0~100 的考试成绩），可以用**计数排序 / 基数排序（Radix Sort）**直接按值分桶统计，速度能做到线性的 `O(n)`（前面“定义一个数组”里用 `count[x]++` 统计 0~9 出现次数，本质上就是计数排序的第一步）。

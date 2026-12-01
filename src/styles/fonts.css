@@ -22,6 +22,12 @@
   font-weight: 400;
   font-display: swap;
 }
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/plex-mono-500.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
 /* 手写花体 —— 相册页整屏显影板上那行字用（站主 2026-10-01：「用参考站同款字体」）。
    ★ Homemade Apple（Google Fonts，**OFL 1.1** ⇒ 允许自托管与再分发）；
      参考站 lowkeytp.art/liquid-reveal/ 用的就是它（它的 CSS 里 @font-face: HomemadeApple，

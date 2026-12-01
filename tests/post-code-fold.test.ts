@@ -32,6 +32,8 @@ it('文章长代码默认露出六行，能展开和收回，复制仍包含全�
 
     long.querySelector<HTMLButtonElement>('.copy-btn')!.click();
     expect(writeText).toHaveBeenCalledWith(lines.join('\n'));
+    expect(long.querySelector('.code-download-btn')).not.toBeNull();
+    expect(short.querySelector('.code-download-btn')).not.toBeNull();
     toggle.click();
     expect(rest.hidden).toBe(false);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');

@@ -168,11 +168,12 @@ html.pt-reveal .prose > :nth-child(n + 9) {
   padding: var(--sp-4) var(--sp-5);
   font-size: var(--fs-mono);
   line-height: 1.5;
-  border-radius: 0;
+  border-radius: 20px;
   overflow-wrap: normal;
 }
 .astro-code code {
   font-family: "IBM Plex Mono", Consolas, "Courier New", monospace;
+  font-weight: 500;
   background: none;
   padding: 0;
   overflow-wrap: normal;
@@ -189,13 +190,18 @@ html.pt-reveal .prose > :nth-child(n + 9) {
   }
 }
 
-/* 代码块工具栏由文章页脚本注入。无 JavaScript 时展示完整代码。 */
+/* 代码块工具栏由文章页脚本注入。无 JavaScript 时展示完整圆角代码块。 */
 .code-holder {
   position: relative;
   margin: var(--sp-6) 0;
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--code-bg);
 }
 .code-holder .astro-code {
   margin: 0;
+  padding: var(--sp-2) var(--sp-5) var(--sp-5);
+  border-radius: 0;
   overflow-y: hidden;
 }
 .code-bar {
@@ -204,72 +210,68 @@ html.pt-reveal .prose > :nth-child(n + 9) {
   justify-content: space-between;
   gap: var(--sp-4);
   background: var(--code-bg);
-  border-bottom: 1px solid var(--code-rule);
-  padding: var(--sp-2) var(--sp-3);
+  padding: var(--sp-4) var(--sp-5) var(--sp-2);
 }
-/* 语言标注：等宽 + 小号，但**不做全大写、不加字距** —— design-spec §2 明确禁止
-   装饰性的全大写标签，只给拉丁 wordmark 留了例外。 */
+/* 语言标注：等宽加粗、不做全大写与额外字距（守 design-spec §2）。 */
 .code-lang {
   font-family: "IBM Plex Mono", Consolas, "Courier New", monospace;
   font-size: var(--fs-mono);
-  color: var(--on-band-meta);
+  font-weight: 600;
+  color: var(--code-fg);
 }
 .code-actions {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
-  gap: var(--sp-2);
+  gap: var(--sp-1);
 }
 .code-bar button {
-  --code-action-fill: var(--code-bg);
   display: inline-flex;
   align-items: center;
-  gap: var(--sp-2);
-  min-block-size: var(--sp-6);
-  padding: var(--sp-1) var(--sp-3);
-  border: 1px solid transparent;
+  justify-content: center;
+  inline-size: 32px;
+  block-size: 32px;
+  padding: 0;
+  border: 0;
   border-radius: 999px;
-  background: var(--code-action-fill);
+  background: transparent;
   color: var(--code-fg);
-  font-size: var(--fs-xs);
-  line-height: 1.25;
-  white-space: nowrap;
   cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
 }
-.code-bar .code-fold-btn {
-  --code-action-fill: var(--code-btn-bg);
-  border-color: var(--code-rule);
+.code-bar button::before {
+  content: '';
+  inline-size: 19px;
+  block-size: 19px;
+  background: currentColor;
+  -webkit-mask: var(--code-icon) no-repeat center / contain;
+  mask: var(--code-icon) no-repeat center / contain;
+}
+.code-fold-btn {
+  --code-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.85' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M8.5 10.5 12 14l3.5-3.5'/%3E%3C/svg%3E");
+}
+.code-download-btn {
+  --code-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.85' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 8v7.5m0 0-3-3m3 3 3-3'/%3E%3C/svg%3E");
+}
+.copy-btn {
+  --code-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.85' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='4.5' width='10' height='12.5' rx='2.2'/%3E%3Cpath d='M9 8.5H7.2A2.2 2.2 0 0 0 5 10.7v8.1A2.2 2.2 0 0 0 7.2 21h7.6a2.2 2.2 0 0 0 2.2-2.2V17'/%3E%3C/svg%3E");
+}
+.copy-btn.is-copied {
+  color: var(--code-keyword);
+  --code-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E");
 }
 .code-bar button:is(:hover, :focus-visible) {
-  --code-action-fill: var(--code-btn-bg);
-  border-color: var(--code-btn-line);
+  background: var(--code-btn-bg);
 }
 .code-bar button:focus-visible {
   outline: 2px solid var(--code-keyword);
   outline-offset: 2px;
 }
-.code-fold-btn::after {
-  content: '';
-  inline-size: 0.45em;
-  block-size: 0.45em;
-  border-inline-end: 1px solid var(--code-keyword);
-  border-block-end: 1px solid var(--code-keyword);
-  transform: translateY(-0.1em) rotate(45deg);
-}
-.code-fold-btn[aria-expanded='true']::after {
-  transform: translateY(0.1em) rotate(225deg);
+.code-fold-btn[aria-expanded='true']::before {
+  transform: rotate(180deg);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .code-fold-btn::after { transition: transform var(--dur-hover) var(--ease-interact); }
-}
-.copy-btn::before {
-  content: '';
-  inline-size: 0.63em;
-  block-size: 0.8em;
-  margin-inline-end: 2px;
-  border: 1px solid currentColor;
-  border-radius: 2px;
-  box-shadow: 3px -3px 0 -1px var(--code-action-fill), 3px -3px 0 currentColor;
+  .code-fold-btn::before { transition: transform var(--dur-hover) var(--ease-interact); }
 }
 .code-rest:not([hidden]) {
   display: contents;
