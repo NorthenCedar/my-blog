@@ -99,7 +99,7 @@ describe('造物台单页文案发布',()=>{
     expect(()=>planChanges({kind:'forge',key:'forge',base:base(original),value},original+'别处修改',new Map())).toThrow();
   });
   it('资料里的列表被顶格写出时也能安全写回',()=>{
-    const original=readFileSync('content/pages/forge.md','utf8').replace(/^ {2}(?=- )/gm,'');
+    const original=readFileSync('content/pages/forge.md','utf8').replace(/^ {2}(?=- |  )/gm,'');
     const value=readPost(original);
     value.fields.notes=[{title:'顶格也能改',text:'正文'}];
     const output=textOf(planChanges({kind:'forge',key:'forge',base:base(original),value},original,new Map()));
