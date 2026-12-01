@@ -47,11 +47,13 @@
 }
 
 /* ══════════════ 2. 纸面按钮（评论提交 / 回复 / 代码工具栏）══════════════
-   形态对齐首页的「浮起」：上浮 2px + 玻璃阴影。 */
+   评论与回复按钮对齐首页的「浮起」（上浮 2px + 玻璃阴影）；
+   代码块顶部三枚按钮（展开 / 下载 / 复制）对齐归档页文章同款斜向浮起（右移 6px + 上浮 2px + 玻璃阴影）。 */
 .comment-form button,
 .reply-btn,
 .reply-send,
 .copy-btn,
+.code-download-btn,
 .code-fold-btn {
   transition:
     color var(--dur-hover) var(--ease-interact),
@@ -70,12 +72,17 @@
 .reply-btn:hover:not(:disabled),
 .reply-btn:focus-visible:not(:disabled),
 .reply-send:hover:not(:disabled),
-.reply-send:focus-visible:not(:disabled),
+.reply-send:focus-visible:not(:disabled) {
+  transform: translateY(var(--hover-lift));
+  box-shadow: var(--glass-shadow);
+}
 .copy-btn:hover:not(:disabled),
 .copy-btn:focus-visible:not(:disabled),
+.code-download-btn:hover:not(:disabled),
+.code-download-btn:focus-visible:not(:disabled),
 .code-fold-btn:hover:not(:disabled),
 .code-fold-btn:focus-visible:not(:disabled) {
-  transform: translateY(var(--hover-lift));
+  transform: translate(var(--hover-nudge), var(--hover-lift));
   box-shadow: var(--glass-shadow);
 }
 /* 按下时反向（沉 1px）：「可点」的即时反馈，是 hover 的延续。 */
@@ -83,6 +90,7 @@
 .reply-btn:active:not(:disabled),
 .reply-send:active:not(:disabled),
 .copy-btn:active:not(:disabled),
+.code-download-btn:active:not(:disabled),
 .code-fold-btn:active:not(:disabled) {
   transform: translateY(1px);
 }
@@ -160,6 +168,7 @@
   .reply-btn,
   .reply-send,
   .copy-btn,
+  .code-download-btn,
   .code-fold-btn,
   .foot .links a,
   .index a,
@@ -180,6 +189,9 @@
   .copy-btn:hover:not(:disabled),
   .copy-btn:focus-visible:not(:disabled),
   .copy-btn:active:not(:disabled),
+  .code-download-btn:hover:not(:disabled),
+  .code-download-btn:focus-visible:not(:disabled),
+  .code-download-btn:active:not(:disabled),
   .code-fold-btn:hover:not(:disabled),
   .code-fold-btn:focus-visible:not(:disabled),
   .code-fold-btn:active:not(:disabled),

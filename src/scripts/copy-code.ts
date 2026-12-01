@@ -60,6 +60,7 @@ onPage(({ document, window, matchMedia, setTimeout, keep }) => {
         rest.hidden = !expanded;
         rest.inert = !expanded;
         const tip = expanded ? '收起代码' : `展开全部（${lines.length} 行）`;
+        toggle.textContent = expanded ? '收起' : '展开';
         toggle.setAttribute('aria-expanded', String(expanded));
         toggle.setAttribute('aria-label', tip);
         toggle.title = tip;

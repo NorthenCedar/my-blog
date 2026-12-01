@@ -23,6 +23,7 @@ it('文章长代码默认露出六行，能展开和收回，复制仍包含全�
     const toggle = long.querySelector('button[aria-expanded]')!;
     const rest = document.getElementById(toggle.getAttribute('aria-controls')!)!;
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle.textContent).toBe('展开');
     expect(document.querySelectorAll('.code-holder')).toHaveLength(3);
     expect(rest.hidden).toBe(true);
     expect([...long.querySelectorAll('.line')].filter(line => !line.closest('[hidden]'))
@@ -37,11 +38,13 @@ it('文章长代码默认露出六行，能展开和收回，复制仍包含全�
     toggle.click();
     expect(rest.hidden).toBe(false);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(toggle.textContent).toBe('收起');
     expect(long.querySelector('code')?.textContent).toBe(lines.join('\n'));
     expect(other.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded')).toBe('false');
     toggle.click();
     expect(rest.hidden).toBe(true);
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle.textContent).toBe('展开');
 
     const animated = other.querySelector('pre')!;
     const animatedToggle = other.querySelector('button[aria-expanded]')!;

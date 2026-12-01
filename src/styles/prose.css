@@ -223,7 +223,7 @@ html.pt-reveal .prose > :nth-child(n + 9) {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--sp-1);
+  gap: var(--sp-2);
 }
 .code-bar button {
   display: inline-flex;
@@ -232,15 +232,15 @@ html.pt-reveal .prose > :nth-child(n + 9) {
   inline-size: 32px;
   block-size: 32px;
   padding: 0;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 999px;
   background: transparent;
   color: var(--code-fg);
   cursor: pointer;
-  transition: background-color 160ms ease, color 160ms ease;
 }
 .code-bar button::before {
   content: '';
+  flex: 0 0 auto;
   inline-size: 19px;
   block-size: 19px;
   background: currentColor;
@@ -248,6 +248,14 @@ html.pt-reveal .prose > :nth-child(n + 9) {
   mask: var(--code-icon) no-repeat center / contain;
 }
 .code-fold-btn {
+  inline-size: auto;
+  padding-inline: var(--sp-2) var(--sp-3);
+  gap: var(--sp-1);
+  border-color: var(--code-rule);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
   --code-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.85' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M8.5 10.5 12 14l3.5-3.5'/%3E%3C/svg%3E");
 }
 .code-download-btn {
@@ -262,6 +270,7 @@ html.pt-reveal .prose > :nth-child(n + 9) {
 }
 .code-bar button:is(:hover, :focus-visible) {
   background: var(--code-btn-bg);
+  border-color: var(--code-btn-line);
 }
 .code-bar button:focus-visible {
   outline: 2px solid var(--code-keyword);
