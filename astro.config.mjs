@@ -36,7 +36,8 @@ export default defineConfig({
   ],
   markdown: {
     // 编译器/IDE 级多色主题，全部输出为 var(--astro-code-*) 变量，由 tokens.css 与 prose.css 统一托管。
-    shikiConfig: { theme: shikiIdeTheme },
+    // 为 C 头文件 .h 注册别名指向 c 语法：既保留完整 C 语法高亮，又保持 data-language="h" 以便一键下载为 .h。
+    shikiConfig: { theme: shikiIdeTheme, langAlias: { h: 'c' } },
     // ★ 2026-11-04：保住段落续行的行首缩进。CommonMark 在**解析阶段**就把续行开头的
     //   空格当缩进吃掉了（mdast 里已经查不到），所以只能包一层处理器、在喂给解析器
     //   之前把行首 1–3 个空格换成不换行空格；换行本身由 prose.css 的 pre-wrap 保住。

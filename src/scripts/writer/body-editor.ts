@@ -8,7 +8,7 @@ import { wrapInList,splitListItem,liftListItem,sinkListItem } from 'prosemirror-
 import { parseWriterMarkdown,serializeWriterMarkdown,visualMarkdownIssue,writerSchema as schema } from './markdown';
 import { safeWriterImage,safeWriterLink } from './preview';
 import { codeBlockCommand,codeLanguageCommand,markdownCodeBlock,markdownCodeLanguage } from './code-block';
-import { markdownBullet } from './bullet';
+import { markdownBullet,markdownSubBullet } from './bullet';
 import { markdownFormat,markdownLink,markdownUnlink,sourceFormatActive,type SourceFormat } from './source-format';
 import { appendParagraph,padAfterCode } from './code-exit';
 import { indentText,tabIndentCommand } from './indentation';
@@ -62,7 +62,7 @@ export function mountWriterBody(host:HTMLElement,initial:string,options:Options)
   source.className='writer-body';source.value=raw;source.spellcheck=false;source.setAttribute('aria-label','正文 Markdown 源码');
   const visualButton=button('可视化编辑',()=>switchMode(false)),sourceButton=button('Markdown 源码',()=>switchMode(true));
   const codeTools=el('div','','writer-toolbar'),language=el('select');language.className='writer-code-language';language.setAttribute('aria-label','代码语言');
-  for(const [value,label]of [['python','Python'],['c','C'],['cpp','C++'],['javascript','JavaScript'],['typescript','TypeScript'],['json','JSON'],['bash','Bash / Shell'],['text','纯文本']]){const option=el('option',label);option.value=value;language.append(option);}
+  for(const [value,label]of [['python','Python'],['c','C'],['h','C 头文件 (.h)'],['cpp','C++'],['javascript','JavaScript'],['typescript','TypeScript'],['json','JSON'],['bash','Bash / Shell'],['text','纯文本']]){const option=el('option',label);option.value=value;language.append(option);}
   let preferredLanguage='python';
   function showLanguage(value:string){
     if(!Array.from(language.options).some(option=>option.value===value)){const option=el('option',value);option.value=value;language.append(option);}
@@ -73,9 +73,40 @@ export function mountWriterBody(host:HTMLElement,initial:string,options:Options)
   const sourceParagraph=button('转为正文',()=>editSourceCode('paragraph'));
   sourceParagraph.addEventListener('mousedown',event=>event.preventDefault());
   const languageLabel=el('label','代码语言','writer-block-label');languageLabel.append(language);codeTools.append(codeButton,languageLabel,sourceParagraph);
-  // 圆点两种模式都能用：可视化里是列表，源码里直接写「- 」，所以放在常驻的这排工具上。
+  // 圆点与子圆点两种模式都能用：可视化里是嵌套无序列表，源码里直接写「- 」/「  - 」，所以放在常驻的这排工具上。
   const bulletButton=button('圆点',()=>{if(sourceMode)editSourceBullet();else run(wrapInList(schema.nodes.bullet_list));});
-  bulletButton.title='给选中的每一行加上「- 」圆点；整段都有圆点时再次点击取消';bulletButton.addEventListener('mousedown',event=>event.preventDefault());codeTools.append(bulletButton);
+  bulletButton.title='给选中的每一行加上「- 」圆点；整段都有圆点时再次点击取消';bulletButton.addEventListener('mousedown',event=>event.preventDefault());
+  const subBulletCommand:Command=(state,dispatch,editorView)=>{
+    const {$from}=state.selection;
+    let depth=0;
+    for(let d=$from.depth;d>0;d--)if($from.node(d).type===schema.nodes.bullet_list)depth++;
+    if(depth>=2)return liftListItem(schema.nodes.list_item)(state,dispatch,editorView);
+    if(depth===1)return sinkListItem(schema.nodes.list_item)(state,dispatch,editorView);
+    if($from.depth<1)return false;
+    const idx=$from.index($from.depth-1);
+    if(idx<=0||$from.node($from.depth-1).child(idx-1).type!==schema.nodes.bullet_list)return false;
+    const joinPos=$from.before($from.depth);
+    let wrapTr:ReturnType<typeof state.tr.join>|null=null;
+    let wrappedState:EditorState|null=null;
+    const ok=wrapInList(schema.nodes.bullet_list)(state,tr=>{
+      try{tr.join(joinPos);}catch{/* 无法合并时退由 sinkListItem 判定 */}
+      wrapTr=tr;
+      wrappedState=state.apply(tr);
+    },editorView);
+    if(!ok||!wrapTr||!wrappedState)return false;
+    if(!sinkListItem(schema.nodes.list_item)(wrappedState))return false;
+    if(dispatch){
+      dispatch(wrapTr);
+      return sinkListItem(schema.nodes.list_item)(wrappedState,dispatch,editorView);
+    }
+    return true;
+  };
+  const subBulletButton=button('子圆点',()=>{
+    if(sourceMode){editSourceSubBullet();return;}
+    if(!run(subBulletCommand))options.onError(Error('请先在上一行写出实心圆点，再把当前行设为子圆点。'));
+  });
+  subBulletButton.title='给选中的行加上二级虚心圆点「  - 」；整段都已有子圆点时再次点击取消';subBulletButton.addEventListener('mousedown',event=>event.preventDefault());
+  codeTools.append(bulletButton,subBulletButton);
   modes.append(visualButton,sourceButton);host.append(el('p','正文','writer-body-label'),modes,note,codeTools,toolbar,visual,source);
   /* 站主 2026-11-16：段落格式不再用下拉选项，正文 / 章节标题 / 小标题 / 三级标题各给一个按钮，
      可视化与 Markdown 源码两种模式都点得到（源码模式走 source-format 的纯函数）。 */
@@ -174,6 +205,11 @@ export function mountWriterBody(host:HTMLElement,initial:string,options:Options)
   function editSourceBullet(){
     if(sourceComposing){options.onError(Error('请先完成当前文字输入，再设置格式。'));return;}
     try{applySourceEdit(markdownBullet(source.value,source.selectionStart,source.selectionEnd));}
+    catch(error){options.onError(error instanceof Error?error:Error(String(error)));}
+  }
+  function editSourceSubBullet(){
+    if(sourceComposing){options.onError(Error('请先完成当前文字输入，再设置格式。'));return;}
+    try{applySourceEdit(markdownSubBullet(source.value,source.selectionStart,source.selectionEnd));}
     catch(error){options.onError(error instanceof Error?error:Error(String(error)));}
   }
   function editSourceFormat(format:SourceFormat){

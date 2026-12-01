@@ -247,9 +247,10 @@ html.pt-reveal .prose > :nth-child(n + 9) {
   -webkit-mask: var(--code-icon) no-repeat center / contain;
   mask: var(--code-icon) no-repeat center / contain;
 }
-.code-fold-btn {
+.code-bar .code-fold-btn {
   inline-size: auto;
   padding-inline: var(--sp-2) var(--sp-3);
+  margin-inline-end: var(--sp-3);
   gap: var(--sp-1);
   border-color: var(--code-rule);
   font-size: var(--fs-xs);

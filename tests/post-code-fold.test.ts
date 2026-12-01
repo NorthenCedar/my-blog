@@ -81,6 +81,8 @@ it('代码块行距不再被 .line display:block 翻倍，且产物 C 代码按 
   expect(prose, '.astro-code .line 不得设为 display:block，否则会与 Shiki 换行符叠出双倍行距')
     .not.toMatch(/\.astro-code\s+\.line\s*\{[^}]*display\s*:\s*block/);
   expect(prose).toMatch(/\.astro-code\s*\{[^}]*line-height\s*:\s*1\.5\b/);
+  expect(prose, '展开按钮需用 .code-bar .code-fold-btn 盖过 32px 固定圆圈宽度并留出右侧间距')
+    .toMatch(/\.code-bar\s+\.code-fold-btn\s*\{[^}]*inline-size\s*:\s*auto[^}]*margin-inline-end/);
 
   if (!existsSync('dist/posts/my-c-note/index.html')) return;
   const html = readFileSync('dist/posts/my-c-note/index.html', 'utf8');

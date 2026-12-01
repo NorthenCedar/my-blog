@@ -1,5 +1,5 @@
 import { expect,it } from 'vitest';
-import { markdownBullet } from '../src/scripts/writer/bullet';
+import { markdownBullet,markdownSubBullet } from '../src/scripts/writer/bullet';
 
 it.each([
   ['甲\r\n乙\r\n丙',0,7,'- 甲\r\n- 乙\r\n- 丙',0,13],
@@ -40,4 +40,12 @@ it.each(['```c\nint x = 1;\n```','\r\n\r\n','## 标题'] as const)('没有可加
 
 it('空正文里点圆点直接给出一个空圆点',()=>{
   expect(markdownBullet('',0,0)).toMatchObject({body:'- ',start:2,end:2});
+});
+
+it('子圆点支持普通行、一级圆点升级、来回取消与空行直接插入',()=>{
+  expect(markdownSubBullet('甲\n乙',0,3)).toMatchObject({body:'  - 甲\n  - 乙',start:4,end:11});
+  expect(markdownSubBullet('- 甲\n- 乙',0,7)).toMatchObject({body:'  - 甲\n  - 乙',start:2,end:11});
+  expect(markdownSubBullet('  - 甲\n  - 乙',0,11)).toMatchObject({body:'甲\n乙',start:0,end:3});
+  expect(markdownSubBullet('- 父项\n',5,5)).toMatchObject({body:'- 父项\n  - ',start:9,end:9});
+  expect(()=>markdownSubBullet('```c\nint x;\n```',0,15)).toThrow('子圆点未改动');
 });
