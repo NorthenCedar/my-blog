@@ -18,6 +18,8 @@ images:
 links:
   - label: 看看折腾过程与部署教程
     href: /posts/pi-campus-router/
+  - label: 查看 GitHub 仓库
+    href: https://github.com/NorthenCedar/pi-campus-router
   - label: 下载脱敏部署包 (.zip)
     href: /downloads/pi-campus-router.zip
 preview: {}

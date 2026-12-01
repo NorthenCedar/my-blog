@@ -10,7 +10,7 @@ coverAlt: 远程 SSH 登录树莓派 4B 查看 uap0 热点在线设备与收发�
 
 宿舍里的校园网有两个特别磨人的老毛病：一是每次重新连上都得弹网页登录认证，二是账号限制同时在线设备数——手机、笔记本、平板加一块开发板，动不动就互相顶下线。另外我平时出门在外，也希望能随时远程 SSH 回宿舍里的树莓派拿点东西或者跑个任务。
 
-与其在每台设备上分别折腾自动登录脚本、还要忍受设备名额打架，不如直接让宿舍里一直通电的设备替所有终端把认证和转发全扛下来。这篇文章记录我从协议逆向、走弯路在 ESP32-S3 桌宠里手写 NAPT，到最后用树莓派 4B 做出一套稳定好用的单网卡 5GHz 并发路由的全过程，文末也附上了脱敏后的一键部署包。
+与其在每台设备上分别折腾自动登录脚本、还要忍受设备名额打架，不如直接让宿舍里一直通电的设备替所有终端把认证和转发全扛下来。这篇文章记录我从协议逆向、走弯路在 ESP32-S3 桌宠里手写 NAPT，到最后用树莓派 4B 做出一套稳定好用的单网卡 5GHz 并发路由的全过程，源码已开源在 [GitHub 仓库](https://github.com/NorthenCedar/pi-campus-router)，文末也附上了脱敏后的一键部署包。
 
 ## 一、先拆开校园网认证：逆向 Dr.COM 登录接口
 
@@ -84,8 +84,9 @@ GET http://172.16.253.3:801/eportal/?c=Portal&a=login&callback=dr1003&login_meth
 
 ## 五、下载与一键部署指南
 
-我已经把整套脚本和运维手册做了彻底脱敏，去掉了个人账号、宿舍配置和私密参数，打包成轻量压缩包放在站内供直接下载：
+我已经把整套脚本和运维手册做了彻底脱敏，去掉了个人账号、宿舍配置和私密参数，既开源在 GitHub 仓库，也打包成轻量压缩包放在站内供直接下载：
 
+- [GitHub 仓库（NorthenCedar/pi-campus-router）](https://github.com/NorthenCedar/pi-campus-router)
 - <a href="/downloads/pi-campus-router.zip" download>下载树莓派校园网路由部署包（pi-campus-router.zip）</a>
 
 压缩包内包含 `config.env.example`、`setup_pi_router.sh`、`pi-router-ap.sh`、`campus_drcom.py`、`pi-router-v6check.sh`、`pi-router-netperf.sh` 以及完整的中文 `README.md`。
