@@ -72,6 +72,27 @@ const shareCover = !entry.data.draft && entry.data.cover ? `/post-covers/${meta.
     <p class="standfirst">{meta.summary}</p>
   </header>
 
+  {/* 本文页内搜索：宽屏落于文章左侧空白区并随滚动吸顶，窄屏自然排在页头下方。 */}
+  <aside class="post-search" data-post-search aria-label="本文搜索">
+    <div class="post-search-pill">
+      <svg class="post-search-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-3.5-3.5" />
+      </svg>
+      <input
+        type="search"
+        class="post-search-input"
+        data-post-search-input
+        placeholder="搜本文内容…"
+        autocomplete="off"
+        aria-label="在本文内搜索关键词"
+      />
+      <button type="button" class="post-search-clear" data-post-search-clear aria-label="清空搜索" hidden>×</button>
+    </div>
+    <p class="post-search-meta" data-post-search-meta role="status" aria-live="polite" hidden></p>
+    <ol class="post-search-results" data-post-search-results data-scrollbars hidden></ol>
+  </aside>
+
   {/* 电脑目录与页头一起进入两栏；手机继续按页头、目录、正文的自然顺序阅读。 */}
     <aside class="post-rail" data-scrollbars aria-label="阅读导航">
       <Toc headings={toc} />
@@ -136,6 +157,149 @@ const shareCover = !entry.data.draft && entry.data.cover ? `/post-covers/${meta.
   }
   .post-tools,
   .post-related { display: none; }
+  /* 本文搜索栏：长条胶囊造型，全 token 配色，亮暗模式随主题自然过渡。 */
+  .post-search {
+    margin-block: var(--sp-5) var(--sp-4);
+    max-width: var(--measure);
+  }
+  .post-search-pill {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    min-block-size: 40px;
+    padding: 0 var(--sp-3);
+    border: 1px solid var(--hair);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--paper) 90%, transparent);
+    transition:
+      border-color var(--dur-hover) var(--ease-interact),
+      box-shadow var(--dur-hover) var(--ease-interact),
+      background-color var(--dur-hover) var(--ease-interact);
+  }
+  .post-search-pill:focus-within {
+    border-color: var(--accent-ink);
+    box-shadow: var(--glass-shadow);
+    background: var(--paper);
+  }
+  .post-search-ico {
+    flex: 0 0 auto;
+    inline-size: 16px;
+    block-size: 16px;
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: stroke var(--dur-hover) var(--ease-interact);
+  }
+  .post-search-pill:focus-within .post-search-ico { stroke: var(--accent-ink); }
+  .post-search-input {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    border: 0;
+    padding: var(--sp-2) 0;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--fs-sm);
+    outline: none;
+  }
+  .post-search-input::placeholder { color: var(--muted); }
+  .post-search-input::-webkit-search-cancel-button { display: none; }
+  .post-search-clear {
+    flex: 0 0 auto;
+    display: inline-grid;
+    place-items: center;
+    inline-size: 24px;
+    block-size: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
+    font-size: var(--fs-body);
+    line-height: 1;
+    cursor: pointer;
+    transition: color var(--dur-hover) var(--ease-interact), background-color var(--dur-hover) var(--ease-interact);
+  }
+  .post-search-clear:is(:hover, :focus-visible) {
+    color: var(--accent-ink);
+    background: var(--accent-wash);
+  }
+  .post-search-meta {
+    margin: var(--sp-2) 0 0 var(--sp-3);
+    font-size: var(--fs-xs);
+    color: var(--muted);
+  }
+  .post-search-results {
+    list-style: none;
+    margin: var(--sp-2) 0 0;
+    padding: var(--sp-1);
+    max-block-size: min(46svh, 24rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    border: 1px solid var(--hair);
+    border-radius: var(--sp-3);
+    background: color-mix(in srgb, var(--paper) 94%, transparent);
+    box-shadow: var(--glass-shadow);
+  }
+  .post-search-results[data-inner-scroll] { padding-inline-end: calc(var(--sp-1) + 12px); }
+  .post-search-results :global(li + li) {
+    border-top: 1px solid var(--hair);
+  }
+  .post-search-results :global(.post-search-item) {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    inline-size: 100%;
+    padding: var(--sp-2) var(--sp-3);
+    border: 0;
+    border-radius: var(--sp-2);
+    background: transparent;
+    color: var(--ink);
+    text-align: start;
+    cursor: pointer;
+    transition:
+      background-color var(--dur-hover) var(--ease-interact),
+      transform var(--dur-hover) var(--ease-interact);
+  }
+  .post-search-results :global(.post-search-item:is(:hover, :focus-visible)) {
+    background: var(--accent-wash);
+    transform: translateX(3px);
+  }
+  .post-search-results :global(.post-search-sec) {
+    display: block;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    color: var(--accent-ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .post-search-results :global(.post-search-snippet) {
+    display: block;
+    font-size: var(--fs-xs);
+    line-height: 1.45;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .post-search-results :global(.post-search-snippet mark) {
+    padding: 0 2px;
+    border-radius: 3px;
+    background: var(--accent-wash);
+    color: var(--accent-ink);
+    font-weight: 600;
+  }
+  :global(.post-search-hit) {
+    border-radius: var(--sp-1);
+    background: var(--accent-wash);
+    box-shadow: 0 0 0 3px var(--accent-wash);
+    transition: background-color 420ms var(--ease-interact), box-shadow 420ms var(--ease-interact);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .post-search-results :global(.post-search-item:is(:hover, :focus-visible)) { transform: none; }
+  }
   .hero-title {
     font-size: var(--fs-title);
     line-height: var(--lh-title);
@@ -223,15 +387,16 @@ const shareCover = !entry.data.draft && entry.data.cover ? `/post-covers/${meta.
       align-items: start;
     }
     .post-body > .pagehead { grid-column: 1; grid-row: 1; }
+    .post-body > .post-search { grid-column: 1; grid-row: 2; }
     .post-body > .prose {
       grid-column: 1;
-      grid-row: 2;
+      grid-row: 3;
     }
     /* 目录栏：sticky 生效的前提是「栅格项不拉伸 + 行高由正文撑开」——
        `align-items:start` 让本项只有内容高，而它的包含块仍是整个栅格行 ⇒ 可在行内粘住。 */
     .post-rail {
       grid-column: 2;
-      grid-row: 1 / span 2;
+      grid-row: 1 / span 3;
       align-self: start;
       position: sticky;
       top: var(--sp-6);
@@ -284,6 +449,46 @@ const shareCover = !entry.data.draft && entry.data.cover ? `/post-covers/${meta.
     .post-layout :global(.comments) { max-width: calc(100% - var(--post-rail-width) - var(--post-rail-gap)); }
   }
 
+  /* 宽屏桌面：正文左侧留白充裕时，把长条胶囊搜索栏吸顶放进左栏，居中正文与右栏目录保持对称。 */
+  @media (min-width: 1360px) {
+    :global(body.post-plate .shell) { max-width: 96rem; }
+    .post-layout {
+      --post-search-width: clamp(12.5rem, 15.5vw, 15.5rem);
+      --post-search-gap: clamp(1.75rem, 2.8vw, 3.5rem);
+      max-width: calc(var(--post-search-width) + var(--post-search-gap) + var(--post-measure) + var(--post-search-gap) + var(--post-rail-width));
+    }
+    .post-body {
+      grid-template-columns: var(--post-search-width) minmax(0, var(--post-measure)) minmax(0, var(--post-rail-width));
+      column-gap: var(--post-search-gap);
+    }
+    .post-body > .post-search {
+      grid-column: 1;
+      grid-row: 1 / span 2;
+      align-self: start;
+      position: sticky;
+      top: var(--sp-6);
+      margin: var(--sp-8) 0 0;
+      max-width: none;
+      max-height: calc(100dvh - var(--sp-6) * 2);
+      display: flex;
+      flex-direction: column;
+    }
+    .post-body > .post-search .post-search-results {
+      max-block-size: calc(100dvh - 11.5rem);
+    }
+    .post-body > .pagehead { grid-column: 2; grid-row: 1; }
+    .post-body > .prose { grid-column: 2; grid-row: 2; }
+    .post-rail {
+      grid-column: 3;
+      grid-row: 1 / span 2;
+    }
+    .adj,
+    .post-layout :global(.comments) {
+      margin-inline-start: calc(var(--post-search-width) + var(--post-search-gap));
+      max-width: var(--post-measure);
+    }
+  }
+
   .adj {
     display: flex;
     justify-content: space-between;
@@ -328,8 +533,25 @@ onPage(({ document, keep, addEventListener, IntersectionObserver }) => {
     if (!live) return;
     live = false;
     disposeRail();
+    disposeSearch?.();
     motion?.dispose();
   };
+  let disposeSearch: (() => void) | undefined;
+  const searchBox = document.querySelector<HTMLElement>('[data-post-search]');
+  const searchInput = searchBox?.querySelector<HTMLInputElement>('[data-post-search-input]');
+  const proseEl = document.querySelector<HTMLElement>('.post-body .prose');
+  if (searchBox && searchInput && proseEl) {
+    let booted = false;
+    const bootSearch = () => {
+      if (booted || !live) return;
+      booted = true;
+      void import('../scripts/post-search').then(({ initPostSearch }) => {
+        if (live) disposeSearch = initPostSearch(searchBox, proseEl);
+      }).catch(() => { booted = false; });
+    };
+    searchInput.addEventListener('focus', bootSearch, { once: true });
+    searchInput.addEventListener('input', bootSearch, { once: true });
+  }
   keep(dispose);
   if (!toc) return;
 

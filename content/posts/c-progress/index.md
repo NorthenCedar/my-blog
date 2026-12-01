@@ -651,7 +651,7 @@ int main() {
 
 ### 如何实现
 
-```c
+```h
 // 头文件写法 通常保存为array.h
 #ifndef _ARRAY_H_   // 意思是“如果没定义过”
 #define _ARRAY_H_   // 定义
@@ -848,5 +848,53 @@ int main(int argc, char *argv[])
     } while ( number != -1);
 
     return 0;
+}
+```
+
+我们可以把添加列表那一段改成一个函数方便调用
+
+```c
+#include "node.h"
+#include <stdio.h>
+#include <stdlib.h>
+
+// typedef struct _node {
+//     int value;
+//     struct _node *next;
+// } Node;
+
+void add(Node **pHead, int number);
+
+int main(int argc, char *argv[]) 
+{
+    Node *head = NULL;
+    int number;
+    do {
+        scanf("%d", &number);
+        if (number != -1) {
+           add(&head, number);
+        }
+    } while ( number != -1);
+
+    return 0;
+}
+
+void add(Node **pHead, int number)  // 因为我们要在函数里面修改*pHead这个指针，所以需要一个指向这个指针的指针，让可以修改外面的变量
+{
+    // add to linked-list
+    Node *p = (Node *)malloc(sizeof(Node));
+    p->value = number;
+    p->next = NULL;
+    // find the last
+    Node *last = *pHead;
+    if ( last ) {
+        while (last->next != NULL) {
+            last = last->next;
+        }
+        // attach to the last
+        last->next = p;
+    } else {
+        *pHead = p;
+    }
 }
 ```
