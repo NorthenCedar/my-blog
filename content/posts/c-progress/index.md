@@ -898,3 +898,54 @@ void add(Node **pHead, int number)  // 因为我们要在函数里面修改*pHea
     }
 }
 ```
+
+我们还可以定义一个结构来存链表的头和尾，这样就不用从头找到尾找最后一个节点了
+
+```c
+#include "node.h"
+#include <stdio.h>
+#include <stdlib.h>
+
+// typedef struct _node {
+//     int value;
+//     struct _node *next;
+// } Node;
+
+typedef struct _list {
+    Node *head;
+    Node *tail; // 新增的尾指针（永远指向最后一个节点）
+} List;
+
+void add(List *pList, int number);
+
+int main(int argc, char *argv[]) 
+{
+    List list;
+    int number;
+    list.head = NULL;
+    list.tail = NULL;
+    do {
+        scanf("%d", &number);
+        if (number != -1) {
+           add(&list, number);
+        }
+    } while ( number != -1);
+
+    return 0;
+}
+
+void add(List *pList, int number)
+{
+    Node *p = (Node *)malloc(sizeof(Node));
+    p->value = number;
+    p->next = NULL;
+    // 直接找尾巴，无需while循环
+    if (pList->tail != NULL) {
+        pList->tail->next = p;   // 把尾勾挂到最后一节车厢
+        pList->tail = p;   // 更新指示牌（tail）
+    } else {
+        pList->head = p;
+        pList->tail = p;
+    }
+}
+```
