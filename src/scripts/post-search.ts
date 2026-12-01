@@ -104,12 +104,13 @@ export function initPostSearch(root: HTMLElement, prose: HTMLElement): () => voi
   const show = (v: boolean) => { if (panel) panel.hidden = !v; list.hidden = !v; };
   const clearHit = () => { win.clearTimeout(timer); hitEl?.classList.remove('post-search-hit'); hitEl = undefined; };
   const jumpTo = (target: HTMLElement) => {
-    if (target.closest('.code-rest[hidden]')) target.closest('.code-holder')?.querySelector<HTMLButtonElement>('.code-fold-btn[aria-expanded="false"]')?.click();
+    target.closest('.code-rest[hidden]')?.closest('.code-holder')?.querySelector<HTMLButtonElement>('.code-fold-btn[aria-expanded="false"]')?.click();
     motion.jump(target, areas, behavior => {
       target.scrollIntoView({ behavior, block: 'center' });
       clearHit();
+      target.offsetWidth;
       (hitEl = target).classList.add('post-search-hit');
-      timer = win.setTimeout(clearHit, 3600);
+      timer = win.setTimeout(clearHit, 4200);
     });
   };
   const mk = <K extends keyof HTMLElementTagNameMap>(t: K, cls?: string, txt?: string) => {
@@ -156,13 +157,12 @@ export function initPostSearch(root: HTMLElement, prose: HTMLElement): () => voi
   input.addEventListener('keydown', ev => {
     if (ev.key === 'Escape' && input.value) { input.value = ''; render(); }
     else if (ev.key === 'Enter') {
-      const first = list.querySelector<HTMLButtonElement>('.post-search-item');
+      const first = list.querySelector<HTMLButtonElement>('button');
       if (first) { ev.preventDefault(); first.click(); }
     }
   }, { signal });
   clearBtn?.addEventListener('click', () => { input.value = ''; render(); input.focus({ preventScroll: true }); }, { signal });
-  win.addEventListener('wheel', motion.cancel, { signal, passive: true });
-  win.addEventListener('touchmove', motion.cancel, { signal, passive: true });
+  for (const t of ['wheel', 'touchmove']) win.addEventListener(t, motion.cancel, { signal, passive: true });
 
   if (input.value.trim()) render();
   return () => { ac.abort(); motion.cancel(); clearHit(); };

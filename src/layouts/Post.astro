@@ -314,14 +314,31 @@ const shareCover = !entry.data.draft && entry.data.cover ? `/post-covers/${meta.
     color: var(--accent-ink);
     font-weight: 600;
   }
+  @keyframes post-search-hit-fade {
+    0% {
+      background: color-mix(in srgb, var(--code-keyword) 40%, transparent);
+      box-shadow: 0 0 0 4px color-mix(in srgb, var(--code-keyword) 34%, transparent);
+    }
+    68% {
+      background: color-mix(in srgb, var(--code-keyword) 36%, transparent);
+      box-shadow: 0 0 0 4px color-mix(in srgb, var(--code-keyword) 30%, transparent);
+    }
+    100% {
+      background: transparent;
+      box-shadow: 0 0 0 4px transparent;
+    }
+  }
   :global(.post-search-hit) {
     border-radius: var(--sp-1);
-    background: color-mix(in srgb, var(--code-keyword) 36%, transparent);
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--code-keyword) 30%, transparent);
-    transition: background-color 480ms var(--ease-interact), box-shadow 480ms var(--ease-interact);
+    animation: post-search-hit-fade 4.2s var(--ease-interact) both;
   }
   @media (prefers-reduced-motion: reduce) {
     .post-search-results :global(.post-search-item:is(:hover, :focus-visible)) { transform: none; }
+    :global(.post-search-hit) {
+      animation: none;
+      background: color-mix(in srgb, var(--code-keyword) 34%, transparent);
+      box-shadow: 0 0 0 4px color-mix(in srgb, var(--code-keyword) 28%, transparent);
+    }
   }
   .hero-title {
     font-size: var(--fs-title);
@@ -483,6 +500,8 @@ const shareCover = !entry.data.draft && entry.data.cover ? `/post-covers/${meta.
       grid-template-columns: minmax(15rem, 1fr) minmax(0, var(--post-measure)) minmax(15rem, 1fr);
       column-gap: var(--post-search-gap);
     }
+    /* 顶部 margin 归零，让自然位置 (~110px) 始终高于 sticky top (11.5rem ≈ 184px)：
+       从 scrollY = 0 起就已被 sticky 钉死在 11.5rem，顶部上下滑完全零位移、不抖动。 */
     .post-body > .post-search {
       grid-column: 1;
       grid-row: 1 / span 2;
@@ -490,12 +509,12 @@ const shareCover = !entry.data.draft && entry.data.cover ? `/post-covers/${meta.
       align-self: start;
       width: min(100%, 20.5rem);
       position: sticky;
-      top: 11rem;
-      margin: var(--sp-8) 0 0;
+      top: 11.5rem;
+      margin: 0;
       max-width: none;
     }
     .post-body > .post-search .post-search-results {
-      max-block-size: calc(100dvh - 17rem);
+      max-block-size: calc(100dvh - 17.5rem);
     }
     .post-body > .pagehead { grid-column: 2; grid-row: 1; }
     .post-body > .prose { grid-column: 2; grid-row: 2; }
