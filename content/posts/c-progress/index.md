@@ -787,3 +787,66 @@ void \*memcpy(void \*dest, const void \*src, size_t n);
   &#32;&#32;&#32;&#32;所以总字节数必须是：a->size \* sizeof(int)
 
 memcpy 的思维是：“从旧地址开始，直接截取 N 个字节长度的数据，原封不动地贴到新地址去”。
+
+## 链表
+
+之前写的可变数组都是申请一块新的内存，复制过去，再把原来的内存释放掉，可总有不能再申请新内存的时候且全部复制在数据量大的时候会很慢
+
+那有没有一种方法可以把旧的内存和一块新的内存“链”起来，不用复制
+
+有的兄弟，有的，这种方法就是链表
+
+链表中的每一块内存就是节点，每一个节点中分为**数据**和**指向下一个节点的指针**
+
+```c
+// 这里是node.h
+#ifndef _NODE_H_
+#define _NODE_H_
+
+typedef struct _node {
+    int value;
+    struct _node *next;
+} Node;     // 我们用这个结构体去记录每个单元所记录的数据（value）和下一个节点的指针（*next）
+
+#endif
+```
+
+```c
+// 这里是linked-list.c
+#include "node.h"
+#include <stdio.h>
+#include <stdlib.h>
+
+// typedef struct _node {
+//     int value;
+//     struct _node *next;
+// } Node;
+
+int main(int argc, char *argv[]) 
+{
+    Node *head = NULL;
+    int number;
+    do {
+        scanf("%d", &number);
+        if (number != -1) {
+            // add to linked-list
+            Node *p = (Node *)malloc(sizeof(Node));
+            p->value = number;    // 会把输入的数存进当前p这个结构里
+            p->next = NULL;
+            // find the last
+            Node *last = head;
+            if ( last ) {    // 如果last还有值，不为NULL
+                while (last->next != NULL) {
+                    last = last->next;
+                }
+                // attach to the last
+                last->next = p;
+            } else {
+                head = p;
+            }
+        }
+    } while ( number != -1);
+
+    return 0;
+}
+```
