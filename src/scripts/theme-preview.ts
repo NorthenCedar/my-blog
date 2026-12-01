@@ -162,12 +162,16 @@ export function createThemePreview() {
     el.style.setProperty(name, value);
   };
   let active = false;
+  let lastP = -1;
   const mixedCache: Record<string, string> = {};
 
   return {
     colors,
     update(progress: number) {
       const p = clamp(progress);
+      // 慢拖或指针微停时若色阶变化不足 1/255（肉眼不可见），跳过整页样式重算。
+      if (active && p > 0 && p < 1 && Math.abs(p - lastP) < 0.003) return;
+      lastP = p;
       current = { light: colors.light, dark: colors.dark, progress: p };
       if (!active) {
         active = true;
@@ -206,6 +210,7 @@ export function createThemePreview() {
       }
       previous.clear();
       active = false;
+      lastP = -1;
       document.dispatchEvent(new CustomEvent('themepreview', { detail: null }));
     },
   };

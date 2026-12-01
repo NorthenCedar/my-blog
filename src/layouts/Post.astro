@@ -188,10 +188,8 @@ const shareCover = !entry.data.draft && entry.data.cover ? `/post-covers/${meta.
     border: 1px solid var(--hair);
     border-radius: 999px;
     background: color-mix(in srgb, var(--paper) 90%, transparent);
-    transition:
-      border-color var(--dur-hover) var(--ease-interact),
-      box-shadow var(--dur-hover) var(--ease-interact),
-      background-color var(--dur-hover) var(--ease-interact);
+    /* 不对 background-color / border-color 加常态过渡，避免点按切换亮暗主题时比正文慢半拍。 */
+    transition: box-shadow var(--dur-hover) var(--ease-interact);
   }
   .post-search-pill:focus-within {
     border-color: var(--accent-ink);
@@ -207,7 +205,6 @@ const shareCover = !entry.data.draft && entry.data.cover ? `/post-covers/${meta.
     stroke-width: 1.9;
     stroke-linecap: round;
     stroke-linejoin: round;
-    transition: stroke var(--dur-hover) var(--ease-interact);
   }
   .post-search-pill:focus-within .post-search-ico { stroke: var(--accent-ink); }
   .post-search-input {
@@ -237,7 +234,6 @@ const shareCover = !entry.data.draft && entry.data.cover ? `/post-covers/${meta.
     font-size: var(--fs-body);
     line-height: 1;
     cursor: pointer;
-    transition: color var(--dur-hover) var(--ease-interact), background-color var(--dur-hover) var(--ease-interact);
   }
   .post-search-clear:is(:hover, :focus-visible) {
     color: var(--accent-ink);

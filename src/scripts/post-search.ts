@@ -124,25 +124,21 @@ export function initPostSearch(root: HTMLElement, prose: HTMLElement): () => voi
     const q = input.value.trim();
     if (clearBtn) clearBtn.hidden = !q;
     list.replaceChildren();
-    if (!q) { if (drop) drop.hidden = true; meta.hidden = true; meta.textContent = ''; return show(false); }
-    if (drop) drop.hidden = false;
+    if (drop) drop.hidden = !q;
+    meta.hidden = !q;
+    if (!q) { meta.textContent = ''; return show(false); }
     const ql = q.toLowerCase();
-    const hits: [SearchEntry, Snippet][] = [];
-    for (const e of entries) {
-      if (e.lower.includes(ql)) {
-        const s = extractSnippet(e.text, q);
-        if (s) hits.push([e, s]);
-      }
-    }
-    meta.hidden = false;
+    const hits = entries.reduce<[SearchEntry, Snippet][]>((acc, e) => {
+      const s = e.lower.includes(ql) ? extractSnippet(e.text, q) : null;
+      if (s) acc.push([e, s]);
+      return acc;
+    }, []);
     if (!hits.length) { meta.textContent = '未找到匹配内容'; return show(false); }
     meta.textContent = `共 ${hits.length} 处匹配` + (hits.length > MAX ? `（显示前 ${MAX} 处）` : '');
     const frag = doc.createDocumentFragment();
     for (const [e, s] of hits.slice(0, MAX)) {
-      const li = mk('li');
-      const btn = mk('button', 'post-search-item');
+      const li = mk('li'), btn = mk('button', 'post-search-item'), line = mk('span', 'post-search-snippet');
       btn.type = 'button';
-      const line = mk('span', 'post-search-snippet');
       line.append(s.before, mk('mark', '', s.match), s.after);
       btn.append(mk('span', 'post-search-sec', e.section), line);
       btn.addEventListener('click', () => jumpTo(e.target), { signal });

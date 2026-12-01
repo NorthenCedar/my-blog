@@ -183,26 +183,29 @@ html.pt-reveal .prose > :nth-child(n + 9) {
 .astro-code .line {
   display: inline;
 }
-/* 亮暗点击切换时随主题平滑变色；拖动果冻软条时由 html.theme-previewing 自动关闭过渡并逐帧插值。 */
-@media (prefers-reduced-motion: no-preference) {
-  .astro-code span {
-    transition: color 360ms var(--ease-glass);
-  }
-}
 
-/* 代码块工具栏由文章页脚本注入。无 JavaScript 时展示完整圆角代码块。 */
+/* 代码块工具栏由文章页脚本注入。无 JavaScript 时展示完整圆角代码块。
+   长文章常含几十段代码块与数千个高亮 span；开启 content-visibility: auto 让屏外代码块跳过
+   每帧样式重算与绘制，拖动果冻软条时只重算视口内可见代码，避免长文卡顿不跟手。 */
+.prose > .astro-code {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 215px;
+}
 .code-holder {
   position: relative;
   margin: var(--sp-6) 0;
   border-radius: 20px;
   overflow: hidden;
   background: var(--code-bg);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 215px;
 }
 .code-holder .astro-code {
   margin: 0;
   padding: var(--sp-2) var(--sp-5) var(--sp-5);
   border-radius: 0;
   overflow-y: hidden;
+  content-visibility: visible;
 }
 .code-bar {
   display: flex;
@@ -287,6 +290,7 @@ html.pt-reveal .prose > :nth-child(n + 9) {
   display: contents;
 }
 @media print {
+  .code-holder, .prose > .astro-code { content-visibility: visible; }
   .code-rest[hidden] { display: contents; }
   .code-fold-btn { display: none; }
 }
