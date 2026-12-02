@@ -3,7 +3,7 @@
 # 可在本地「写作台」或云端写作台直接增删分类与资源条目：
 #   · 名称 name（必填）/ 链接 href（必填）/ 一句话简介 summary（必填）
 #   · 可选：角标 badge、按钮文案 cta、提取码 code、详细说明 detail、封面 cover、配图 images、标签 tags
-# ★ 大体积安装包与小说建议放到 Cloudflare R2（如 files.northcedar.top）、GitHub Releases 或网盘，
+# ★ 大体积安装包与小说建议放到独立域名/Cloudflare R2（r2.dev）、GitHub Releases 或网盘，不要挂在博客主域名下，
 #   这里填写外链地址与提取码（code），不要直接提交大文件进博客仓库。
 title: 资源
 intro: 自用与私藏的网络加速、效率工具、修图剪辑、AI 应用、动漫小说与宝藏网站。
@@ -14,12 +14,12 @@ groups:
       - name: 旋风加速器
         href: https://www.23420154.com/M2EVSLS
         summary: 新手首选手机网络加速器，每天提供免费时长，无需额外配置点开即用。
-        detail: "适合刚入门先解决基础外网访问，再慢慢折腾其他工具。可直接点击上方按钮通过该链接下载，或直接拉取我整理好的纯净安装包：[下载旋风加速器 Android APK（19.5 MB）](https://files.northcedar.top/apps/xuanfeng-accelerator.apk)。"
+        detail: "适合刚入门先解决基础外网访问，再慢慢折腾其他工具。可直接点击上方按钮通过该链接下载，或直接拉取我整理好的纯净安装包：[下载旋风加速器 Android APK（19.5 MB）](https://pub-3fbbf469ae374bcab05008f594ec09bd.r2.dev/apps/xuanfeng-accelerator.apk)。"
         badge: Android · 新手首选
         cta: 前往下载
         tags: [新手友好, 免配置, Android]
       - name: FlClash
-        href: https://files.northcedar.top/apps/FlClash.apk
+        href: https://pub-3fbbf469ae374bcab05008f594ec09bd.r2.dev/apps/FlClash.apk
         summary: 界面简洁干净的跨平台代理客户端，支持 Clash.Meta 内核，需自备节点。
         detail: "界面清爽无广告，适合手机端日常使用；需要自己准备节点。如果想学习自己搭建节点，可以看这份教程：[自建节点视频教程（YouTube）](https://m.youtube.com/watch?v=chcFg878840&pp=0gcJCSQMAYcqIYzv)（需先开启网络加速，小白建议先用上一项的旋风加速器）。更多平台版本见 [GitHub Releases](https://github.com/chen08209/FlClash/releases)。"
         badge: Android · 开源
@@ -132,7 +132,7 @@ groups:
       - name: Adobe Lightroom Classic（PC 免费版 + Android）
         href: https://pan.baidu.com/s/14Hq4EP3r8buklSoI7DJ5UA?pwd=NoCe
         summary: 摄影后期与 RAW 批量调色标杆工具，提供 PC 免费版网盘与 Android 手机端直链。
-        detail: "免费版 Lightroom，无需多言。上方主按钮为 Windows PC 免费版压缩包（2.73 GB，解压即可使用）；提示：在网盘下载时，可以在上方「实用工具」里找网盘下载加速工具（如 LinkSwift）提速。手机端可直接点击此处高速下载：[Lightroom Android APK（120 MB）](https://files.northcedar.top/apps/Lightroom.apk)。"
+        detail: "免费版 Lightroom，无需多言。上方主按钮为 Windows PC 免费版压缩包（2.73 GB，解压即可使用）；提示：在网盘下载时，可以在上方「实用工具」里找网盘下载加速工具（如 LinkSwift）提速。手机端可直接点击此处高速下载：[Lightroom Android APK（120 MB）](https://pub-3fbbf469ae374bcab05008f594ec09bd.r2.dev/apps/Lightroom.apk)。"
         badge: Windows / Android
         cta: 网盘下载 PC 版
         code: NoCe
@@ -171,7 +171,7 @@ groups:
         cta: 前往仓库
         tags: [Agent, API切换, 开源]
       - name: Claude（Android APK）
-        href: https://files.northcedar.top/apps/Claude.apk
+        href: https://pub-3fbbf469ae374bcab05008f594ec09bd.r2.dev/apps/Claude.apk
         summary: Anthropic 官方 Claude 手机端安装包，解决国区 Google 账号不便下载的问题。
         detail: 如果你的 Google 账号地区在中国，在应用商店往往不便直接下载 Claude，可直接拉取这里整理的纯净 APK 安装包（62.5 MB，不含任何个人账号数据）。
         badge: Android · 直链
@@ -217,14 +217,14 @@ groups:
         cta: 前往官网
         tags: [动漫, 客户端, 高画质]
       - name: 《诡秘之主》全本精校 TXT
-        href: https://files.northcedar.top/books/lord-of-mysteries.zip
+        href: https://pub-3fbbf469ae374bcab05008f594ec09bd.r2.dev/books/lord-of-mysteries.zip
         summary: 爱潜水的乌贼代表作，我看过最好看的小说，强烈推荐！
         detail: 蒸汽朋克、克苏鲁诡谲氛围与严谨的二十二条途径序列体系完美融合，伏笔精妙、群像出彩，是我读过最好看的小说，强烈推荐没看过的一定去读！压缩包内为精校全本 TXT（4.55 MB，解压即读）。
         badge: TXT · 强烈推荐
         cta: 下载全本
         tags: [小说, 奇幻, 强推]
       - name: 《宿命之环》全本 TXT
-        href: https://files.northcedar.top/books/circle-of-inevitability.zip
+        href: https://pub-3fbbf469ae374bcab05008f594ec09bd.r2.dev/books/circle-of-inevitability.zip
         summary: 《诡秘之主》同世界观续作（作者：爱潜水的乌贼），读完第一部可按兴趣续读。
         detail: 承接《诡秘之主》的续作，个人感觉写得没有第一部那么惊艳，但如果看完第一部想继续补全诡秘世界观与后续剧情，也可以一并收下（压缩包 3.77 MB，解压即读）。
         badge: TXT · 续作
@@ -244,7 +244,7 @@ groups:
       - name: SteamPY
         href: https://steampy.com/
         summary: Steam 游戏 CDKey 与低价交易平台，买 Steam 游戏能省下不少钱。
-        detail: "入手 Steam 正版游戏前先来这里比价，热门大作与史低 Key 往往便宜一大截。手机端也可以直接下载官方客户端：[下载 SteamPY Android APK（46.2 MB）](https://files.northcedar.top/apps/SteamPY.apk)。"
+        detail: "入手 Steam 正版游戏前先来这里比价，热门大作与史低 Key 往往便宜一大截。手机端也可以直接下载官方客户端：[下载 SteamPY Android APK（46.2 MB）](https://pub-3fbbf469ae374bcab05008f594ec09bd.r2.dev/apps/SteamPY.apk)。"
         badge: 网页 / Android
         cta: 打开网站
         tags: [Steam, 低价买游戏, CDKey]
@@ -257,7 +257,7 @@ groups:
         images: [/resources/covers/watt-toolkit.webp]
         tags: [Steam加速, 开源, 游戏工具]
       - name: PCL2（自改去强制更新旧版）
-        href: https://files.northcedar.top/apps/PCL2-no-force-update.zip
+        href: https://pub-3fbbf469ae374bcab05008f594ec09bd.r2.dev/apps/PCL2-no-force-update.zip
         summary: 我自己亲手改掉强制更新的 Plain Craft Launcher 2 旧版，各版本均可正常下载！
         detail: 之前旧版 PCL2 会弹窗强制更新，我亲手改掉了强制更新机制并保留了配套防更新文件，所以整文件夹打包放出（13.55 MB），解压即用且可正常下载各 Minecraft 游戏版本。已彻底清除我的地图、模组、日志与账号信息，完全纯净。
         badge: Minecraft · 自改纯净版
@@ -302,7 +302,7 @@ groups:
     note: 懂的人自然懂，请在合规网络环境下按需自取。
     items:
       - name: 哔咔漫画（PicACG）
-        href: https://files.northcedar.top/apps/picacg.apk
+        href: https://pub-3fbbf469ae374bcab05008f594ec09bd.r2.dev/apps/picacg.apk
         summary: 哔咔漫画 Android 手机版安装包直链，懂得都懂。
         detail: 纯净标准 APK 安装包（8.58 MB，已核验不含任何个人账号数据），手机端下载安装即用。
         badge: Android · APK
