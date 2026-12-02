@@ -1,7 +1,7 @@
 ---
 title: C语言入门
 date: 2026-10-29
-updated: 2026-12-01
+updated: 2026-12-02
 summary: 了解c语言，也同样是一篇笔记
 tags: [教程, 个人, 备忘]
 draft: false
@@ -1646,248 +1646,634 @@ int main(void)
 
 ## 字符串函数
 
-用这些函数都需要这个头文件
+用这些字符串函数大多需要引入头文件 `#include <string.h>`（部分格式化、数字转换或 POSIX 扩展函数在 `<stdio.h>`、`<stdlib.h>`、`<strings.h>` 里，下面会逐一标明）。
 
-#include\<string.h>
+先看一张**常用字符串函数速查表**，有个整体印象再往下逐个拆解：
 
-### strlen
+| 分类 | 函数 | 头文件 | 作用 | 关键注意点 |
+|---|---|---|---|---|
+| 求长度 | `strlen` / `strnlen` | `<string.h>` | 计算有效长度（不含 `'\0'`） | 返回 `size_t`；`strnlen` 限制最大扫描长度防越界 |
+| 比较 | `strcmp` / `strncmp` | `<string.h>` | 区分大小写比较整串 / 前 `n` 个字符 | 返回值只保证 `<0`、`0`、`>0`，不一定是 `-1`/`1` |
+| 比较（忽略大小写） | `strcasecmp` / `strncasecmp` | `<strings.h>` | 不区分大小写比较整串 / 前 `n` 个字符 | POSIX 扩展；Windows MSVC 叫 `_stricmp` / `_strnicmp` |
+| 拷贝 | `strcpy` / `strncpy` / `strdup` | `<string.h>` | 拷贝或动态复制字符串 | `strncpy` 截断时不自动补 `'\0'`；`strdup` 用完要 `free` |
+| 拼接 | `strcat` / `strncat` / `snprintf` | `<string.h>` / `<stdio.h>` | 追加拼接 / 格式化安全拼接 | `strncat` 第三参是**剩余可追加字符数**，不是总容量 |
+| 查字符 | `strchr` / `strrchr` / `strpbrk` | `<string.h>` | 找单字符（左/右）或字符集合 | 找不到返回 `NULL`，解引用前务必判空 |
+| 查子串 | `strstr` / `strcasestr` | `<string.h>` | 查找子串首次出现位置 | `strcasestr` 是 GNU 扩展，Windows 默认没有 |
+| 分割 | `strtok` / `strtok_r` | `<string.h>` | 按分隔符把字符串切成多段 | **会修改原字符串**，不能传字符串字面量 |
+| 数字互转 | `atoi` / `strtol` / `strtod` | `<stdlib.h>` | 字符串转整数 / 浮点数 | 工程里优先用 `strtol`/`strtod`，能检错和防溢出 |
+| 内存块操作 | `memcpy` / `memmove` / `memset` / `memcmp` | `<string.h>` | 按指定字节数拷贝/移动/填充/比较 | 不遇 `'\0'` 停止，适合任意数组与结构体 |
 
-- 函数申明：size_t strlen(const char \*s);
+---
 
-  &#32;&#32;&#32;&#32;&#32;意思是：返回值类型size_t，专门用来表示“大小”或“长度”的无符号整数类型；函数名strlen；参数const char \*s就是字符指针，const保证他只读
+### strlen / strnlen（求长度）
 
+- **函数声明**：
+  - `size_t strlen(const char *s);`
+  - `size_t strnlen(const char *s, size_t maxlen);`（POSIX / C11 常见扩展）
+- **含义**：
+  - 返回值类型 `size_t`，是专门用来表示“大小”或“长度”的无符号整数类型（打印用 `%zu`）；
+  - 参数 `const char *s` 是字符指针，`const` 保证函数只读不改原字符串；
+  - `strlen` 从首地址一路往后数，**遇到第一个 `'\0'` 就停**，返回的是有效字符个数（**不包含 `'\0'`**）；
+  - `strnlen` 最多只扫描前 `maxlen` 个字节：如果在前 `maxlen` 字节里没遇到 `'\0'`，就直接返回 `maxlen`，能防止未以 `'\0'` 结尾的外部缓冲区被一路读越界。
 
-
-我们来写一个自己的strlen函数试试
+我们先来写一个自己的 `strlen` 函数试试：
 
 ```c
 size_t mylen(const char *s)
 {
-    int idx = 0;
-    while (s[idx] != '\0' ){
-    idx++;
+    size_t idx = 0;
+    while (s[idx] != '\0') {
+        idx++;
     }
     return idx;
 }
 ```
 
-### strcmp
+**高频踩坑点**：
 
-- int strcmp(const char \*s1, const char \*s2);
+1. **`strlen` 和 `sizeof` 完全不是一回事**：
+   - `char buf[20] = "hello";`：`strlen(buf)` 是 **`5`**（有效字符数），`sizeof(buf)` 是 **`20`**（整个数组占的内存字节数）；
+   - `char *p = "hello";`：`strlen(p)` 是 **`5`**，`sizeof(p)` 是 **`8`**（64 位下指针本身的大小，和字符串长短无关）。
+2. **不要拿两个 `strlen` 直接相减判断大小**：
+   - 因为 `strlen` 返回无符号 `size_t`，写 `if (strlen(a) - strlen(b) < 0)` **永远为假**（无符号数减出负数会下溢回绕成超大正数）！
+   - 正确写法：`if (strlen(a) < strlen(b))`。
+3. **不要把 `strlen(s)` 放进循环条件里反复调用**：
+   - `for (size_t i = 0; i < strlen(s); i++)` 每轮都要把字符串重新扫一遍，时间复杂度从 `O(n)` 退化成 `O(n²)`；
+   - 正确做法是先用变量接住：`size_t len = strlen(s); for (size_t i = 0; i < len; i++)`。
 
-- 比较两个字符串，返回：
+---
 
-  &#32;&#32;&#32;&#32;0：s1 == s2
+### strcmp / strncmp / strcasecmp / strncasecmp（比较大小）
 
-  &#32;&#32;&#32;&#32;1：s1 > s2
+这一组全部用于**按字典序（逐字节比较无符号 ASCII 码）比较两个字符串**，不要用 `s1 == s2`（那是在比两个指针地址是不是同一个，不是比内容！）。
 
-  &#32;&#32;&#32;&#32;\-1：s1 \< s2
+- **函数声明**：
+  - `int strcmp(const char *s1, const char *s2);` —— 区分大小写，比较完整字符串
+  - `int strncmp(const char *s1, const char *s2, size_t n);` —— 区分大小写，**最多只比较前 `n` 个字符**（常用于判断前缀）
+  - `int strcasecmp(const char *s1, const char *s2);` —— **不区分大小写**，比较完整字符串
+  - `int strncasecmp(const char *s1, const char *s2, size_t n);` —— **不区分大小写**，最多比较前 `n` 个字符
+- **返回值规则（四者完全一致）**：
+  - **`== 0`**：两个字符串相等（或前 `n` 个字符相等）；
+  - **`> 0`**：`s1 > s2`（第一个不同字符的 ASCII 码 `s1` 更大，或 `s1` 更长）；
+  - **`< 0`**：`s1 < s2`。
+  - ⚠️ **千万别写 `if (strcmp(a, b) == 1)` 或 `== -1`**：C 标准**只保证正、负、零**，不同编译器/系统下可能返回实际差值（例如 `'c' - 'a'` 返回 `2`），也可能返回 `1`/`-1`。一律用 `== 0`、`> 0`、`< 0` 判断！
 
-我们直接来写个函数看看这个比大小是怎么比的
+我们先写一个自己的 `strcmp` 看看底层是怎么比的：
 
 ```c
 int mycmp(const char *s1, const char *s2)
 {
-    while ( *s1 == *s2 && *s1 != '\0') {
+    while (*s1 == *s2 && *s1 != '\0') {
         s1++;
         s2++;
     }
-    return *s1 - *s2;
+    // 转成 unsigned char 再相减，避免遇到大于 127 的字节（如中文 UTF-8）时被当成负数
+    return (unsigned char)*s1 - (unsigned char)*s2;
 }
 ```
 
-就是从第一位开始找不一样的，找到第一个不一样的开始比较ASCII码的大小并输出相减的结果
+就是从第一位开始找不一样的，找到第一个不一样的字符就比较 ASCII 码大小并输出相减的结果。
 
-### strcpy
-
-- char \*strcpy(char \*restrict dst, const char \*restrict src);
-
-  &#32;&#32;&#32;&#32;把src的字符串拷贝到dst
-
-  &#32;&#32;&#32;&#32;&#32;&#32;&#32;&#32;restrict表明src和dst不重叠（c99）
-
-- 返回dst，为了能链起代码来
-
-复制一个字符串
+**关于 `strcasecmp` / `strncasecmp` 的跨平台注意**：
+- 这两个函数属于 **POSIX 标准扩展**（不是严格 ISO C 标准库）：
+  - 在 **Linux / macOS / MinGW(GCC)** 下声明在 `<strings.h>`（注意比 `<string.h>` 多一个 `s`）；
+  - 在 **Windows Visual Studio (MSVC)** 下叫 **`_stricmp`** 和 **`_strnicmp`**，声明在 `<string.h>` 里。
+- 想一份代码在 Windows 和 Linux 都能直接编译，可以在文件顶部加两行宏映射：
 
 ```c
-char *dst = (char*)malloc(strlen(src)+1);
-strcpy(dst,src);
+#include <stdio.h>
+#include <string.h>
+#ifdef _MSC_VER
+  #define strcasecmp  _stricmp
+  #define strncasecmp _strnicmp
+#else
+  #include <strings.h>
+#endif
+
+int main(void)
+{
+    // 1. strcmp：严格区分大小写（'A'=65, 'a'=97，所以 "Apple" < "apple"）
+    printf("strcmp:      %d\n", strcmp("Apple", "apple"));      // 负数 (< 0)
+
+    // 2. strncmp：判断前缀特别好用（只看前 8 个字符是不是 "https://"）
+    const char *url = "https://northcedar.top";
+    if (strncmp(url, "https://", 8) == 0) {
+        printf("strncmp:     是 HTTPS 链接\n");
+    }
+
+    // 3. strcasecmp：忽略大小写比较（比如判断用户输入 yes / YES / Yes）
+    const char *ans = "YeS";
+    if (strcasecmp(ans, "yes") == 0) {
+        printf("strcasecmp:  用户输入了同意\n");
+    }
+
+    // 4. strncasecmp：忽略大小写判断前缀（比如 HTTP 请求头 "Content-Type:"）
+    const char *header = "content-type: application/json";
+    if (strncasecmp(header, "Content-Type:", 13) == 0) {
+        printf("strncasecmp: 命中 Content-Type 头\n");
+    }
+
+    return 0;
+}
 ```
 
-把这个函数写一下
+---
+
+### strcpy / strncpy / strdup（拷贝与复制）
+
+- **函数声明**：
+  - `char *strcpy(char *restrict dst, const char *restrict src);`
+    - 把 `src` 连同结尾的 `'\0'` 一起拷贝到 `dst`；
+    - `restrict`（C99）表明 `src` 和 `dst` 指向的内存**不能重叠**（如果可能重叠，改用 `memmove`）；
+    - 返回 `dst` 的首地址，方便链式调用。
+  - `char *strncpy(char *restrict dst, const char *restrict src, size_t n);`
+    - 最多从 `src` 拷贝 `n` 个字节到 `dst`。
+  - `char *strdup(const char *s);`（POSIX，并已纳入 C23 标准；Windows MSVC 叫 `_strdup`）
+    - 自动 `malloc(strlen(s) + 1)` 并拷贝一份新字符串，返回新地址（失败返回 `NULL`，**用完必须 `free()`**）。
+
+用 `malloc` + `strcpy` 动态复制一个字符串：
+
+```c
+char *dst = (char *)malloc(strlen(src) + 1);
+if (dst != NULL) {
+    strcpy(dst, src);
+}
+```
+
+手写一个自己的 `strcpy` 看看原理：
 
 ```c
 char *macpy(char *dst, const char *src)
 {
     // int idx = 0;
-    // while (src[idx]){
-    // dst[idx] = src[idx];
-    // idx++;
+    // while (src[idx]) {
+    //     dst[idx] = src[idx];
+    //     idx++;
     // }
     // dst[idx] = '\0';    // 数组的写法
     char *ret = dst;
-    while ( (*dst++ = *src++) );   // 指针的写法：当遇到 '\0' 时已一并复制进 dst，不要再额外写 *dst = '\0'（会越界写 1 字节）
-    
+    while ((*dst++ = *src++))
+        ;   // 指针的写法：当遇到 '\0' 时已一并复制进 dst，不要再额外写 *dst = '\0'（会越界写 1 字节）
+
     return ret;
 }
 ```
-### strchr/strrchr
 
-在字符串中找字符
+**`strcpy` 与 `strncpy` 的核心避坑点**：
 
-- char \*strchr(const char \*s, int c);   // 从左开始找c第一次出现的位置，返回的是指针
-
-- char \*strrchr(const char \*s, int c);   // 从右开始找c第一次出现的位置
-
-- 返回NULL表示没找到
-
-如何找第二个字符呢
-
-```c
-    char s[] = "hello";
-    char *p = strchr(s, 'l');
-    p = strchr(p+1, 'l');     // 从第一个l后面开始找l
-    printf("%s\n", p);   // 输出lo
-```
-
-把找到的字符后的内容复制给另一个指针
-
-记得加#include \<stdlib.h> #include \<string.h>这两个头文件
-
-```c
-    char s[] = "hello";
-    char *p = strchr(s, 'l');
-    char *t = (char*)malloc(strlen(p)+1);
-    strcpy(t, p);
-    printf("%s\n", t);
-    free(t);
-    
-```
-
-想要找到字符的前面怎么办
-
-```c
-    char s[] = "hello";
-    char *p = strchr(s, 'l');
-    char c = *p;
-    *p = '\0';
-    char *t = (char*)malloc(strlen(s)+1);
-    strcpy(t, s);
-    printf("%s\n", t);
-    *p = c;
-    free(t);
-```
-
-### strstr/strcasestr
-
-- char \*strstr(const char \*s1, const char \*s2);   // 在s1里面找s2，返回值是找到的s2是首地址
-
-- char \*strcasestr(const char \*s1, const char \*s2);  // 不区分大小写
-
-### strcat/snprintf
-
-- char \*strcat(char \*dest, const char \*src);  // 找到dest的\\0,并从\\0的位置把src的字符一个个复制过来（会把dest的\\0覆写掉）
+1. **`strcpy` 不检查目标空间够不够**：只要 `src` 比 `dst` 长，就会直接写穿内存（缓冲区溢出）。只适合你**自己刚按 `strlen(src) + 1` 算好空间**的场景。
+2. **`strncpy` 有两个经典坑**：
+   - **坑一：被截断时不会自动补 `'\0'`！** 如果 `strlen(src) >= n`，拷贝完前 `n` 个字符就停了，`dst` 里根本没有结束符，后面 `printf("%s", dst)` 会乱码或崩溃。所以用 `strncpy` 后**必须手动兜底补 `'\0'`**；
+   - **坑二：如果 `src` 很短而 `n` 很大，它会把剩余字节全部用 `'\0'` 填满**（比如把 `"hi"` 拷进 4096 字节数组会硬写 4094 个 `'\0'`）。
+3. **现代 C 语言里更推荐的安全拷贝写法**：直接用 `snprintf(dst, sizeof(dst), "%s", src);`，既不会溢出，又保证**永远自动在末尾补 `'\0'`**。
 
 ```c
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-int main() {
-    char *s1 = "Hello";
-    char *s2 = " World, this is dynamic memory!";
-    
+int main(void)
+{
+    const char *src = "Hello, NorthCedar!";
+    char buf[8];
+
+    // 1. strncpy 安全写法：最多拷 sizeof(buf) - 1 个，再强制封口
+    strncpy(buf, src, sizeof(buf) - 1);
+    buf[sizeof(buf) - 1] = '\0';   // 千万别忘这句！
+    printf("strncpy:  %s\n", buf); // 输出: Hello, 
+
+    // 2. snprintf 替代拷贝：更简洁，自动封口
+    snprintf(buf, sizeof(buf), "%s", src);
+    printf("snprintf: %s\n", buf); // 输出: Hello, 
+
+    // 3. strdup：一行完成 malloc + strcpy（注意用完要 free）
+    char *copy = strdup(src);
+    if (copy != NULL) {
+        printf("strdup:   %s\n", copy);
+        free(copy);
+    }
+    return 0;
+}
+```
+
+---
+
+### strcat / strncat / snprintf（字符串拼接）
+
+**1. `strcat`（直接追加）**
+
+- `char *strcat(char *restrict dest, const char *restrict src);`
+- 原理：先从头扫描找到 `dest` 原来的 `'\0'`，从那个位置开始把 `src` 的字符一个个拷过去（覆盖原来的 `'\0'`），最后补上新的 `'\0'`。
+- 前提：`dest` 必须是**已经以 `'\0'` 结尾的可写空间**，且剩余空间必须装得下 `src` 连同新的 `'\0'`。
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int main(void) {
+    const char *s1 = "Hello";
+    const char *s2 = " World, this is dynamic memory!";
+
     // 1. 计算需要的总空间（+1 是给 '\0' 的）
-    int total_len = strlen(s1) + strlen(s2) + 1;
-    
-    // 2. 动态申请空间。注意：malloc 返回的是 void*，通常需要强转为 char*
+    size_t total_len = strlen(s1) + strlen(s2) + 1;
+
+    // 2. 动态申请空间
     char *dest = (char *)malloc(total_len * sizeof(char));
-    
+
     // 3. 安全检查（非常重要！）
     if (dest == NULL) {
         printf("内存分配失败！\n");
         return 1;
     }
-    
+
     // 4. 拼接
     strcpy(dest, s1); // 先把 s1 拷进去
     strcat(dest, s2); // 再把 s2 接上去
-    
+
     printf("拼接结果: %s\n", dest);
-    
+
     // 5. 释放内存（必须做！）
     free(dest);
     return 0;
 }
 ```
 
-- snprintf包含在\<stdio.h> 头文件里（和printf是一家） // 如果被截断返回值会告诉原本需要的总长度，没截断就返回实际写入的字符数（拼后全部的实际长度，不包括\\0）
+**2. `strncat`（带长度上限的安全追加）**
 
-  &#32;&#32;&#32;&#32;int snprintf(char \*str, size_t size, const char \*format, ...);
+- `char *strncat(char *restrict dest, const char *restrict src, size_t n);`
+- 作用：最多从 `src` 取出 **`n` 个字符**追加到 `dest` 末尾，并且**无论是否截断，都会在最后自动再补一个 `'\0'`**（注意：这一点和 `strncpy` 恰好相反！）。
+- ⚠️ **头号大坑：第三个参数 `n` 不是 `dest` 的总容量，而是“还能额外追加的字符上限（不含结尾 `'\0'`）”！**
+  - 错误写法：`strncat(buf, src, sizeof(buf));` —— 如果 `buf` 里本来就有内容，这样还是会溢出！
+  - **正确公式**：`strncat(buf, src, sizeof(buf) - strlen(buf) - 1);`（总容量 − 已有长度 − 给 `'\0'` 留的 1 字节）。
 
-- 下面有两个示例
+```c
+#include <stdio.h>
+#include <string.h>
+
+int main(void)
+{
+    char buf[16] = "Hello"; // 已占 5 字节（不含 '\0'），总容量 16
+
+    // 每次追加前都按「剩余可用空间 - 1」算上限
+    const char *part1 = ", ";
+    const char *part2 = "NorthCedar-Blog!";
+
+    strncat(buf, part1, sizeof(buf) - strlen(buf) - 1); // 拼完 "Hello, "（7 字节）
+    strncat(buf, part2, sizeof(buf) - strlen(buf) - 1); // 最多还能再塞 16 - 7 - 1 = 8 个字符
+
+    // 自动截断并在末尾补了 '\0'，绝对不会越界
+    printf("strncat 结果: [%s]（长度 %zu）\n", buf, strlen(buf));
+    // 输出: [Hello, NorthCed]（长度 15）
+    return 0;
+}
+```
+
+> 小提示：如果你要在一个循环里往同一个字符串末尾拼几千段，别反复 `strcat`/`strncat`（每次都要从头找一遍 `'\0'`，总复杂度会退化成 `O(n²)`），维护一个当前长度 `len` 配合 `snprintf(buf + len, sizeof(buf) - len, ...)` 会又快又安全。
+
+**3. `snprintf`（最推荐的通用安全拼接）**
+
+- 包含在 `<stdio.h>` 头文件里（和 `printf` 是一家）：
+  - `int snprintf(char *str, size_t size, const char *format, ...);`
+- 特点：
+  1. 最多向 `str` 写入 `size - 1` 个字符，**只要 `size > 0` 就保证末尾一定有 `'\0'`**；
+  2. **返回值是“如果空间足够，原本应该写入的字符总数（不含 `'\0'`）”**——所以只要返回值 `>= (int)size`，你就立刻知道**被截断了**，而且知道到底需要多大的内存；
+  3. 不仅能拼字符串，还能顺带把整数、浮点数一起拼进去（比如 `snprintf(buf, sizeof(buf), "score=%d", 98)`）。
+
+下面有两个动态分配示例：
 
 ```c
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-int main() {
-    char *s1 = "Hello";
-    char *s2 = " World, dynamic!";
-    
+int main(void) {
+    const char *s1 = "Hello";
+    const char *s2 = " World, dynamic!";
+
     // 1. 计算需要的精确大小 (+1 是给 '\0' 的)
-    int total_size = strlen(s1) + strlen(s2) + 1;
-    
+    size_t total_size = strlen(s1) + strlen(s2) + 1;
+
     // 2. 动态分配内存
     char *dest = (char *)malloc(total_size * sizeof(char));
     if (dest == NULL) return 1;
-    
+
     // 3. 用 snprintf 进行拼接，第二个参数传入我们计算好的 total_size
     snprintf(dest, total_size, "%s%s", s1, s2);
-    
+
     printf("结果: %s\n", dest);
-    
+
     // 4. 用完记得释放
     free(dest);
     return 0;
 }
 ```
 
+利用 `snprintf` 返回值“先试探、不够再精确扩容”的技巧：
+
 ```c
 #include <stdio.h>
 #include <stdlib.h>
 
-int main() {
-    char *s1 = "This is a very long string";
-    char *s2 = " that we want to concatenate dynamically.";
-    
+int main(void) {
+    const char *s1 = "This is a very long string";
+    const char *s2 = " that we want to concatenate dynamically.";
+
     // 1. 先申请一个很小的内存（试探）
     int initial_size = 10;
-    char *dest = (char *)malloc(initial_size);
-    
+    char *dest = (char *)malloc((size_t)initial_size);
+    if (dest == NULL) return 1;
+
     // 2. 尝试拼接。因为空间只有 10，它肯定会被截断
-    // 但是！ret 会告诉我们：如果空间足够，本应该需要多少个字节
-    int ret = snprintf(dest, initial_size, "%s%s", s1, s2);
-    
-    // 3. 发现空间不够，重新分配！
+    // 但是！ret 会告诉我们：如果空间足够，本应该需要多少个字符（不含 '\0'）
+    int ret = snprintf(dest, (size_t)initial_size, "%s%s", s1, s2);
+
+    // 3. 发现空间不够，重新分配！（用临时指针 tmp 接 realloc，防止失败时丢掉原 dest 指针）
     if (ret >= initial_size) {
         printf("空间不够！需要 %d 个字节，正在扩容...\n", ret + 1);
-        
-        // 重新申请一块刚刚好的大内存（ret 是真实长度，+1 给 '\0'）
-        dest = (char *)realloc(dest, ret + 1); 
-        
+        char *tmp = (char *)realloc(dest, (size_t)ret + 1);
+        if (tmp == NULL) {
+            free(dest);
+            return 1;
+        }
+        dest = tmp;
+
         // 4. 再次拼接，这次绝对装得下
-        snprintf(dest, ret + 1, "%s%s", s1, s2);
+        snprintf(dest, (size_t)ret + 1, "%s%s", s1, s2);
     }
-    
+
     printf("最终结果: %s\n", dest);
-    
+
     free(dest);
     return 0;
 }
 ```
+
+---
+
+### strchr / strrchr / strpbrk（查找字符）
+
+在字符串中找字符的位置，**找到返回指向该字符的指针，找不到返回 `NULL`**（⚠️ 使用返回值前**一定要先判 `!= NULL`**，否则解引用或 `p + 1` 会直接段错误崩溃！）：
+
+- `char *strchr(const char *s, int c);` —— 从**左**开始找字符 `c` 第一次出现的位置；
+- `char *strrchr(const char *s, int c);` —— 从**右**开始找字符 `c` 最后一次出现的位置（很适合取文件后缀名，比如 `strrchr("photo.backup.png", '.')` 直接拿到 `".png"`）；
+- `char *strpbrk(const char *s, const char *accept);` —— 在 `s` 里找**第一个出现在集合 `accept` 里的任意字符**（比如同时找 `,`、`;`、`=` 里的任意一个）。
+
+> 小细节：`strchr` / `strrchr` 也可以查找 `'\0'`，此时会返回指向字符串结尾 `'\0'` 的指针。如果想知道找到的字符是**第几个下标**，直接用指针相减：`p - s` 即可。
+
+如何找第二个字符呢：
+
+```c
+char s[] = "hello";
+char *p = strchr(s, 'l');
+if (p != NULL) {
+    p = strchr(p + 1, 'l');     // 从第一个 l 后面开始找下一个 l
+}
+if (p != NULL) {
+    printf("%s（下标 %td）\n", p, p - s);   // 输出: lo（下标 3）
+}
+```
+
+把找到的字符及其后面的内容复制给另一个指针（记得加 `#include <stdlib.h>` 和 `#include <string.h>`）：
+
+```c
+char s[] = "hello";
+char *p = strchr(s, 'l');
+if (p != NULL) {
+    char *t = (char *)malloc(strlen(p) + 1);
+    if (t != NULL) {
+        strcpy(t, p);
+        printf("%s\n", t); // 输出: llo
+        free(t);
+    }
+}
+```
+
+想要提取找到的字符**前面**的内容怎么办（临时放一个 `'\0'` 截断，拷完再还原）：
+
+```c
+char s[] = "hello";
+char *p = strchr(s, 'l');
+if (p != NULL) {
+    char c = *p;
+    *p = '\0';
+    char *t = (char *)malloc(strlen(s) + 1);
+    if (t != NULL) {
+        strcpy(t, s);
+        printf("%s\n", t); // 输出: he
+        free(t);
+    }
+    *p = c; // 还原原字符串
+}
+```
+
+顺便看看 `strrchr` 取后缀和 `strpbrk` 查找多个候选字符的用法：
+
+```c
+#include <stdio.h>
+#include <string.h>
+
+int main(void)
+{
+    // 1. strrchr：从右找最后一个 '.'，提取文件后缀
+    const char *file = "archive.tar.gz";
+    const char *dot = strrchr(file, '.');
+    if (dot != NULL) {
+        printf("后缀名: %s\n", dot); // 输出: .gz
+    }
+
+    // 2. strpbrk：找第一个出现数字的位置
+    const char *text = "order_id:2026-12-02";
+    const char *digit = strpbrk(text, "0123456789");
+    if (digit != NULL) {
+        printf("数字起始: %s（下标 %td）\n", digit, digit - text); // 输出: 2026-12-02（下标 9）
+    }
+    return 0;
+}
+```
+
+---
+
+### strstr / strcasestr（查找子串）
+
+- **函数声明**：
+  - `char *strstr(const char *haystack, const char *needle);` —— 在主串 `haystack` 里找子串 `needle` 第一次出现的位置，返回首地址；找不到返回 `NULL`。
+  - `char *strcasestr(const char *haystack, const char *needle);` —— 不区分大小写查找子串。
+- **细节与平台注意**：
+  - 如果 `needle` 是空字符串 `""`，`strstr` 会直接返回 `haystack` 本身；
+  - `strcasestr` 是 **GNU / BSD 扩展**（不是标准 C）：Linux GCC 下通常要在 `#include <string.h>` 之前加 `#define _GNU_SOURCE`；Windows MSVC 下标准库里没有它，跨平台需求一般用 `tolower` 自己写个十几行的小函数。
+
+实用例子：统计一个子串在文本里出现了多少次：
+
+```c
+#include <stdio.h>
+#include <string.h>
+
+int main(void)
+{
+    const char *text = "ababa_aba_ba";
+    const char *target = "aba";
+    size_t target_len = strlen(target);
+
+    int count = 0;
+    const char *p = text;
+    while ((p = strstr(p, target)) != NULL) {
+        printf("在下标 %td 处找到 \"%s\"\n", p - text, target);
+        count++;
+        p += target_len; // 不重叠计数；如果想算重叠匹配（如 "ababa" 算 2 次），改成 p++ 即可
+    }
+    printf("共出现 %d 次\n", count);
+    return 0;
+}
+```
+
+---
+
+### strtok / strtok_r（字符串分割）
+
+类似 Python 里的 `s.split(",")`，按给定的一组分隔符把字符串拆成一段段“词元（token）”。
+
+- **函数声明**：
+  - `char *strtok(char *restrict str, const char *restrict delim);`
+  - 线程安全 / 可嵌套版：Linux/macOS 用 `strtok_r(str, delim, &saveptr)`；Windows MSVC 用 `strtok_s(str, delim, &saveptr)`。
+- **使用方式**：
+  - **第一次**调用传要切的字符串 `str`；
+  - **后续**每次调用第一个参数传 **`NULL`**，它会自动接着上次停下的地方继续切，直到返回 `NULL` 表示切完了；
+  - `delim` 里写的是**分隔符集合**（不是完整分隔串），比如 `",; "` 表示逗号、分号、空格任意一个都算分隔符，且连续多个分隔符会被自动跳过。
+- **⚠️ 两个必踩大坑**：
+  1. **`strtok` 会原地破坏原字符串**（把遇到的分隔符直接替换成 `'\0'`）！所以**绝对不能传字符串字面量** `char *s = "a,b,c";`（会直接段错误崩溃），必须用可写数组 `char s[] = "a,b,c";`，如果需要保留原串就先复制一份再切；
+  2. `strtok` 内部靠一个静态指针记住切到哪了，**不能在循环里嵌套调用另一个 `strtok`**，多线程同时用也会串台；需要嵌套或并发时改用 `strtok_r` / `strtok_s`。
+
+```c
+#include <stdio.h>
+#include <string.h>
+
+int main(void)
+{
+    // 必须是可修改的字符数组 char s[]，不能是 char *s = "..."
+    char line[] = "C, Python; Rust   Go";
+    const char *delim = ",; ";
+
+    char *tok = strtok(line, delim);
+    int idx = 1;
+    while (tok != NULL) {
+        printf("第 %d 段: %s\n", idx++, tok);
+        tok = strtok(NULL, delim); // 后续调用第一个参数必须传 NULL
+    }
+    // 注意：切完之后，原本的 line 里的逗号/分号/空格已经被改成了 '\0'
+    return 0;
+}
+```
+
+---
+
+### 字符串与数字互转（atoi / strtol / strtod）
+
+头文件：`#include <stdlib.h>`（配合 `#include <errno.h>` 检错）。写题或解析配置文件时非常常用：
+
+- **快捷版（只适合确定输入一定合法的小脚本）**：
+  - `int atoi(const char *s);` —— 字符串转 `int`（例如 `"42"` → `42`）
+  - `long atol(const char *s);` —— 字符串转 `long`
+  - `double atof(const char *s);` —— 字符串转 `double`（例如 `"3.14"` → `3.14`）
+  - **缺点**：输入 `"abc"` 时 `atoi` 也返回 `0`，你分不清用户到底输了 `"0"` 还是输了非法字符；数值超出 `int` 范围时还是未定义行为。
+- **正规版（推荐日常养成习惯）**：
+  - `long strtol(const char *str, char **endptr, int base);`
+    - `base` 指定进制：`10` 表示十进制，`16` 表示十六进制，传 `0` 会自动识别（`0x` 开头按 16 进制，`0` 开头按 8 进制，否则 10 进制）；
+    - `endptr` 会指向“停止转换的第一个字符”，借此就能判断有没有非法尾巴；
+    - 溢出时会把全局变量 `errno` 置为 `ERANGE`。
+  - `double strtod(const char *str, char **endptr);` —— 字符串转 `double`。
+- **数字转字符串**：不用找什么 `itoa`（它不是标准 C 函数），直接用 `snprintf(buf, sizeof(buf), "%d", n);` 或 `"%.2f"` 即可，全平台通用。
+
+```c
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(void)
+{
+    const char *s1 = "2026";
+    const char *s2 = "123abc";
+    const char *hex = "0x1F";
+
+    // 1. 解析合法十进制
+    char *end = NULL;
+    errno = 0;
+    long v1 = strtol(s1, &end, 10);
+    if (errno == 0 && end != s1 && *end == '\0') {
+        printf("合法整数: %ld\n", v1); // 输出: 2026
+    }
+
+    // 2. 识别非法后缀
+    long v2 = strtol(s2, &end, 10);
+    printf("v2 = %ld，未解析后缀 = \"%s\"\n", v2, end); // 输出: v2 = 123，未解析后缀 = "abc"
+
+    // 3. base 传 0 自动识别 0x 十六进制
+    long v3 = strtol(hex, &end, 0);
+    printf("hex = %ld\n", v3); // 输出: 31
+
+    // 4. 数字转字符串：统一用 snprintf
+    char buf[32];
+    snprintf(buf, sizeof(buf), "score=%.1f", 98.5);
+    printf("%s\n", buf);
+    return 0;
+}
+```
+
+---
+
+### 内存块函数（memcpy / memmove / memset / memcmp）
+
+这四个函数同样住在 `#include <string.h>` 里，和 `str*` 家族最大的区别是：**它们不管 `'\0'`，只按你指定的精确字节数操作原始内存**，所以既能处理字符串，也能处理 `int` 数组、结构体甚至含 `0x00` 的二进制数据。
+
+| 函数 | 作用 | 核心注意 |
+|---|---|---|
+| `void *memcpy(void *restrict dst, const void *restrict src, size_t n)` | 拷贝 `n` 字节 | 速度最快，但 `dst` 和 `src` **绝不能重叠** |
+| `void *memmove(void *dst, const void *src, size_t n)` | 拷贝 `n` 字节 | **允许内存重叠**（比如同一数组内整体右移） |
+| `void *memset(void *s, int c, size_t n)` | 把连续 `n` 个字节都填成 `(unsigned char)c` | **按字节填充**！不要拿它给 `int` 数组初始化成 `1` |
+| `int memcmp(const void *s1, const void *s2, size_t n)` | 逐字节比较前 `n` 字节 | 返回 `<0` / `0` / `>0`，不遇 `'\0'` 停止 |
+
+```c
+#include <stdio.h>
+#include <string.h>
+
+int main(void)
+{
+    // 1. memcpy：把一个数组完整拷到另一个独立数组
+    int a[5] = {10, 20, 30, 40, 50};
+    int b[5];
+    memcpy(b, a, sizeof(a)); // 注意第三个参数是总字节数 sizeof(a)，不是元素个数 5！
+
+    // 2. memmove：同一块内存重叠移动（把 "abcdef" 的前 4 个字符右移 2 格 → "ababcd"）
+    char s[] = "abcdef";
+    memmove(s + 2, s, 4);
+    printf("memmove: %s\n", s); // 输出: ababcd
+
+    // 3. memset：清零最常用；演示为什么不能用它把 int 数组设成 1
+    int zeros[4];
+    memset(zeros, 0, sizeof(zeros)); // 每个字节都是 0x00 → 每个 int 都是 0（安全）
+
+    int bad[2];
+    memset(bad, 1, sizeof(bad));     // 每个字节都是 0x01 → 每个 int 变成 0x01010101 = 16843009！
+    printf("memset(1) 踩坑值: %d\n", bad[0]);
+
+    // 4. memcmp：比较两块内存是否完全一致
+    printf("a 与 b 是否相同: %s\n", memcmp(a, b, sizeof(a)) == 0 ? "相同" : "不同");
+    return 0;
+}
+```
+
+---
+
+### 字符串函数避坑速记
+
+写 C 字符串代码时，遇到 bug 先按这 6 条过一遍，九成都能秒定位：
+
+1. **永远记得给 `'\0'` 留 `+1` 字节**：`malloc(strlen(s) + 1)`、定长数组声明 `char buf[N + 1]`。
+2. **比较相等用 `strcmp(a, b) == 0`，别用 `a == b`，也别用 `== 1`**。
+3. **`strncpy` 截断后不自动补 `'\0'`，必须手动 `buf[sizeof(buf) - 1] = '\0'`**；能用 `snprintf` 时优先用 `snprintf`。
+4. **`strncat` 的第三个参数是 `sizeof(dst) - strlen(dst) - 1`（剩余空间）**，不是 `sizeof(dst)`。
+5. **`strchr` / `strrchr` / `strstr` / `strpbrk` 找不到都会返回 `NULL`**，后续拿指针去运算或打印前先判空。
+6. **字符串字面量（`char *s = "abc"`）放在只读区，不能修改**；要交给 `strcpy` / `strcat` / `strtok` 改动时，一定用数组 `char s[] = "abc"` 或 `malloc` 出来的内存。
 ## 枚举
 
 ### 基础知识
