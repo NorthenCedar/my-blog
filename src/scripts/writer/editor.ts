@@ -269,7 +269,7 @@ export function mountWriterEditor(root:HTMLElement,api:Api,recovery:Store,option
       const tagLabel=el('label','标签（按住 Ctrl 或在手机列表中选择，最多 3 个）','writer-field wide'),select=el('select');select.multiple=true;select.size=4;for(const tag of tags){const option=el('option',tag);option.value=tag;option.selected=Array.isArray(working.value.fields.tags)&&working.value.fields.tags.includes(tag);select.append(option);}select.addEventListener('change',()=>{if(select.selectedOptions.length>3){showError(Error('标签最多选择 3 个'));return;}working.value.fields.tags=Array.from(select.selectedOptions,o=>o.value);edit();});tagLabel.append(select);fields.append(tagLabel);
       const coverUpload = el('input');
       coverUpload.type = 'file';
-      coverUpload.accept = 'image/jpeg,image/png,image/webp';
+      coverUpload.accept = 'image/jpeg,image/png,image/webp,image/x-icon,image/vnd.microsoft.icon,.ico';
       coverUpload.name = 'post-cover-upload';
       coverUpload.setAttribute('aria-label','上传文章封面');
       coverUpload.addEventListener('change',()=>{
@@ -341,7 +341,7 @@ export function mountWriterEditor(root:HTMLElement,api:Api,recovery:Store,option
         const alt=field(image.cover?'封面说明（上传前必填）':'图片说明（上传前必填）');alt.input.value=image.alt;alt.input.addEventListener('input',()=>{image.alt=alt.input.value;edit();});if(working.kind!=='gallery')card.append(alt.label,button(image.cover?'上传为封面':'上传并添加',()=>perform(()=>upload(image)),'primary'));card.append(button('放弃这张',()=>{pending=pending.filter(p=>p!==image);URL.revokeObjectURL(image.url);urls.delete(image.url);edit();renderImages();}));(image.cover?pendingCovers:images).append(card);}
       if(working.kind==='post'&&bodyEditor){refreshCover();coverChoices();}
     }
-    const choose=el('input');choose.type='file';choose.accept='image/jpeg,image/png,image/webp';choose.multiple=true;choose.setAttribute('aria-label','选择配图');
+    const choose=el('input');choose.type='file';choose.accept='image/jpeg,image/png,image/webp,image/x-icon,image/vnd.microsoft.icon,.ico';choose.multiple=true;choose.setAttribute('aria-label','选择配图');
     let fileQueue=Promise.resolve(),uploadBatch:Promise<void>|null=null;
     function files(input:File[],cover=false){const task=fileQueue.then(()=>prepareFiles(input,cover));fileQueue=task.catch(()=>{});return task;}
     async function uploadAll(){if(uploadBatch)return uploadBatch;uploadBatch=(async()=>{for(const image of pending.filter(image=>!image.cover)){if(ticket!==generation)return;await upload(image);}})().finally(()=>{uploadBatch=null;});return uploadBatch;}

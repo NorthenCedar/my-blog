@@ -27,6 +27,10 @@ groups:
         href: https://blog.Ayeez.cn
         avatar: https://qiniu.ayeez.cn/avatar.jpg
         desc: 记录学习历程，记录美好生活
+      - name: LK-Shizuku的博客
+        href: https://www.lk-shizuku.top/
+        avatar: /avatars/friends/friend-cbac7ad6ba26.png
+        desc: 写点东西，做点小工具
       - name: woodfish
         href: https://blog.woodfish.site/
         avatar: https://pic1.imgdb.cn/item/682f3d1658cb8da5c807b704.jpg

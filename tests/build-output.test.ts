@@ -971,11 +971,13 @@ describe.skipIf(!hasDist || PUBLISHED.length === 0)('JS 预算（需要至少一
     // 消息整行跳转及评论定位，完整闭包多留 1 KiB，首屏与脚本数量上限照旧。
     const articleBoot = THEME_TOGGLE_BOOT_BUDGET + COMMENT_LIFECYCLE_BUDGET + TOC_LAYOUT_BOOT_BUDGET;
     // 身份选择抽屉（visitor-mode-dropdown.*.js，实测 ~2.68 KiB）与文章页内搜索（post-search.*.js）按需加载，仅计入完整闭包。
+    // 2026-12-02：站主确认适当放宽文章页预算余量（首屏基线 +4 KiB、完整闭包基线 +8 KiB），
+    // 避免仅剩 7 B 余量导致正常维护频繁撞线；按需隔离与大型依赖禁入红线全部照旧。
     const POST_SEARCH_BUDGET = 4 * 1024;
-    const BUDGET = 68608 + articleBoot + TECH_HEADING_BOOT_BUDGET + MOTION_ENGINE_BUDGET
+    const BUDGET = 76800 + articleBoot + TECH_HEADING_BOOT_BUDGET + MOTION_ENGINE_BUDGET
       + SAILING_TOC_BUDGET + NAVIGATION_FEEDBACK_BOOT_BUDGET + PAGE_STATS_BOOT_BUDGET
       + VISITOR_MODE_DROPDOWN_BUDGET + POST_SEARCH_BUDGET;
-    expectMotionStartup(page, 67584 + articleBoot);
+    expectMotionStartup(page, 71680 + articleBoot);
     const isSailingToc = (path: string) => /[/\\]toc-motion\.[^/\\]+\.js$/.test(path);
     const sailing = jsClosure(page).files.filter(isSailingToc);
     expect(sailing).toHaveLength(1);
@@ -1395,11 +1397,12 @@ describe.skipIf(!hasDist)('/gallery 页 JS 预算（P5 相册页）', () => {
        ⚠ 中间色**不从模块 import**：那样会把整块预览逻辑拉进首屏包（试过，多出 ~2.9 KB），
          现在只读事件 detail 里的 `mixed`，增量才是现在这个数。 */
     // 留言板使用同一套消息跳转及评论定位，完整闭包加 1 KiB；归档同款身份选择抽屉仅登录后按需加载。
+    // 2026-12-02：与文章页同步留出合理维护余量（首屏基线 +4 KiB、完整闭包基线 +6 KiB），大型依赖禁入红线不变。
     const guestbookBoot = THEME_TOGGLE_BOOT_BUDGET + COMMENT_LIFECYCLE_BUDGET;
-    const BUDGET = 69 * 1024 + guestbookBoot + TECH_HEADING_BOOT_BUDGET + MOTION_ENGINE_BUDGET
+    const BUDGET = 75 * 1024 + guestbookBoot + TECH_HEADING_BOOT_BUDGET + MOTION_ENGINE_BUDGET
       + NAVIGATION_UI_BOOT_BUDGET + NAVIGATION_FEEDBACK_BOOT_BUDGET + PAGE_STATS_BOOT_BUDGET
       + VISITOR_MODE_DROPDOWN_BUDGET;
-    expectMotionStartup(page, 67 * 1024 + guestbookBoot);
+    expectMotionStartup(page, 71 * 1024 + guestbookBoot);
     expect(
       jsClosure(page, { dynamic: false }).files.filter((p) => /[/\\]visitor-mode-dropdown\.[^/\\]+\.js$/.test(p)),
       '身份下拉抽屉必须按需加载',

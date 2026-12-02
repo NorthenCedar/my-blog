@@ -122,7 +122,7 @@ export function mountLinksFields(host:HTMLElement,{value,onChange,onError,resolv
         if(uploadAvatar){
           const fileInput=el('input');
           fileInput.type='file';
-          fileInput.accept='image/jpeg,image/png,image/webp';
+          fileInput.accept='image/jpeg,image/png,image/webp,image/x-icon,image/vnd.microsoft.icon,.ico';
           fileInput.name=`group-${gi}-item-${ii}-avatar-file`;
           fileInput.hidden=true;
           fileInput.setAttribute('aria-label',`上传 ${item.name||`友链 ${ii+1}`} 的头像`);
@@ -236,7 +236,7 @@ export function mountResourcesFields(host:HTMLElement,{value,onChange,onError,re
         if(uploadAvatar){
           const multiInput=el('input');
           multiInput.type='file';
-          multiInput.accept='image/jpeg,image/png,image/webp';
+          multiInput.accept='image/jpeg,image/png,image/webp,image/x-icon,image/vnd.microsoft.icon,.ico';
           multiInput.multiple=true;
           multiInput.name=`group-${gi}-item-${ii}-images-file`;
           multiInput.hidden=true;
@@ -292,7 +292,7 @@ export function mountResourcesFields(host:HTMLElement,{value,onChange,onError,re
         if(uploadAvatar){
           const fileInput=el('input');
           fileInput.type='file';
-          fileInput.accept='image/jpeg,image/png,image/webp';
+          fileInput.accept='image/jpeg,image/png,image/webp,image/x-icon,image/vnd.microsoft.icon,.ico';
           fileInput.name=`group-${gi}-item-${ii}-cover-file`;
           fileInput.hidden=true;
           fileInput.setAttribute('aria-label',`上传 ${item.name||`资源 ${ii+1}`} 的封面`);
