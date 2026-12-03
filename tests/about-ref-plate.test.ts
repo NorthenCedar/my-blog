@@ -35,6 +35,8 @@ describe.skipIf(!hasDist)('关于页 · 构建结果', () => {
     expect(html).not.toContain('fin-static-dark');
     expect(html).toContain('data-fin-cv');
     expect(css).toMatch(/\.about-dots[^}]+z-index:-2/);
+    expect(css).toMatch(/\.fin-infinity[^}]+z-index:-1/);
+    expect(css).toMatch(/body\.about-plate\s+\[data-fin-infinity\]\s*\{[^}]*opacity:\s*1\b/);
   });
 
   it('产物保持纸白且关闭通用底纹', () => {
