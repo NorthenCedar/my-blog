@@ -30,7 +30,7 @@ export const GAME_CONFIG = {
   radius: 38,
   growth: 0.05,
   wordGrowth: 0.035,
-  maxGrow: 1.85,
+  maxGrow: 3.3,
   legs: 10,
   legReach: 3.2,
   legStretch: 3.0,
@@ -43,7 +43,6 @@ export const GAME_CONFIG = {
   tube: 2.0,
   flow: 0.8,
   maxVisibleWordChips: 14,
-  maxVisibleFusedNodes: 42,
   grades: [
     [0.56, 'A++'],
     [0.52, 'A+'],
@@ -2042,10 +2041,6 @@ export class RunwayGameController {
       ageSec: 0,
       landed: false,
     });
-    // 页面拉长后限制外圈融合节肢的可见数量，避免蜘蛛球无限堆积成一团过大的白刺
-    while (this.fusedNodes.length > GAME_CONFIG.maxVisibleFusedNodes) {
-      this.fusedNodes.shift();
-    }
   }
 
   /** Verbatim Shopify `kt()` + `Jo` cap: attach word chip onto orb & automatically drop oldest chips when exceeding cap! */

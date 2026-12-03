@@ -204,10 +204,10 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
   const WAVE_BR_MS = 9000;  // 呼吸周期：与主起伏（≈13 s）同量级、略快 ⇒ 看得出在"呼"
   const WAVE_BR_WL = 1600;  // 呼吸的**横向波长** —— 可见性的关键：全场同步地变弯
                             //   没有参照（看不出来），有波长才有"从这头流到那头"
-  // 鼠标扰动弹簧（参考 wodniack.dev <a-waves>，改帧率无关积分并调高回弹弹性：
-  // ζ ≈ 0.21，拨动后呈 3～4 次柔和回弹；±100px 限幅保底，高刷屏手感与 60Hz 一致）
-  const CUR_R = 200, CUR_K = 9.5e-4;
-  const SPRING = 0.0085, DAMP = 0.945, CLAMPV = 100;
+  // 鼠标扰动弹簧（参考 wodniack.dev <a-waves>，帧率无关积分、轻盈欠阻尼：
+  // ζ ≈ 0.29，拨动后约 2 次克制柔和的弹性回弹；±100px 限幅保底，高刷屏手感与 60Hz 一致）
+  const CUR_R = 185, CUR_K = 7.8e-4;
+  const SPRING = 0.0068, DAMP = 0.932, CLAMPV = 100;
 
   const noise = new Noise(Math.random());
   const mouse = { x: -1e4, y: -1e4, lx: -1e4, ly: -1e4, sx: -1e4, sy: -1e4, vs: 0, a: 0, set: false };
@@ -227,8 +227,8 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
   let onScreen = true;
 
   /* ★ 2026-12-04：开屏揭幕改由单层 SVG 顶点直接计算（零单条 path CSS transform 合成层），
-     并按 wodniack.dev intro() 的 `stagger: { amount: 0.5, from: 'edges', ease: 'power3.inOut' }`
-     + `ease: 'expo.out'` 节奏让两侧先快冲、中间波浪式后起，既零闪动又有生命力。 */
+     两侧先起、中间后起（power3.inOut 错峰），配合「起手快 → 中段缓停顿挫 → 末尾轻快收拢」
+     的 cadenceGrow 曲线，既零闪动又有呼吸节奏感。 */
   const htmlEl = document.documentElement;
   const parseCssMs = (raw: string, fallback: number) => {
     const s = raw.trim();
@@ -255,7 +255,8 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
     return 3 * mt * t * t + t * t * t;
   };
   const power3InOut = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
-  const expoOut = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
+  // 开始与结尾快、中间明显放缓的顿挫曲线：导数 h'(t) = 1 + 0.78*cos(2πt)，头尾约 1.78×、中段约 0.22×
+  const cadenceGrow = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t + (0.78 * Math.sin(Math.PI * 2 * t)) / (Math.PI * 2));
   let bloomActive = !reduce && htmlEl.classList.contains('boot-on');
   let bloomAt = 3400;
   let bloomDur = 1200;
@@ -460,7 +461,7 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
       const fanP = (elapsed - (bloomAt + meta.edgeT * 60 * bloomK)) / fanDur;
       const fanU = easeBloom(fanP <= 0 ? 0 : fanP >= 1 ? 1 : fanP);
       const dx = (1 - fanU) * (centerX + meta.k * halfMark - meta.x);
-      // ② 竖向由中线向上下生长：两侧先快冲、中间波浪式后起（power3.inOut 错峰 + expo.out 爆发缓出）
+      // ② 竖向由中线向上下生长：两侧先起、中间后起（power3.inOut 错峰）+ 开始结尾快、中间缓的顿挫节奏
       const growStart = growBase + meta.st * bloomK;
       const growDur = bloomDur * meta.growScale;
       const growP = (elapsed - growStart) / growDur;
@@ -468,7 +469,7 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
         ? 0.003 + 0.001 * fanU
         : growP >= 1
           ? 1
-          : 0.004 + (1 - 0.004) * expoOut(growP);
+          : 0.004 + (1 - 0.004) * cadenceGrow(growP);
       const x0 = f0.x + f0.wb.x + dx;
       const y0 = midY + (f0.y + f0.wb.y - midY) * sy;
       let d = 'M' + (((x0) * 10) | 0) / 10 + ' ' + (((y0) * 10) | 0) / 10;
