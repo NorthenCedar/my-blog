@@ -219,8 +219,66 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
     cursor: { x: number; y: number; vx: number; vy: number };
   }[][] = [];
   let paths: SVGPathElement[] = [];
-  let raf = 0, T = 0, lastNow = 0;
+  let colMeta: { x: number; k: number; st: number }[] = [];
+  let maxSt = 0;
+  let raf = 0, T = performance.now(), lastNow = 0;
   let onScreen = true;
+
+  /* ★ 2026-12-04：开屏揭幕改由单层 SVG 顶点直接计算（零单条 path CSS transform 合成层）。
+     100+ 条 <path> 同时跑 CSS transform/opacity 动画会在 Chromium 高分屏触发 GPU 瓦片驱逐，
+     开屏后半段线条成片闪空；改在 draw() 内按与 @keyframes rh-bloom 相同的 cubic-bezier(0.65,0,0.35,1)
+     曲线与 --bi-* 时轴变换顶点，并锁定 .rh-grid 自身 rh-field 动画时钟，彻底消除闪动。 */
+  const htmlEl = document.documentElement;
+  const parseCssMs = (raw: string, fallback: number) => {
+    const s = raw.trim();
+    if (!s) return fallback;
+    if (s.endsWith('ms')) return parseFloat(s) || fallback;
+    if (s.endsWith('s')) return (parseFloat(s) || 0) * 1000 || fallback;
+    const n = parseFloat(s);
+    return Number.isFinite(n) ? n : fallback;
+  };
+  const easeBloom = (x: number) => {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    // 精确求解 cubic-bezier(0.65, 0, 0.35, 1)
+    let t = x;
+    for (let i = 0; i < 5; i++) {
+      const mt = 1 - t;
+      const bx = 3 * mt * mt * t * 0.65 + 3 * mt * t * t * 0.35 + t * t * t;
+      const dx = 3 * mt * mt * 0.65 + 6 * mt * t * (0.35 - 0.65) + 3 * t * t * (1 - 0.35);
+      if (Math.abs(dx) < 1e-6) break;
+      t -= (bx - x) / dx;
+      if (t < 0) t = 0; else if (t > 1) t = 1;
+    }
+    const mt = 1 - t;
+    return 3 * mt * t * t + t * t * t;
+  };
+  let bloomActive = !reduce && htmlEl.classList.contains('boot-on');
+  let bloomAt = 3400;
+  let bloomDur = 1200;
+  let bloomK = 1;
+  const mountNow = performance.now();
+  const readBloomTokens = () => {
+    const cs = getComputedStyle(host);
+    bloomAt = parseCssMs(cs.getPropertyValue('--bi-bloom-at'), 3400);
+    bloomDur = Math.max(1, parseCssMs(cs.getPropertyValue('--bi-bloom'), 1200));
+    const k = parseFloat(cs.getPropertyValue('--bi-k'));
+    bloomK = Number.isFinite(k) ? k : 1;
+  };
+  if (bloomActive) {
+    host.dataset.bloomJs = '1';
+    readBloomTokens();
+  }
+  const getBloomElapsed = () => {
+    const anims = typeof host.getAnimations === 'function' ? host.getAnimations() : [];
+    for (let i = 0; i < anims.length; i++) {
+      const a = anims[i] as CSSAnimation;
+      if (a.animationName === 'rh-field' && typeof a.currentTime === 'number') {
+        return a.currentTime;
+      }
+    }
+    return performance.now() - mountNow;
+  };
 
   const measureHost = () => {
     const r = host.getBoundingClientRect();
@@ -238,6 +296,8 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
 
   const build = () => {
     cols = [];
+    colMeta = [];
+    maxSt = 0;
     paths.forEach((p) => p.remove());
     paths = [];
     svg.replaceChildren();
@@ -271,6 +331,8 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
            --st   错峰延迟（**从两端向中间**，同 wodniack 的 stagger.from:'edges'）：
                   两端的线先起飞、中间的线殿后，观感是"整片线向中间收拢着长起来"。 */
       const k = Math.cos((Math.PI * 2 * c) / (nc || 1));
+      const st = Math.min(c, nc - c) * 4;
+      if (st > maxSt) maxSt = st;
       // ★ --x 必须带 px：CSS 那边是 calc(50vw + … - var(--x)) —— 少个单位就成了
       //   "长度减纯数字"，整条 transform 声明在计算值阶段作废 ⇒ 动画恒为 transform:none。
       //   （2026-09-30 实测踩到：所有读数正常，只有 scaleY 起飞那一下没了。）
@@ -278,10 +340,11 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
       f.style.setProperty('--k', k.toFixed(4));
       // 错峰步长 4ms（共 nc/2 ≈ 52 档 ⇒ 最多 ~208ms）：太大时"还在飞的"和"已经长的"会同时
       // 存在，两批线互相插穿 ⇒ 揭幕中段出现一团乱麻（实测 8ms 时很明显）。
-      f.style.setProperty('--st', Math.min(c, nc - c) * 4 + 'ms');
+      f.style.setProperty('--st', st + 'ms');
       frag.appendChild(f);
       paths.push(f);
       cols.push(col);
+      colMeta.push({ x: cx, k, st });
     }
     svg.appendChild(frag);
   };
@@ -344,16 +407,67 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
   };
 
   const draw = () => {
+    let elapsed = 0;
+    let useBloom = false;
+    if (bloomActive) {
+      if (!htmlEl.classList.contains('boot-on')) {
+        bloomActive = false;
+        delete host.dataset.bloomJs;
+      } else {
+        elapsed = getBloomElapsed();
+        if (elapsed >= bloomAt + maxSt * bloomK + bloomDur) {
+          bloomActive = false;
+        } else {
+          useBloom = true;
+        }
+      }
+    } else if (host.dataset.bloomJs && !htmlEl.classList.contains('boot-on')) {
+      delete host.dataset.bloomJs;
+    }
+
+    const midY = H * 0.5;
+    const vw = window.innerWidth || W;
+    const halfMark = Math.min(vw * 0.23, 260);
+    const centerX = vw * 0.5;
+
     for (let i = 0; i < cols.length; i++) {
       const col = cols[i];
       const f0 = col[0];
-      // ★ 消费的是 wb（= wave × 呼吸），不是 wave —— 呼吸绕过了弹簧，见 move() 里的 ②
-      let d = 'M' + (f0.x + f0.wb.x) + ' ' + (f0.y + f0.wb.y);
+      if (!useBloom) {
+        // ★ 消费的是 wb（= wave × 呼吸），不是 wave —— 呼吸绕过了弹簧，见 move() 里的 ②
+        let d = 'M' + (f0.x + f0.wb.x) + ' ' + (f0.y + f0.wb.y);
+        for (let k = 1; k < col.length; k++) {
+          const pt = col[k], last = k === col.length - 1;
+          const cx = last ? 0 : pt.cursor.x, cy = last ? 0 : pt.cursor.y;
+          d += 'L' + (((pt.x + pt.wb.x + cx) * 10) | 0) / 10 + ' ' +
+               (((pt.y + pt.wb.y + cy) * 10) | 0) / 10;
+        }
+        paths[i].setAttribute('d', d);
+        continue;
+      }
+
+      const meta = colMeta[i];
+      const rawP = (elapsed - (bloomAt + meta.st * bloomK)) / bloomDur;
+      const p = rawP <= 0 ? 0 : rawP >= 1 ? 1 : rawP;
+      let dx = 0;
+      let sy = 1;
+      if (p <= 0.45) {
+        const u = easeBloom(p / 0.45);
+        dx = (1 - u) * (centerX + meta.k * halfMark - meta.x);
+        sy = 0.003 + 0.001 * u;
+      } else if (p < 1) {
+        const u = easeBloom((p - 0.45) / 0.55);
+        sy = 0.004 + (1 - 0.004) * u;
+      }
+      const x0 = f0.x + f0.wb.x + dx;
+      const y0 = midY + (f0.y + f0.wb.y - midY) * sy;
+      let d = 'M' + (((x0) * 10) | 0) / 10 + ' ' + (((y0) * 10) | 0) / 10;
       for (let k = 1; k < col.length; k++) {
         const pt = col[k], last = k === col.length - 1;
         const cx = last ? 0 : pt.cursor.x, cy = last ? 0 : pt.cursor.y;
-        d += 'L' + (((pt.x + pt.wb.x + cx) * 10) | 0) / 10 + ' ' +
-             (((pt.y + pt.wb.y + cy) * 10) | 0) / 10;
+        const px = pt.x + pt.wb.x + cx + dx;
+        const py = midY + (pt.y + pt.wb.y + cy - midY) * sy;
+        d += 'L' + (((px) * 10) | 0) / 10 + ' ' + (((py) * 10) | 0) / 10;
       }
       paths[i].setAttribute('d', d);
     }
@@ -434,6 +548,7 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
   };
 
   setSize(); build();
+  if (cols.length > 0 && !reduce) { move(T, 0); draw(); }
   mouse.sx = mouse.lx = W / 2;
   mouse.sy = mouse.ly = H / 2;
 

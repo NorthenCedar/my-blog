@@ -799,6 +799,27 @@ describe('资源页 /resources/ 曲面投影、3D 字效与交互', () => {
     expect(longGame.getHolesCount()).toBeGreaterThanOrEqual(8);
     expect(longGame.getConveyorsCount()).toBeGreaterThanOrEqual(3);
     expect(longGame.getRampsCount()).toBeGreaterThanOrEqual(4);
+
+    // 验证黑洞生成避让立体大标题：传入各组标题纵向区间后，任何黑洞不得与其重叠
+    const zonedGame = new RunwayGameController();
+    const titleZones = [
+      { y0: 950, y1: 1030 },
+      { y0: 2100, y1: 2180 },
+      { y0: 3350, y1: 3430 },
+      { y0: 4650, y1: 4730 },
+      { y0: 5900, y1: 5980 },
+      { y0: 7150, y1: 7230 },
+    ];
+    zonedGame.setPageContent([], [], [], titleZones);
+    zonedGame.start(8400);
+    const holeBounds = zonedGame.getHoleBounds();
+    expect(holeBounds.length).toBeGreaterThanOrEqual(6);
+    for (const h of holeBounds) {
+      for (const z of titleZones) {
+        const overlaps = h.y1 > z.y0 && h.y0 < z.y1;
+        expect(overlaps, `黑洞 [${h.y0}, ${h.y1}] 与标题 [${z.y0}, ${z.y1}] 重叠`).toBe(false);
+      }
+    }
   });
 
   it.skipIf(!hasDist)('构建产物输出 /resources/ 宽幅卡片、透明玻璃按钮、3D 标题、底部小游戏控制台且去除页脚', () => {

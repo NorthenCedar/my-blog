@@ -393,6 +393,12 @@ export interface CardStepBox {
   top: number;
 }
 
+/** 组标题在文档坐标系中的纵向占区，生成黑洞时整体避让，避免遮挡立体大标题。 */
+export interface TitleZone {
+  y0: number;
+  y1: number;
+}
+
 export interface TitleCoverOccluder {
   path: Path2D;
   z: number;
@@ -669,6 +675,7 @@ export class RunwayGameController {
   private ambientClusters: AmbientSpiderCluster[] = [];
   private finishSpiders: AmbientSpiderCluster[] = [];
   private cardBoxes: CardStepBox[] = [];
+  private titleZones: TitleZone[] = [];
   private pageWords: ActiveWordTarget[] = [];
   private fusedNodes: FusedNode[] = [];
   private wordChips: WordChip[] = [];
@@ -783,6 +790,10 @@ export class RunwayGameController {
 
   getHoleWidths(): number[] {
     return this.holes.map((h) => Math.round(h.hx * 2));
+  }
+
+  getHoleBounds(): { y0: number; y1: number }[] {
+    return this.holes.map((h) => ({ y0: h.docY - h.hy, y1: h.docY + h.hy }));
   }
 
   hasRectangularHole(): boolean {
@@ -942,10 +953,12 @@ export class RunwayGameController {
     words: readonly PageWordToken[],
     spiders: readonly AmbientSpiderSpec[],
     cards: readonly CardStepBox[] = [],
+    titleZones: readonly TitleZone[] = [],
   ) {
     if (this.phase === 'playing') return;
 
     this.cardBoxes = cards.map((c) => ({ ...c }));
+    this.titleZones = titleZones.map((z) => ({ y0: z.y0, y1: z.y1 }));
     this.pageWords = words.map((w, idx) => ({
       id: idx,
       text: w.text,
@@ -1035,6 +1048,54 @@ export class RunwayGameController {
     this.wheelThrottle = clamp(this.wheelThrottle - deltaY / 420, -1, 1);
   }
 
+  /** 检查某黑洞纵向区间 `[docY - hy, docY + hy]` 是否完全避开所有立体标题与已有黑洞。 */
+  private isHoleDocYClear(docY: number, hy: number): boolean {
+    const TITLE_PAD_TOP = 90;
+    const TITLE_PAD_BOTTOM = 64;
+    const HOLE_GAP = 44;
+    for (const z of this.titleZones) {
+      if (docY + hy > z.y0 - TITLE_PAD_TOP && docY - hy < z.y1 + TITLE_PAD_BOTTOM) {
+        return false;
+      }
+    }
+    for (const h of this.holes) {
+      if (docY + hy > h.docY - h.hy - HOLE_GAP && docY - hy < h.docY + h.hy + HOLE_GAP) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** 在 `[minY, maxY]` 内为黑洞寻找离 `desiredY` 最近且不遮挡立体标题的纵向落点。 */
+  private resolveHoleDocY(desiredY: number, hy: number, minY: number, maxY: number): number | null {
+    if (maxY < minY) return null;
+    const base = clamp(desiredY, minY, maxY);
+    if (this.isHoleDocYClear(base, hy)) return base;
+
+    const TITLE_PAD_TOP = 90;
+    const TITLE_PAD_BOTTOM = 64;
+    const candidates: number[] = [];
+    for (const z of this.titleZones) {
+      candidates.push(z.y0 - TITLE_PAD_TOP - hy - 8, z.y1 + TITLE_PAD_BOTTOM + hy + 8);
+    }
+    for (let d = 24; d <= 540; d += 24) {
+      candidates.push(base - d, base + d);
+    }
+
+    let best: number | null = null;
+    let bestDist = Infinity;
+    for (const c of candidates) {
+      if (c < minY || c > maxY) continue;
+      if (!this.isHoleDocYClear(c, hy)) continue;
+      const dist = Math.abs(c - base);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = c;
+      }
+    }
+    return best;
+  }
+
   /** Verbatim Shopify `Ch` + `kh` + `Hh` rhythm: spacious beats (NOT spammy!), circular + rectangular holes, slow sideways conveyors, finale jump ramp! */
   private buildCourse(courseLen: number) {
     this.ramps = [];
@@ -1063,18 +1124,26 @@ export class RunwayGameController {
       // Wide rectangular hole just behind the finale ramp (can jump over from ramp or steer around)
       const hx = 175;
       const hy = 86;
-      this.holes.push({
-        id: 90,
-        uX: 0.5,
-        docY: finRampY0 + finRampL + 150,
-        hx,
+      const safeFinHoleY = this.resolveHoleDocY(
+        finRampY0 + finRampL + 150,
         hy,
-        R: hy,
-        lx: hx - hy,
-        ly: 0,
-        frontTag: true,
-        cleared: false,
-      });
+        finRampY0 + finRampL + 80,
+        botBound,
+      );
+      if (safeFinHoleY !== null) {
+        this.holes.push({
+          id: 90,
+          uX: 0.5,
+          docY: safeFinHoleY,
+          hx,
+          hy,
+          R: hy,
+          lx: hx - hy,
+          ly: 0,
+          frontTag: true,
+          cleared: false,
+        });
+      }
     }
 
     // 2) Spacious mid-course beats (~960 px apart) scaling automatically with arbitrary page length as resources are added!
@@ -1092,55 +1161,66 @@ export class RunwayGameController {
         const uX = clamp(0.5 + side * 0.2, 0.25, 0.75);
         const rL = 170;
         const rH = 74;
+        const r = 108;
+        const rawHoleY = y - rL - r - 38;
+        const safeHoleY = this.resolveHoleDocY(rawHoleY, r, topBound, botBound);
+        const shiftY = safeHoleY !== null ? safeHoleY - rawHoleY : 0;
+        const rampBaseY = y + shiftY;
         this.ramps.push({
           id: b,
           uX,
           halfW: 122,
-          y0: y - rL,
-          ry: y,
-          y1: y + 46,
+          y0: rampBaseY - rL,
+          ry: rampBaseY,
+          y1: rampBaseY + 46,
           height: rH,
           isFinale: false,
           launched: false,
         });
-        const r = 108;
-        this.holes.push({
-          id: b,
-          uX,
-          docY: y - rL - r - 38,
-          hx: r,
-          hy: r,
-          R: r,
-          lx: 0,
-          ly: 0,
-          frontTag: false,
-          cleared: false,
-        });
+        if (safeHoleY !== null) {
+          this.holes.push({
+            id: b,
+            uX,
+            docY: safeHoleY,
+            hx: r,
+            hy: r,
+            R: r,
+            lx: 0,
+            ly: 0,
+            frontTag: false,
+            cleared: false,
+          });
+        }
       } else if (b % 3 === 1) {
         // Beat 1, 4, 7...: Wide horizontal RECTANGULAR black hole (`hx > hy`, e.g. 380 × 172 px!) + SLOW sideways conveyor push belt ahead!
         const holeU = side > 0 ? 0.62 : 0.38;
         const hx = 190;
         const hy = 86;
-        this.holes.push({
-          id: b,
-          uX: holeU,
-          docY: y - 130,
-          hx,
-          hy,
-          R: hy,
-          lx: hx - hy,
-          ly: 0,
-          frontTag: false,
-          cleared: false,
-        });
+        const rawHoleY = y - 130;
+        const safeHoleY = this.resolveHoleDocY(rawHoleY, hy, topBound, botBound);
+        const shiftY = safeHoleY !== null ? safeHoleY - rawHoleY : 0;
+        if (safeHoleY !== null) {
+          this.holes.push({
+            id: b,
+            uX: holeU,
+            docY: safeHoleY,
+            hx,
+            hy,
+            R: hy,
+            lx: hx - hy,
+            ly: 0,
+            frontTag: false,
+            cleared: false,
+          });
+        }
         // Slow sideways conveyor belt pushing gently toward the hole side (counter-steer or hop!)
         const dir = holeU > 0.5 ? 1 : -1;
         this.conveyors.push({
           id: b,
           uX0: 0.14,
           uX1: 0.86,
-          y0: y + 20,
-          y1: y + 170,
+          y0: y + shiftY + 20,
+          y1: y + shiftY + 170,
           accel: dir * GAME_CONFIG.push * 0.78,
           bridge: false,
         });
@@ -1149,26 +1229,31 @@ export class RunwayGameController {
         const holeU = side > 0 ? 0.34 : 0.66;
         const hx = 88;
         const hy = 138;
-        this.holes.push({
-          id: b,
-          uX: holeU,
-          docY: y - 90,
-          hx,
-          hy,
-          R: hx,
-          lx: 0,
-          ly: hy - hx,
-          frontTag: false,
-          cleared: false,
-        });
+        const rawHoleY = y - 90;
+        const safeHoleY = this.resolveHoleDocY(rawHoleY, hy, topBound, botBound);
+        const shiftY = safeHoleY !== null ? safeHoleY - rawHoleY : 0;
+        if (safeHoleY !== null) {
+          this.holes.push({
+            id: b,
+            uX: holeU,
+            docY: safeHoleY,
+            hx,
+            hy,
+            R: hx,
+            lx: 0,
+            ly: hy - hx,
+            frontTag: false,
+            cleared: false,
+          });
+        }
         const rampU = holeU < 0.5 ? 0.7 : 0.3;
         this.ramps.push({
           id: b,
           uX: rampU,
           halfW: 118,
-          y0: y - 165,
-          ry: y,
-          y1: y + 42,
+          y0: y + shiftY - 165,
+          ry: y + shiftY,
+          y1: y + shiftY + 42,
           height: 82,
           isFinale: false,
           launched: false,
@@ -1177,8 +1262,8 @@ export class RunwayGameController {
           id: b,
           uX0: Math.max(0.08, holeU - 0.2),
           uX1: Math.min(0.92, holeU + 0.35),
-          y0: y + 95,
-          y1: y + 235,
+          y0: y + shiftY + 95,
+          y1: y + shiftY + 235,
           accel: (holeU < 0.5 ? -1 : 1) * GAME_CONFIG.push * 0.68,
           bridge: false,
         });
@@ -1200,18 +1285,26 @@ export class RunwayGameController {
     if (!this.hasRectangularHole()) {
       const hx = 176;
       const hy = 86;
-      this.holes.push({
-        id: 81,
-        uX: 0.58,
-        docY: Math.max(this.finishDocY + 340, courseLen * 0.42),
-        hx,
+      const safeFallbackY = this.resolveHoleDocY(
+        Math.max(this.finishDocY + 340, courseLen * 0.42),
         hy,
-        R: hy,
-        lx: hx - hy,
-        ly: 0,
-        frontTag: false,
-        cleared: false,
-      });
+        topBound,
+        botBound,
+      );
+      if (safeFallbackY !== null) {
+        this.holes.push({
+          id: 81,
+          uX: 0.58,
+          docY: safeFallbackY,
+          hx,
+          hy,
+          R: hy,
+          lx: hx - hy,
+          ly: 0,
+          frontTag: false,
+          cleared: false,
+        });
+      }
     }
   }
 

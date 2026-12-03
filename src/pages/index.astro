@@ -921,7 +921,7 @@ onPage(({document, addEventListener}) => {
     animation: rh-field var(--bi-bloom) linear var(--bi-bloom-at) both;
   }
   @keyframes rh-field {
-    from { opacity: 0.58; }
+    from { opacity: 0.84; }
     to { opacity: var(--home-flow-field-opacity); }
   }
   :global(html.boot-on) .rh-grid :global(path) {
@@ -939,6 +939,12 @@ onPage(({document, addEventListener}) => {
        生长全程都躲在幕布后面（实测踩到过）。 */
     animation: rh-bloom var(--bi-bloom) cubic-bezier(0.65, 0, 0.35, 1)
       calc(var(--bi-bloom-at) + var(--st, 0ms) * var(--bi-k)) both;
+  }
+  /* ★ 2026-12-04：rhgrid.ts 接管开屏揭幕顶点变换时，撤掉 100+ 条 <path> 各自的 CSS
+     transform/opacity 动画 —— 否则 Blink 会把百余条高分 SVG 路径同时提升为独立 GPU
+     合成层并在逐帧改写 d 时触发现有瓦片驱逐，表现为开屏结束前线条成片闪动消失。 */
+  :global(html.boot-on) .rh-grid[data-bloom-js] :global(path) {
+    animation: none;
   }
   /* ★ 顺序是**横向**在前、**竖向**在后，而且必须分开：
        0 → 45%    还在 ∞ 那撮采样点上（扁的）→ 横向散开到自己该在的列位
@@ -1199,12 +1205,20 @@ onPage(({document, addEventListener}) => {
     from { opacity: 0; }
     to { opacity: 1; }
   }
+  /* ★ 用 @property 驱动 clip-path：避免 Chromium 的合成器 clip-path PaintWorklet 在
+     揭帘结束瞬间掉帧闪空正文段落。 */
+  @property --copy-veil {
+    syntax: '<percentage>';
+    inherits: false;
+    initial-value: 0%;
+  }
   :global(html.boot-on:not(.boot-mini)) .band-copy {
+    clip-path: inset(0 0 var(--copy-veil) 0);
     animation: copy-veil var(--bi-copy) cubic-bezier(0.65, 0, 0.35, 1) var(--bi-copy-at) both;
   }
   @keyframes copy-veil {
-    from { clip-path: inset(0 0 100% 0); }
-    to { clip-path: inset(0 0 0 0); }
+    from { --copy-veil: 100%; }
+    to { --copy-veil: 0%; }
   }
   :global(html.boot-on:not(.boot-mini)) .display .dch {
     animation: ch-rise var(--bi-ch) var(--ease) both;

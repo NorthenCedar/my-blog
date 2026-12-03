@@ -33,7 +33,7 @@ import {
   type Resources3DRenderer,
 } from './resources-curve';
 import { ResourcesGLRenderer } from './resources-gl';
-import { RunwayGameController, type AmbientSpiderSpec, type CardStepBox, type OccluderSet, type PageWordToken, type TitleCoverOccluder } from './resources-game';
+import { RunwayGameController, type AmbientSpiderSpec, type CardStepBox, type OccluderSet, type PageWordToken, type TitleCoverOccluder, type TitleZone } from './resources-game';
 import { SidePropsController, type RulerGroupMark } from './resources-props';
 import { applyMixedOverridesToPalette, cardElevAt, computeCardHotspots, readResourcePalette, type CardRect, type ResourcePalette } from './resources-scene-data';
 import { ResourcesWebGPURenderer } from './resources-webgpu';
@@ -630,7 +630,11 @@ export function initResourcesRunway(doc: Document): () => void {
       y1: c.docBottom,
       top: CURVE_CONFIG.slabDepth * (c.depthScale ?? 1),
     }));
-    game.setPageContent(pageWords, ambientSpiders, cardStepBoxes);
+    const titleZones: TitleZone[] = titleLayouts.map((t) => ({
+      y0: t.docTop,
+      y1: t.docBottom,
+    }));
+    game.setPageContent(pageWords, ambientSpiders, cardStepBoxes, titleZones);
 
     if (canvas && renderer) {
       const dpr = clamp(win.devicePixelRatio || 1, 1, 2);

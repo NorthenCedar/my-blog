@@ -217,4 +217,15 @@ describe('首屏流场线：时间基准、流速、弹性与帧率无关', () =
     expect(viaOutput, '呼吸没有作用在弹簧输出上（pt.wb = pt.wave × breath）').toBe(true);
     expect(drawn, 'draw() 必须消费 wb —— 否则白算').toBe(true);
   });
+
+  it('开屏揭幕走单层 SVG 顶点接管（data-bloom-js），避免 100+ path 独立 GPU 合成层闪动', () => {
+    const page = readFileSync('src/pages/index.astro', 'utf8');
+    expect(CODE, 'rhgrid.ts 没开启 data-bloom-js 接管').toContain("host.dataset.bloomJs = '1'");
+    expect(CODE, 'rhgrid.ts 没锁定 rh-field 动画时钟').toContain("'rh-field'");
+    expect(
+      page,
+      'index.astro 没在 data-bloom-js 下撤掉单条 path 的 CSS animation（否则仍会触发 100+ 合成层瓦片驱逐）',
+    ).toMatch(/:global\(html\.boot-on\)\s+\.rh-grid\[data-bloom-js\]\s+:global\(path\)\s*\{[^}]*animation:\s*none/);
+    expect(page, 'index.astro 没用 @property --copy-veil 防止揭帘正文闪空').toContain('@property --copy-veil');
+  });
 });
