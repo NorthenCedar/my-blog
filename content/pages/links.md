@@ -47,6 +47,10 @@ groups:
         href: https://www.vemiy.com/
         avatar: https://www.vemiy.com/assets/images/avatar.webp
         desc: One more day.
+      - name: YouYou
+        href: https://vpnnew.net/blog/
+        avatar: https://vpnnew.net/youyou.png
+        desc: 学无止境
   - title: 本站入口
     note: 我自己的几个门
     items:
