@@ -273,15 +273,26 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
     host.dataset.bloomJs = '1';
     readBloomTokens();
   }
+  let bootStartAt: number | null = null;
   const getBloomElapsed = () => {
     const anims = typeof host.getAnimations === 'function' ? host.getAnimations() : [];
     for (let i = 0; i < anims.length; i++) {
       const a = anims[i] as CSSAnimation;
-      if (a.animationName === 'rh-field' && typeof a.currentTime === 'number') {
-        return a.currentTime;
+      if (a.animationName === 'rh-field') {
+        // ★ 不能直接返回 a.currentTime：rh-field 在 4600ms 播完后 currentTime 会锁死在 4600ms，
+        //   导致未长完的中间列卡住 1 秒直到 boot-on 移除才瞬间跳满。用 timeline.currentTime - startTime
+        //   才能拿到单调递增、永不封顶的真实开屏已过毫秒数。
+        const tlNow = a.timeline?.currentTime;
+        if (typeof a.startTime === 'number' && typeof tlNow === 'number') {
+          return tlNow - a.startTime;
+        }
+        if (bootStartAt === null && a.playState !== 'finished' && typeof a.currentTime === 'number') {
+          bootStartAt = performance.now() - a.currentTime;
+        }
+        break;
       }
     }
-    return performance.now() - mountNow;
+    return performance.now() - (bootStartAt ?? mountNow);
   };
 
   const measureHost = () => {
@@ -336,9 +347,9 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
                   两端的线先起飞、中间的线殿后，观感是"整片线向中间收拢着长起来"。 */
       const k = Math.cos((Math.PI * 2 * c) / (nc || 1));
       const edgeT = (2 * Math.min(c, nc - c)) / (nc || 1);
-      // 参考 wodniack.dev：edges → center 按 power3.inOut 错峰（约 560ms 跨度）+ 细微有机波纹
-      const st = Math.round(power3InOut(edgeT) * 560 + (0.5 - 0.5 * Math.cos(edgeT * Math.PI * 5)) * 28);
-      const growScale = 0.82 + 0.34 * edgeT;
+      // 参考 wodniack.dev：edges → center 按 power3.inOut 错峰（约 480ms 跨度）+ 细微有机波纹
+      const st = Math.round(power3InOut(edgeT) * 480 + (0.5 - 0.5 * Math.cos(edgeT * Math.PI * 5)) * 24);
+      const growScale = 0.78 + 0.28 * edgeT;
       if (st > maxSt) maxSt = st;
       // ★ --x 必须带 px：CSS 那边是 calc(50vw + … - var(--x)) —— 少个单位就成了
       //   "长度减纯数字"，整条 transform 声明在计算值阶段作废 ⇒ 动画恒为 transform:none。
@@ -418,7 +429,7 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
     let useBloom = false;
     const fanDur = bloomDur * 0.28;
     const growBase = bloomAt + fanDur * 0.8;
-    const maxGrowEnd = growBase + maxSt * bloomK + bloomDur * 1.16;
+    const maxGrowEnd = growBase + maxSt * bloomK + bloomDur * 1.06;
     if (bloomActive) {
       if (!htmlEl.classList.contains('boot-on')) {
         bloomActive = false;
