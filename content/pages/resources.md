@@ -14,28 +14,28 @@ groups:
       - name: 旋风加速器
         href: https://www.23420154.com/M2EVSLS
         summary: 新手首选手机网络加速器，每天提供免费时长，无需额外配置点开即用。
-        detail: "适合刚入门先解决基础外网访问，再慢慢折腾其他工具。可直接点击上方按钮通过该链接下载，或直接拉取我整理好的纯净安装包：[下载旋风加速器 Android APK（19.5 MB）](https://pub-3fbbf469ae374bcab05008f594ec09bd.r2.dev/apps/xuanfeng-accelerator.apk)。"
+        detail: 适合刚入门先解决基础外网访问，再慢慢折腾其他工具。可直接点击上方按钮通过该链接下载，或直接拉取我整理好的纯净安装包：[下载旋风加速器 Android APK（19.5 MB）](https://pub-3fbbf469ae374bcab05008f594ec09bd.r2.dev/apps/xuanfeng-accelerator.apk)。
         badge: Android · 新手首选
         cta: 前往下载
         tags: [新手友好, 免配置, Android]
       - name: FlClash
         href: https://pub-3fbbf469ae374bcab05008f594ec09bd.r2.dev/apps/FlClash.apk
         summary: 界面简洁干净的跨平台代理客户端，支持 Clash.Meta 内核，需自备节点。
-        detail: "界面清爽无广告，适合手机端日常使用；需要自己准备节点。如果想学习自己搭建节点，可以看这份教程：[自建节点视频教程（YouTube）](https://m.youtube.com/watch?v=chcFg878840&pp=0gcJCSQMAYcqIYzv)（需先开启网络加速，小白建议先用上一项的旋风加速器）。更多平台版本见 [GitHub Releases](https://github.com/chen08209/FlClash/releases)。"
+        detail: 界面清爽无广告，适合手机端日常使用；需要自己准备节点。如果想学习自己搭建节点，可以看这份教程：[自建节点视频教程（YouTube）](https://m.youtube.com/watch?v=chcFg878840&pp=0gcJCSQMAYcqIYzv)（需先开启网络加速，小白建议先用上一项的旋风加速器）。更多平台版本见 [GitHub Releases](https://github.com/chen08209/FlClash/releases)。
         badge: Android · 开源
         cta: 下载 APK
         tags: [代理, Clash, 开源]
       - name: Clash Verge Rev
         href: https://github.com/clash-verge-rev/clash-verge-rev/releases
         summary: 桌面端主流 Clash 图形客户端，支持 Mihomo 内核与 TUN 虚拟网卡，需自备节点。
-        detail: "支持 Windows / macOS / Linux，规则分流与界面交互都很成熟。不会从 GitHub 下载或拉取较慢，可配合「实用工具」里的 [gh-proxy](https://gh-proxy.com/) 加速；想自己搭节点可参考 [自建节点视频教程（YouTube）](https://m.youtube.com/watch?v=chcFg878840&pp=0gcJCSQMAYcqIYzv)。"
+        detail: 支持 Windows / macOS / Linux，规则分流与界面交互都很成熟。不会从 GitHub 下载或拉取较慢，可配合「实用工具」里的 [gh-proxy](https://gh-proxy.com/) 加速；想自己搭节点可参考 [自建节点视频教程（YouTube）](https://m.youtube.com/watch?v=chcFg878840&pp=0gcJCSQMAYcqIYzv)。
         badge: 桌面端 · 开源
         cta: GitHub 下载
         tags: [桌面端, Clash, 开源]
       - name: v2rayN
         href: https://github.com/2dust/v2rayN/releases
         summary: 经典老牌桌面端代理客户端，兼容 Xray / sing-box 等多协议，需自备节点。
-        detail: "Windows 下装机量极高的代理管理软件，协议支持全面、细粒度路由灵活。建议在 Releases 中优先下载带 Core 的完整压缩包；想自己搭节点同样可看 [自建节点视频教程（YouTube）](https://m.youtube.com/watch?v=chcFg878840&pp=0gcJCSQMAYcqIYzv)。"
+        detail: Windows 下装机量极高的代理管理软件，协议支持全面、细粒度路由灵活。建议在 Releases 中优先下载带 Core 的完整压缩包；想自己搭节点同样可看 [自建节点视频教程（YouTube）](https://m.youtube.com/watch?v=chcFg878840&pp=0gcJCSQMAYcqIYzv)。
         badge: Windows · 开源
         cta: GitHub 下载
         tags: [桌面端, V2Ray, 开源]
@@ -56,28 +56,26 @@ groups:
       - name: AdsPower 指纹浏览器
         href: https://www.adspower.net/share/0wzvYo
         summary: 独立隔离浏览器指纹、Cookie 与代理 IP 的多账号防关联工具，适合海外注册与多环境隔离。
-        detail: "所谓指纹浏览器，就是为每个浏览器窗口单独生成一套独立的设备指纹（Canvas、WebGL、时区、语言、字体等）并绑定各自的本地缓存与代理 IP，让网站把不同窗口识别为互不关联的独立设备，防止多账号登录或注册时互相风控关联。注册时填入邀请码 0wzvYo 可领取新人福利。"
+        detail: 所谓指纹浏览器，就是为每个浏览器窗口单独生成一套独立的设备指纹（Canvas、WebGL、时区、语言、字体等）并绑定各自的本地缓存与代理 IP，让网站把不同窗口识别为互不关联的独立设备，防止多账号登录或注册时互相风控关联。注册时填入邀请码 0wzvYo 可领取新人福利。
         badge: 跨平台 · 指纹浏览器
         cta: 前往注册
         code: 0wzvYo
-        codeLabel: 邀请码
         images: [/resources/covers/adspower.webp]
         tags: [指纹浏览器, 环境隔离, 防关联]
       - name: Ping0（IP 纯净度检测）
         href: https://ping0.cc/
         summary: 中文直观、口碑和准确度都很高的 IP 纯净度与风控值检测站，一键看清住宅与机房属性。
-        detail: "配合代理或指纹浏览器使用时非常顺手，打开即可直接查看当前出口 IP 的纯净度、风控值百分比、IP 类型（家庭宽带 / IDC 机房 / 原生或广播 IP）及 ASN 归属，免注册秒出结果。如需交叉复核欺诈分，也可搭配 [Scamalytics IP Fraud Score](https://scamalytics.com/ip) 对照查看。"
+        detail: 配合代理或指纹浏览器使用时非常顺手，打开即可直接查看当前出口 IP 的纯净度、风控值百分比、IP 类型（家庭宽带 / IDC 机房 / 原生或广播 IP）及 ASN 归属，免注册秒出结果。如需交叉复核欺诈分，也可搭配 [Scamalytics IP Fraud Score](https://scamalytics.com/ip) 对照查看。
         badge: IP 纯净度检测
         cta: 检测当前 IP
         tags: [IP纯净度, 风控检测, 网络检测]
-
   - title: 实用工具
     note: 装机必备与效率神器集合；下面不少工具托管在 GitHub，不会从 GitHub 下载的话搜一下或问 AI 就能搞定，非常简单。
     items:
       - name: Watt Toolkit（原 Steam++）
         href: https://github.com/BeyondDimension/SteamTools/releases
         summary: 合法合规的开源免费网络加速工具，可一键直连 GitHub 与 Steam，微软应用商店也能直接搜到。
-        detail: "本分类下面很多工具都需要从 GitHub 下载，装上 Watt Toolkit 开启 GitHub 加速即可顺畅直连。官网目前在维护，最省事的方式是直接在 Windows「微软软件商城（Microsoft Store）」里搜索 Watt Toolkit 一键安装，或点击上方按钮从 GitHub Releases 下载；不想安装客户端也可复制 GitHub 链接到 [gh-proxy（GitHub 文件加速）](https://gh-proxy.com/) 中转高速拉取。"
+        detail: 本分类下面很多工具都需要从 GitHub 下载，装上 Watt Toolkit 开启 GitHub 加速即可顺畅直连。官网目前在维护，最省事的方式是直接在 Windows「微软软件商城（Microsoft Store）」里搜索 Watt Toolkit 一键安装，或点击上方按钮从 GitHub Releases 下载；不想安装客户端也可复制 GitHub 链接到 [gh-proxy（GitHub 文件加速）](https://gh-proxy.com/) 中转高速拉取。
         badge: 跨平台 · 开源免费
         cta: GitHub 下载
         images: [/resources/covers/watt-toolkit.webp]
@@ -142,14 +140,13 @@ groups:
         badge: Chrome 插件
         cta: 应用商店安装
         tags: [浏览器插件, 视频下载]
-
   - title: 修图与摄影
     note: 桌面端与手机端常用调色、修图和视频剪辑工具。
     items:
       - name: Adobe Lightroom Classic（PC 免费版 + Android）
         href: https://pan.baidu.com/s/14Hq4EP3r8buklSoI7DJ5UA?pwd=NoCe
         summary: 摄影后期与 RAW 批量调色标杆工具，提供 PC 免费版网盘与 Android 手机端直链。
-        detail: "免费版 Lightroom，无需多言。上方主按钮为 Windows PC 免费版压缩包（2.73 GB，解压即可使用）；提示：在网盘下载时，可以在上方「实用工具」里找网盘下载加速工具（如 LinkSwift）提速。手机端可直接点击此处高速下载：[Lightroom Android APK（120 MB）](https://pub-3fbbf469ae374bcab05008f594ec09bd.r2.dev/apps/Lightroom.apk)。"
+        detail: 免费版 Lightroom，无需多言。上方主按钮为 Windows PC 免费版压缩包（2.73 GB，解压即可使用）；提示：在网盘下载时，可以在上方「实用工具」里找网盘下载加速工具（如 LinkSwift）提速。手机端可直接点击此处高速下载：[Lightroom Android APK（120 MB）](https://pub-3fbbf469ae374bcab05008f594ec09bd.r2.dev/apps/Lightroom.apk)。
         badge: Windows / Android
         cta: 网盘下载 PC 版
         code: NoCe
@@ -157,7 +154,7 @@ groups:
       - name: Photon Studio
         href: https://tenzen.studio/photon/
         summary: 轻量级免费 Photoshop 平替，仅几百兆体积，功能与快捷键和 PS 几乎一致。
-        detail: "Photoshop 动辄十几个 GB 太占空间，Photon Studio 体积轻巧却几乎具备 PS 的核心功能，而且快捷键一模一样，用习惯 PS 的人打开就能直接上手。可前往官网或直接通过 [Microsoft Store（官方商店页）](https://apps.microsoft.com/detail/9PLD16DV387N) 安装，也可以在微软软件商城直接搜索 Photon Studio 获取。"
+        detail: Photoshop 动辄十几个 GB 太占空间，Photon Studio 体积轻巧却几乎具备 PS 的核心功能，而且快捷键一模一样，用习惯 PS 的人打开就能直接上手。可前往官网或直接通过 [Microsoft Store（官方商店页）](https://apps.microsoft.com/detail/9PLD16DV387N) 安装，也可以在微软软件商城直接搜索 Photon Studio 获取。
         badge: Windows · 免费
         cta: 前往官网
         images: [/resources/covers/photon-studio.webp]
@@ -176,7 +173,6 @@ groups:
         badge: AI 修图
         cta: 打开官网
         tags: [AI修图, 人像后期]
-
   - title: AI 工具与应用
     note: 编程 Agent 模型切换、大模型客户端、公益 API 中转站、手机端 Agent 与学术写作工具。
     items:
@@ -197,14 +193,14 @@ groups:
       - name: 公益 API 中转站（0z.hk / ly.77625）
         href: https://newapi.0z.hk/dashboard/overview
         summary: 两个可免费体验的公益大模型 API 中转站点，适合测试接口或轻度数据收集。
-        detail: "主入口：[newapi.0z.hk](https://newapi.0z.hk/dashboard/overview)，备用入口：[ly.77625.xyz](https://ly.77625.xyz/)。用来跑测试、做轻量数据收集很方便，不过比较火的旗舰模型高峰期会比较卡，按需使用即可。"
+        detail: 主入口：[newapi.0z.hk](https://newapi.0z.hk/dashboard/overview)，备用入口：[ly.77625.xyz](https://ly.77625.xyz/)。用来跑测试、做轻量数据收集很方便，不过比较火的旗舰模型高峰期会比较卡，按需使用即可。
         badge: 免费 API 中转
         cta: 打开主站
         tags: [API中转, 免费, 大模型]
       - name: Mika & OpenMinis（手机端 Agent）
         href: https://github.com/wangzan101/Mika
         summary: 两款手机端开源 AI Agent，可读写手机文件并协助操作手机或完成移动开发。
-        detail: "两者各有专长：[Mika](https://github.com/wangzan101/Mika) 针对手机交互做了专门优化，更适合在后台默默帮你操作手机、不抢占屏幕；[OpenMinis](https://github.com/OpenMinis/OpenMinis) 自带独立 Linux 沙箱，不太适合直接帮你点击翻页，但非常擅长在手机上改文件、跑脚本和做开发，适合专业用户。"
+        detail: 两者各有专长：[Mika](https://github.com/wangzan101/Mika) 针对手机交互做了专门优化，更适合在后台默默帮你操作手机、不抢占屏幕；[OpenMinis](https://github.com/OpenMinis/OpenMinis) 自带独立 Linux 沙箱，不太适合直接帮你点击翻页，但非常擅长在手机上改文件、跑脚本和做开发，适合专业用户。
         badge: Android · 开源 Agent
         cta: 查看 Mika
         tags: [手机Agent, 开源, 自动化]
@@ -215,7 +211,6 @@ groups:
         badge: AI 写论文
         cta: 打开网站
         tags: [论文写作, 科研, AI]
-
   - title: 动漫与小说
     note: 免费追番站点、高画质追番客户端、免费小说站，以及我私藏强推的全本 TXT 直链。
     items:
@@ -254,14 +249,13 @@ groups:
         badge: 小说阅读 / 下载
         cta: 打开网站
         tags: [小说站, TXT下载, 免费]
-
   - title: 游戏
     note: 买正版省钱平台、Steam 加速工具，以及纯净脱敏版 Minecraft 启动器。
     items:
       - name: SteamPY
         href: https://steampy.com/
         summary: Steam 游戏 CDKey 与低价交易平台，买 Steam 游戏能省下不少钱。
-        detail: "入手 Steam 正版游戏前先来这里比价，热门大作与史低 Key 往往便宜一大截。手机端也可以直接下载官方客户端：[下载 SteamPY Android APK（46.2 MB）](https://pub-3fbbf469ae374bcab05008f594ec09bd.r2.dev/apps/SteamPY.apk)。"
+        detail: 入手 Steam 正版游戏前先来这里比价，热门大作与史低 Key 往往便宜一大截。手机端也可以直接下载官方客户端：[下载 SteamPY Android APK（46.2 MB）](https://pub-3fbbf469ae374bcab05008f594ec09bd.r2.dev/apps/SteamPY.apk)。
         badge: 网页 / Android
         cta: 打开网站
         tags: [Steam, 低价买游戏, CDKey]
@@ -288,7 +282,6 @@ groups:
         cta: 前往仓库
         images: [/resources/covers/blockhelm-launcher.webp]
         tags: [Minecraft, 启动器, 开源]
-
   - title: 接码平台与地址生成
     note: 注册海外网站、外区账号或填写测试账单地址时的顺手工具。
     items:
@@ -314,7 +307,6 @@ groups:
         badge: 全球地址生成
         cta: 打开网站
         tags: [全球地址, 资料生成]
-
   - title: 懂得都懂
     note: 懂的人自然懂，请在合规网络环境下按需自取。
     items:
@@ -340,7 +332,6 @@ groups:
         cta: 打开网站
         images: [/resources/covers/posewear.webp]
         tags: [AI绘图, 姿势库, 工作台]
-
   - title: 有趣的网站
     note: 没事逛一逛总能发现惊喜的宝藏互联网站点。
     items:
@@ -367,7 +358,6 @@ groups:
         badge: AI 实时试衣
         cta: 去试穿
         tags: [AI试穿, 黑科技, 有趣]
-
   - title: 免费领鸡蛋
     note: 免费域名、各大 AI 厂商免费额度与开发者羊毛福利汇总，看到顺手的直接领。
     items:
@@ -378,18 +368,16 @@ groups:
         badge: 免费域名
         cta: 前往领取
         code: 51IJF423ZW
-        codeLabel: 邀请码
+        images: [/resources/covers/res-1d0204f079a3.png]
         tags: [免费域名, 建站, 白嫖福利]
       - name: Hvoya AI 免费额度汇总
         href: https://www.hvoyai.com/user/register?invite=HVLL3995CA
         summary: 一站式查看各个 AI 厂商与平台的免费试用额度、API 赠金和开发者福利。
-        detail: "集中整理主流大模型厂商、API 平台、AI 编程工具与算力云服务放出的免费额度与新人补贴，不用到处翻零散信息，按需挑选领取即可。也可直接浏览 [免费福利汇总页](https://www.hvoyai.com/free-ai-credits/)，邀请码 HVLL3995CA。"
+        detail: 集中整理主流大模型厂商、API 平台、AI 编程工具与算力云服务放出的免费额度与新人补贴，不用到处翻零散信息，按需挑选领取即可。也可直接浏览 [免费福利汇总页](https://www.hvoyai.com/free-ai-credits/)，邀请码 HVLL3995CA。
         badge: AI 免费福利
         cta: 查看福利
         code: HVLL3995CA
-        codeLabel: 邀请码
         tags: [AI福利, 免费额度, 羊毛汇总]
-
   - title: 社区、聊天与学习
     note: 薅羊毛交流社区、朋友亲手做的端到端加密聊天工具，以及好用的开发者学习路线图。
     items:
@@ -413,5 +401,6 @@ groups:
         detail: 把各个技术领域拆解成清晰的树状学习路径，点击每个节点都能直接查看精选文档、教程与知识点说明，还支持勾选进度，无论是系统入门还是查漏补缺都非常顺手。
         badge: 开源学习路线
         cta: 查看路线图
+        images: [/resources/covers/res-49971bf13f10.png]
         tags: [学习路线, 编程自学, 开源]
 ---
