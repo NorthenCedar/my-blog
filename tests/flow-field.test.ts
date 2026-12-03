@@ -229,9 +229,9 @@ describe('首屏流场线：时间基准、流速、弹性与帧率无关', () =
     expect(page, 'index.astro 没用 @property --copy-veil 防止揭帘正文闪空').toContain('@property --copy-veil');
   });
 
-  it('开屏生长采用两侧快中间慢错峰与快慢顿挫节奏，鼠标扰动采用帧率无关欠阻尼弹性弹簧', () => {
+  it('开屏生长对齐 wodniack.dev 的 power3.inOut 错峰与 expo.out 节奏，鼠标扰动采用帧率无关欠阻尼弹性弹簧', () => {
     expect(CODE, '缺少两侧快中间慢的 power3InOut 错峰').toContain('power3InOut');
-    expect(CODE, '缺少头尾快中段缓的 cadenceGrow 顿挫曲线').toContain('cadenceGrow');
+    expect(CODE, '缺少 wodniack.dev 原版 expoOut 生长曲线').toContain('Math.pow(2, -10');
     expect(CODE, '开屏时钟必须用 timeline.currentTime - startTime，避免 rh-field 播完后 currentTime 锁死卡住生长').toContain('tlNow - a.startTime');
     expect(CODE, '鼠标阻尼未按真实帧间隔折算（高刷屏弹性会缩水）').toMatch(/Math\.pow\(\s*DAMP\s*,\s*step\s*\)/);
     expect(CODE, '指针停止时仍会覆写 mouse.a=0 抵消甩动方向').toMatch(/if\s*\(\s*dist\s*>\s*0\.5\s*\)\s*mouse\.a\s*=/);

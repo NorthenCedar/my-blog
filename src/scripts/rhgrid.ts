@@ -227,8 +227,8 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
   let onScreen = true;
 
   /* ★ 2026-12-04：开屏揭幕改由单层 SVG 顶点直接计算（零单条 path CSS transform 合成层），
-     两侧先起、中间后起（power3.inOut 错峰），配合「起手快 → 中段缓停顿挫 → 末尾轻快收拢」
-     的 cadenceGrow 曲线，既零闪动又有呼吸节奏感。 */
+     逐字对照 wodniack.dev intro() 的 `stagger: { amount: 0.5, from: 'edges', ease: 'power3.inOut' }`
+     + `ease: 'expo.out'` 节奏：两侧先起飞、中间波浪式合拢，既零闪动又有原站生命力。 */
   const htmlEl = document.documentElement;
   const parseCssMs = (raw: string, fallback: number) => {
     const s = raw.trim();
@@ -255,27 +255,8 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
     return 3 * mt * t * t + t * t * t;
   };
   const power3InOut = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
-  // 单条 C∞ 连续速度曲线积分（零分段断点）：起手顺畅（1×）→ t≈0.52 处柔和轻顿（最低约 0.69×，不僵硬卡死）
-  // → 随后平滑加速一路拉升至 ~16.5×，最后约 85ms 内「咻」一下冲出上下视口边缘。
-  const CADENCE_N = 64;
-  const cadenceLut = new Float64Array(CADENCE_N + 1);
-  {
-    let acc = 0;
-    for (let i = 0; i < CADENCE_N; i++) {
-      const tm = (i + 0.5) / CADENCE_N;
-      const z = (tm - 0.52) / 0.08;
-      acc += ((1 + 18 * Math.pow(tm, 6)) * (1 - 0.52 * Math.exp(-z * z))) / CADENCE_N;
-      cadenceLut[i + 1] = acc;
-    }
-    for (let i = 0; i <= CADENCE_N; i++) cadenceLut[i] /= acc;
-  }
-  const cadenceGrow = (t: number) => {
-    if (t <= 0) return 0;
-    if (t >= 1) return 1;
-    const x = t * CADENCE_N;
-    const i = Math.floor(x);
-    return cadenceLut[i] + (cadenceLut[i + 1] - cadenceLut[i]) * (x - i);
-  };
+  // 逐字对齐 wodniack.dev intro() 的 GSAP `ease: "expo.out"`
+  const expoOut = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
   let bloomActive = !reduce && htmlEl.classList.contains('boot-on');
   let bloomAt = 3400;
   let bloomDur = 1200;
@@ -366,9 +347,9 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
                   两端的线先起飞、中间的线殿后，观感是"整片线向中间收拢着长起来"。 */
       const k = Math.cos((Math.PI * 2 * c) / (nc || 1));
       const edgeT = (2 * Math.min(c, nc - c)) / (nc || 1);
-      // 参考 wodniack.dev：edges → center 按 power3.inOut 错峰（约 420ms 跨度）+ 细微有机波纹
-      const st = Math.round(power3InOut(edgeT) * 420 + (0.5 - 0.5 * Math.cos(edgeT * Math.PI * 5)) * 18);
-      const growScale = 0.34 + 0.08 * edgeT;
+      // 逐字对齐 wodniack.dev：`stagger: { amount: 0.5, from: "edges", ease: "power3.inOut" }`
+      const st = Math.round(power3InOut(edgeT) * 500);
+      const growScale = 1.3;
       if (st > maxSt) maxSt = st;
       // ★ --x 必须带 px：CSS 那边是 calc(50vw + … - var(--x)) —— 少个单位就成了
       //   "长度减纯数字"，整条 transform 声明在计算值阶段作废 ⇒ 动画恒为 transform:none。
@@ -447,8 +428,8 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
     let elapsed = 0;
     let useBloom = false;
     const fanDur = bloomDur * 0.28;
-    const growBase = bloomAt + fanDur * 0.8;
-    const maxGrowEnd = growBase + maxSt * bloomK + bloomDur * 0.42;
+    const growBase = bloomAt + fanDur * 0.7;
+    const maxGrowEnd = growBase + maxSt * bloomK + bloomDur * 1.3;
     if (bloomActive) {
       if (!htmlEl.classList.contains('boot-on')) {
         bloomActive = false;
@@ -491,7 +472,7 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
       const fanP = (elapsed - (bloomAt + meta.edgeT * 60 * bloomK)) / fanDur;
       const fanU = easeBloom(fanP <= 0 ? 0 : fanP >= 1 ? 1 : fanP);
       const dx = (1 - fanU) * (centerX + meta.k * halfMark - meta.x);
-      // ② 竖向由中线向上下生长：两侧先起、中间后起（power3.inOut 错峰）+ 开始结尾快、中间缓的顿挫节奏
+      // ② 竖向由中线向上下生长：严格按 wodniack.dev 的 edges power3.inOut 错峰（500ms）+ expo.out
       const growStart = growBase + meta.st * bloomK;
       const growDur = bloomDur * meta.growScale;
       const growP = (elapsed - growStart) / growDur;
@@ -499,7 +480,7 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
         ? 0.003 + 0.001 * fanU
         : growP >= 1
           ? 1
-          : 0.004 + (1 - 0.004) * cadenceGrow(growP);
+          : 0.004 + (1 - 0.004) * expoOut(growP);
       const x0 = f0.x + f0.wb.x + dx;
       const y0 = midY + (f0.y + f0.wb.y - midY) * sy;
       let d = 'M' + (((x0) * 10) | 0) / 10 + ' ' + (((y0) * 10) | 0) / 10;
