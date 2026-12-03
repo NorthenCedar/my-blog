@@ -255,16 +255,17 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
     return 3 * mt * t * t + t * t * t;
   };
   const power3InOut = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
-  // 速度剖面直接积分：起手与收尾保持完全一致的高速（1.14×），仅在 t≈0.42 处给一个短促高斯减速谷（~90ms 顿一下），
-  // 顿完立刻满速冲出上下视口边缘，绝不拖尾。
+  // 速度剖面直接积分：顿挫前维持原起手速（1×），t≈0.50 处给一个约 65ms 的短促高斯减速谷，
+  // 顿完后速度立刻翻倍至起手的 2×，干脆利落冲出上下视口边缘。
   const CADENCE_N = 64;
   const cadenceLut = new Float64Array(CADENCE_N + 1);
   {
     let acc = 0;
     for (let i = 0; i < CADENCE_N; i++) {
       const tm = (i + 0.5) / CADENCE_N;
-      const z = (tm - 0.42) / 0.085;
-      acc += (1 - 0.82 * Math.exp(-z * z)) / CADENCE_N;
+      const base = 1 + 1 / (1 + Math.exp(-(tm - 0.54) / 0.03));
+      const z = (tm - 0.5) / 0.065;
+      acc += (base * (1 - 0.84 * Math.exp(-z * z))) / CADENCE_N;
       cadenceLut[i + 1] = acc;
     }
     for (let i = 0; i <= CADENCE_N; i++) cadenceLut[i] /= acc;
@@ -368,7 +369,7 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
       const edgeT = (2 * Math.min(c, nc - c)) / (nc || 1);
       // 参考 wodniack.dev：edges → center 按 power3.inOut 错峰（约 440ms 跨度）+ 细微有机波纹
       const st = Math.round(power3InOut(edgeT) * 440 + (0.5 - 0.5 * Math.cos(edgeT * Math.PI * 5)) * 20);
-      const growScale = 0.56 + 0.12 * edgeT;
+      const growScale = 0.44 + 0.1 * edgeT;
       if (st > maxSt) maxSt = st;
       // ★ --x 必须带 px：CSS 那边是 calc(50vw + … - var(--x)) —— 少个单位就成了
       //   "长度减纯数字"，整条 transform 声明在计算值阶段作废 ⇒ 动画恒为 transform:none。
@@ -448,7 +449,7 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
     let useBloom = false;
     const fanDur = bloomDur * 0.28;
     const growBase = bloomAt + fanDur * 0.8;
-    const maxGrowEnd = growBase + maxSt * bloomK + bloomDur * 0.68;
+    const maxGrowEnd = growBase + maxSt * bloomK + bloomDur * 0.54;
     if (bloomActive) {
       if (!htmlEl.classList.contains('boot-on')) {
         bloomActive = false;
