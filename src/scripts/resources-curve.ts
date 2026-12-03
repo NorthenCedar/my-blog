@@ -87,6 +87,7 @@ export interface ResourceCardLayout {
   badge: string;
   cta: string;
   code: string;
+  codeLabel?: string;
   href: string;
   tags: string[];
   coverUrl: string;

@@ -297,6 +297,7 @@ const linkAttrs = (h: string) => (isExternal(h) ? { target: '_blank', rel: 'noop
     justify-content: center;
     padding: var(--sp-2) var(--sp-4);
     border: 1px solid var(--ink);
+    border-radius: 12px;
     background: var(--ink);
     color: var(--paper);
     font: inherit;
@@ -304,13 +305,21 @@ const linkAttrs = (h: string) => (isExternal(h) ? { target: '_blank', rel: 'noop
     text-decoration: none;
     cursor: pointer;
     white-space: nowrap;
+    transition:
+      background-color var(--dur-fast) var(--ease-interact),
+      border-color var(--dur-fast) var(--ease-interact),
+      color var(--dur-fast) var(--ease-interact);
   }
-  .mine-btn:hover,
+  .mine-btn:is(:hover, :focus-visible),
+  :global(.mine-btn:is(:hover, :focus-visible)) {
+    background: var(--code-btn-bg);
+    border-color: var(--code-btn-line);
+    color: var(--code-fg);
+  }
   .mine-btn:focus-visible,
-  :global(.mine-btn:hover),
   :global(.mine-btn:focus-visible) {
-    background: var(--accent-ink);
-    border-color: var(--accent-ink);
+    outline: 2px solid var(--code-keyword);
+    outline-offset: 2px;
   }
   .mine-btn-ghost,
   :global(.mine-btn-ghost) {
@@ -318,13 +327,11 @@ const linkAttrs = (h: string) => (isExternal(h) ? { target: '_blank', rel: 'noop
     color: var(--ink);
     border-color: var(--hair);
   }
-  .mine-btn-ghost:hover,
-  .mine-btn-ghost:focus-visible,
-  :global(.mine-btn-ghost:hover),
-  :global(.mine-btn-ghost:focus-visible) {
-    background: var(--accent-wash);
-    border-color: var(--accent);
-    color: var(--ink);
+  .mine-btn-ghost:is(:hover, :focus-visible),
+  :global(.mine-btn-ghost:is(:hover, :focus-visible)) {
+    background: var(--code-btn-bg);
+    border-color: var(--code-btn-line);
+    color: var(--code-fg);
   }
 
   /* ===================================================================
@@ -436,9 +443,13 @@ const linkAttrs = (h: string) => (isExternal(h) ? { target: '_blank', rel: 'noop
     gap: 0.25em;
     padding: var(--sp-3) var(--sp-4);
     border: 1px solid var(--hair);
+    border-radius: 16px;
     background: var(--panel);
     text-decoration: none;
     color: var(--ink);
+    transition:
+      border-color var(--dur-fast) var(--ease-interact),
+      background-color var(--dur-fast) var(--ease-interact);
     /* ★ 装置「星座」的**卡片节点**：星点画在卡片右上角外侧（`::before`）。
      *
      *   为什么节点星不能只画在 canvas 上（本轮踩到）：
@@ -554,6 +565,7 @@ const linkAttrs = (h: string) => (isExternal(h) ? { target: '_blank', rel: 'noop
     margin: 0;
     padding: var(--sp-3) var(--sp-4);
     border: 1px dashed var(--hair);
+    border-radius: 16px;
     color: var(--muted);
     font-size: var(--fs-sm);
   }
@@ -569,6 +581,7 @@ const linkAttrs = (h: string) => (isExternal(h) ? { target: '_blank', rel: 'noop
     margin-bottom: var(--sp-4);
     padding: var(--sp-4);
     border: 1px solid var(--accent);
+    border-radius: 16px;
     background: var(--panel);
   }
   :global(.apply-inbox-title) {
@@ -593,6 +606,7 @@ const linkAttrs = (h: string) => (isExternal(h) ? { target: '_blank', rel: 'noop
     width: 100%;
     padding: var(--sp-2) var(--sp-3);
     border: 1px solid var(--hair);
+    border-radius: 10px;
     background: var(--paper);
     color: var(--ink);
     font: inherit;
@@ -621,6 +635,7 @@ const linkAttrs = (h: string) => (isExternal(h) ? { target: '_blank', rel: 'noop
     gap: var(--sp-4);
     padding: var(--sp-5);
     border: 1px solid var(--hair);
+    border-radius: 20px;
     background: var(--panel);
   }
   .apply-field {
@@ -641,7 +656,7 @@ const linkAttrs = (h: string) => (isExternal(h) ? { target: '_blank', rel: 'noop
     box-sizing: border-box;
     padding: var(--sp-2) var(--sp-3);
     border: 1px solid var(--hair);
-    border-radius: 0;
+    border-radius: 10px;
     background: var(--paper);
     color: var(--ink);
     font: inherit;
@@ -671,16 +686,26 @@ const linkAttrs = (h: string) => (isExternal(h) ? { target: '_blank', rel: 'noop
   .apply-submit {
     padding: var(--sp-2) var(--sp-5);
     border: 1px solid var(--ink);
+    border-radius: 12px;
     background: var(--ink);
     color: var(--paper);
     font: inherit;
     font-size: var(--fs-sm);
     cursor: pointer;
+    transition:
+      background-color var(--dur-fast) var(--ease-interact),
+      border-color var(--dur-fast) var(--ease-interact),
+      color var(--dur-fast) var(--ease-interact);
   }
   .apply-submit:hover:not(:disabled),
   .apply-submit:focus-visible {
-    background: var(--accent-ink);
-    border-color: var(--accent-ink);
+    background: var(--code-btn-bg);
+    border-color: var(--code-btn-line);
+    color: var(--code-fg);
+  }
+  .apply-submit:focus-visible {
+    outline: 2px solid var(--code-keyword);
+    outline-offset: 2px;
   }
   .apply-submit:disabled {
     opacity: 0.6;
@@ -703,6 +728,7 @@ const linkAttrs = (h: string) => (isExternal(h) ? { target: '_blank', rel: 'noop
     overflow: auto;
     padding: var(--sp-5);
     border: 1px solid var(--ink-2);
+    border-radius: 16px;
     background: var(--paper);
     color: var(--ink);
   }
@@ -750,6 +776,7 @@ const linkAttrs = (h: string) => (isExternal(h) ? { target: '_blank', rel: 'noop
     margin: 0 0 var(--sp-4);
     padding: var(--sp-3);
     border: 1px solid var(--hair);
+    border-radius: 12px;
     background: var(--panel);
   }
   :global(.apply-dialog-meta dt) {

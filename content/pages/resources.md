@@ -53,6 +53,23 @@ groups:
         badge: IP 检测
         cta: 查看 IP
         tags: [IP查询, 网络检测]
+      - name: AdsPower 指纹浏览器
+        href: https://www.adspower.net/share/0wzvYo
+        summary: 独立隔离浏览器指纹、Cookie 与代理 IP 的多账号防关联工具，适合海外注册与多环境隔离。
+        detail: "所谓指纹浏览器，就是为每个浏览器窗口单独生成一套独立的设备指纹（Canvas、WebGL、时区、语言、字体等）并绑定各自的本地缓存与代理 IP，让网站把不同窗口识别为互不关联的独立设备，防止多账号登录或注册时互相风控关联。注册时填入邀请码 0wzvYo 可领取新人福利。"
+        badge: 跨平台 · 指纹浏览器
+        cta: 前往注册
+        code: 0wzvYo
+        codeLabel: 邀请码
+        images: [/resources/covers/adspower.webp]
+        tags: [指纹浏览器, 环境隔离, 防关联]
+      - name: Ping0（IP 纯净度检测）
+        href: https://ping0.cc/
+        summary: 中文直观、口碑和准确度都很高的 IP 纯净度与风控值检测站，一键看清住宅与机房属性。
+        detail: "配合代理或指纹浏览器使用时非常顺手，打开即可直接查看当前出口 IP 的纯净度、风控值百分比、IP 类型（家庭宽带 / IDC 机房 / 原生或广播 IP）及 ASN 归属，免注册秒出结果。如需交叉复核欺诈分，也可搭配 [Scamalytics IP Fraud Score](https://scamalytics.com/ip) 对照查看。"
+        badge: IP 纯净度检测
+        cta: 检测当前 IP
+        tags: [IP纯净度, 风控检测, 网络检测]
 
   - title: 实用工具
     note: 装机必备与效率神器集合；下面不少工具托管在 GitHub，不会从 GitHub 下载的话搜一下或问 AI 就能搞定，非常简单。
@@ -350,4 +367,51 @@ groups:
         badge: AI 实时试衣
         cta: 去试穿
         tags: [AI试穿, 黑科技, 有趣]
+
+  - title: 免费领鸡蛋
+    note: 免费域名、各大 AI 厂商免费额度与开发者羊毛福利汇总，看到顺手的直接领。
+    items:
+      - name: DNSHE 免费域名
+        href: https://my.dnshe.com/
+        summary: 可免费领取二级域名的平台，支持自定义 DNS 解析，适合建站练手或绑 Cloudflare。
+        detail: 注册后即可免费申请二级域名并自由配置解析记录，拿来搭测试站、静态博客或练手小项目很方便。点击上方按钮可直接一键复制邀请码 51IJF423ZW。
+        badge: 免费域名
+        cta: 前往领取
+        code: 51IJF423ZW
+        codeLabel: 邀请码
+        tags: [免费域名, 建站, 白嫖福利]
+      - name: Hvoya AI 免费额度汇总
+        href: https://www.hvoyai.com/user/register?invite=HVLL3995CA
+        summary: 一站式查看各个 AI 厂商与平台的免费试用额度、API 赠金和开发者福利。
+        detail: "集中整理主流大模型厂商、API 平台、AI 编程工具与算力云服务放出的免费额度与新人补贴，不用到处翻零散信息，按需挑选领取即可。也可直接浏览 [免费福利汇总页](https://www.hvoyai.com/free-ai-credits/)，邀请码 HVLL3995CA。"
+        badge: AI 免费福利
+        cta: 查看福利
+        code: HVLL3995CA
+        codeLabel: 邀请码
+        tags: [AI福利, 免费额度, 羊毛汇总]
+
+  - title: 社区、聊天与学习
+    note: 薅羊毛交流社区、朋友亲手做的端到端加密聊天工具，以及好用的开发者学习路线图。
+    items:
+      - name: 1A2X 社区
+        href: https://1a2x.com/
+        summary: 干货密集的实用交流社区，里面有很多帖子手把手教薅各种羊毛与玩转各类工具。
+        detail: 社区里活跃着不少实操分享帖，涵盖软件限免、云服务、AI 额度与各种平台福利的薅羊毛攻略，平时有空刷一刷常能淘到好东西。
+        badge: 薅羊毛社区
+        cta: 逛逛社区
+        tags: [社区, 薅羊毛, 福利攻略]
+      - name: Shizuku Chat（端到端加密聊天）
+        href: https://www.lk-shizuku.top/chat/
+        summary: 我朋友做的端到端加密聊天软件，轻量干净、体验顺手，欢迎去体验支持一下！
+        detail: 由友链里的「LK-Shizuku」独立开发的端到端加密聊天工具，消息全程加密传输、界面简洁好用，打开就能直接聊，感兴趣的话欢迎去体验支持一下我朋友的作品。
+        badge: 朋友作品 · 端到端加密
+        cta: 打开聊天
+        tags: [端到端加密, 聊天工具, 朋友作品]
+      - name: roadmap.sh（开发者学习路线图）
+        href: https://roadmap.sh/
+        summary: 全球高口碑的开源互动式技术学习路线图，覆盖前后端、AI、网络安全、C/Python 等方向。
+        detail: 把各个技术领域拆解成清晰的树状学习路径，点击每个节点都能直接查看精选文档、教程与知识点说明，还支持勾选进度，无论是系统入门还是查漏补缺都非常顺手。
+        badge: 开源学习路线
+        cta: 查看路线图
+        tags: [学习路线, 编程自学, 开源]
 ---

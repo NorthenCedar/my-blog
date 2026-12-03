@@ -71,6 +71,16 @@ const PAPER_NOTES: readonly [string, string, string][] = [
     'MEMORY · 时光机替人类记住被遗忘的旧页面、老软件与早期设计语言。',
     'EXPLORE · 换一套搜索引擎或实时生成试衣，常能看到另一种视野。',
   ],
+  [
+    '10 / FREEBIES · 能省下的预算都是白赚的，免费域名与开发者额度常逛常新。',
+    'CREDITS · 善用各家厂商给的新人赠金与试用额度，低成本把想法先跑通。',
+    'INVITE · 卡片按钮直接复制邀请码，顺手领福利少走弯路。',
+  ],
+  [
+    '11 / COMMUNITY · 好帖子、好朋友做的工具和清晰路线图，都能替你省下大把时间。',
+    'PRIVACY · 端到端加密让聊天回归轻量与安心，也欢迎多支持独立开发作品。',
+    'ROADMAP · 迷茫时先看一张完整知识地图，再一格一格踏实点亮。',
+  ],
 ];
 
 type CardLayoutVariant = {
@@ -272,8 +282,13 @@ function computeCardLayout(
                             {it.cta || '前往获取'}
                           </a>
                           {it.code && (
-                            <button type="button" class="res-copy" data-copy-code={it.code}>
-                              提取码 {it.code} · 复制
+                            <button
+                              type="button"
+                              class="res-copy"
+                              data-copy-code={it.code}
+                              data-copy-label={it.codeLabel || '提取码'}
+                            >
+                              {it.codeLabel || '提取码'} {it.code} · 复制
                             </button>
                           )}
                           {it.badge && <span class="res-badge">{it.badge}</span>}

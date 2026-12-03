@@ -36,6 +36,7 @@ export const resourceItemSchema = z
     badge: z.string().trim().max(40).optional(),
     cta: z.string().trim().max(24).optional(),
     code: z.string().trim().max(64).optional(),
+    codeLabel: z.string().trim().max(12).optional(),
     cover: coverValue.optional(),
     images: z.array(coverValue).max(4).optional(),
     tags: z.array(z.string().trim().min(1).max(20)).max(4).optional(),

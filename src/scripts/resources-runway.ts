@@ -575,6 +575,7 @@ export function initResourcesRunway(doc: Document): () => void {
         badge: card.querySelector('.res-badge')?.textContent?.trim() || '',
         cta: card.querySelector('.res-cta')?.textContent?.trim() || '前往获取',
         code: card.querySelector<HTMLButtonElement>('[data-copy-code]')?.dataset.copyCode || '',
+        codeLabel: card.querySelector<HTMLButtonElement>('[data-copy-code]')?.dataset.copyLabel || '提取码',
         href: card.querySelector<HTMLAnchorElement>('.res-cta')?.getAttribute('href') || '#',
         tags,
         coverUrl: coverEl?.getAttribute('src') || '',

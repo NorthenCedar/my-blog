@@ -581,7 +581,7 @@ export function computeCardHotspots(
 
   let copy: CardRect | null = null;
   if (card.code) {
-    const copyLabel = `提取码 ${card.code} · 复制`;
+    const copyLabel = `${card.codeLabel || '提取码'} ${card.code} · 复制`;
     const avail = cw - padX * 2 - ctaW - 14;
     if (avail >= 110) {
       const copyW = Math.min(avail, Math.max(146, Math.ceil(estimateTextWidth(copyLabel, 13.5)) + 28));
@@ -688,7 +688,7 @@ export function paintCardCanvas(
 
   let nextPillX = spots.cta.x + spots.cta.w + 14;
   if (spots.copy && card.code) {
-    const codeLabel = copied ? '已复制 ✓' : `提取码 ${card.code} · 复制`;
+    const codeLabel = copied ? '已复制 ✓' : `${card.codeLabel || '提取码'} ${card.code} · 复制`;
     drawRoundRect(ctx, spots.copy.x, spots.copy.y, spots.copy.w, spots.copy.h, spots.copy.h * 0.5);
     ctx.fillStyle = raised ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)';
     ctx.fill();
