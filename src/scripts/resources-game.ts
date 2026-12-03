@@ -30,7 +30,7 @@ export const GAME_CONFIG = {
   radius: 38,
   growth: 0.05,
   wordGrowth: 0.035,
-  maxGrow: 3.3,
+  maxGrow: 1.85,
   legs: 10,
   legReach: 3.2,
   legStretch: 3.0,
@@ -43,6 +43,7 @@ export const GAME_CONFIG = {
   tube: 2.0,
   flow: 0.8,
   maxVisibleWordChips: 14,
+  maxVisibleFusedNodes: 42,
   grades: [
     [0.56, 'A++'],
     [0.52, 'A+'],
@@ -796,6 +797,10 @@ export class RunwayGameController {
     return this.holes.map((h) => ({ y0: h.docY - h.hy, y1: h.docY + h.hy }));
   }
 
+  getRampBounds(): { y0: number; y1: number }[] {
+    return this.ramps.map((r) => ({ y0: r.y0, y1: r.y1 }));
+  }
+
   hasRectangularHole(): boolean {
     return this.holes.some((h) => Math.abs(h.hx - h.hy) >= 30);
   }
@@ -1048,45 +1053,61 @@ export class RunwayGameController {
     this.wheelThrottle = clamp(this.wheelThrottle - deltaY / 420, -1, 1);
   }
 
-  /** 检查某黑洞纵向区间 `[docY - hy, docY + hy]` 是否完全避开所有立体标题与已有黑洞。 */
-  private isHoleDocYClear(docY: number, hy: number): boolean {
+  /** 检查纵向区间 `[y0, y1]` 是否完全避开所有立体标题以及既有黑洞/跳板。 */
+  private isRangeDocYClear(y0: number, y1: number, checkHoles = true, checkRamps = true): boolean {
     const TITLE_PAD_TOP = 90;
     const TITLE_PAD_BOTTOM = 64;
-    const HOLE_GAP = 44;
+    const OBSTACLE_GAP = 44;
     for (const z of this.titleZones) {
-      if (docY + hy > z.y0 - TITLE_PAD_TOP && docY - hy < z.y1 + TITLE_PAD_BOTTOM) {
+      if (y1 > z.y0 - TITLE_PAD_TOP && y0 < z.y1 + TITLE_PAD_BOTTOM) {
         return false;
       }
     }
-    for (const h of this.holes) {
-      if (docY + hy > h.docY - h.hy - HOLE_GAP && docY - hy < h.docY + h.hy + HOLE_GAP) {
-        return false;
+    if (checkHoles) {
+      for (const h of this.holes) {
+        if (y1 > h.docY - h.hy - OBSTACLE_GAP && y0 < h.docY + h.hy + OBSTACLE_GAP) {
+          return false;
+        }
+      }
+    }
+    if (checkRamps) {
+      for (const r of this.ramps) {
+        if (y1 > r.y0 - OBSTACLE_GAP && y0 < r.y1 + OBSTACLE_GAP) {
+          return false;
+        }
       }
     }
     return true;
   }
 
-  /** 在 `[minY, maxY]` 内为黑洞寻找离 `desiredY` 最近且不遮挡立体标题的纵向落点。 */
-  private resolveHoleDocY(desiredY: number, hy: number, minY: number, maxY: number): number | null {
-    if (maxY < minY) return null;
-    const base = clamp(desiredY, minY, maxY);
-    if (this.isHoleDocYClear(base, hy)) return base;
+  /** 在 `[minY0, maxY0]` 内为长度 `spanH` 的障碍区间寻找离 `desiredY0` 最近且不遮挡立体标题的起点 `y0`。 */
+  private resolveSpanDocY(
+    desiredY0: number,
+    spanH: number,
+    minY0: number,
+    maxY0: number,
+    checkHoles = true,
+    checkRamps = true,
+  ): number | null {
+    if (maxY0 < minY0) return null;
+    const base = clamp(desiredY0, minY0, maxY0);
+    if (this.isRangeDocYClear(base, base + spanH, checkHoles, checkRamps)) return base;
 
     const TITLE_PAD_TOP = 90;
     const TITLE_PAD_BOTTOM = 64;
     const candidates: number[] = [];
     for (const z of this.titleZones) {
-      candidates.push(z.y0 - TITLE_PAD_TOP - hy - 8, z.y1 + TITLE_PAD_BOTTOM + hy + 8);
+      candidates.push(z.y0 - TITLE_PAD_TOP - spanH - 8, z.y1 + TITLE_PAD_BOTTOM + 8);
     }
-    for (let d = 24; d <= 540; d += 24) {
+    for (let d = 24; d <= 640; d += 24) {
       candidates.push(base - d, base + d);
     }
 
     let best: number | null = null;
     let bestDist = Infinity;
     for (const c of candidates) {
-      if (c < minY || c > maxY) continue;
-      if (!this.isHoleDocYClear(c, hy)) continue;
+      if (c < minY0 || c > maxY0) continue;
+      if (!this.isRangeDocYClear(c, c + spanH, checkHoles, checkRamps)) continue;
       const dist = Math.abs(c - base);
       if (dist < bestDist) {
         bestDist = dist;
@@ -1094,6 +1115,12 @@ export class RunwayGameController {
       }
     }
     return best;
+  }
+
+  /** 在 `[minY, maxY]` 内为黑洞寻找离 `desiredY` 最近且不遮挡立体标题的中心落点。 */
+  private resolveHoleDocY(desiredY: number, hy: number, minY: number, maxY: number): number | null {
+    const y0 = this.resolveSpanDocY(desiredY - hy, hy * 2, minY - hy, maxY - hy, true, true);
+    return y0 === null ? null : y0 + hy;
   }
 
   /** Verbatim Shopify `Ch` + `kh` + `Hh` rhythm: spacious beats (NOT spammy!), circular + rectangular holes, slow sideways conveyors, finale jump ramp! */
@@ -1107,19 +1134,32 @@ export class RunwayGameController {
     const span = Math.max(0, botBound - topBound);
 
     // 1) Finale run-in ramp + rectangular hole right before the checkered finish line (`Hh()`!)
-    const finRampY0 = this.finishDocY + 125;
     const finRampL = 165;
-    this.ramps.push({
-      id: 90,
-      uX: 0.5,
-      halfW: 165,
-      y0: finRampY0,
-      ry: finRampY0 + finRampL,
-      y1: finRampY0 + finRampL + 44,
-      height: 76,
-      isFinale: true,
-      launched: false,
-    });
+    const finRampApron = 44;
+    const finRampSpan = finRampL + finRampApron;
+    const rawFinRampY0 = this.finishDocY + 125;
+    const resolvedFinRampY0 = this.resolveSpanDocY(
+      rawFinRampY0,
+      finRampSpan,
+      this.finishDocY + 80,
+      Math.max(this.finishDocY + 80, botBound - finRampSpan),
+      false,
+      true,
+    );
+    const finRampY0 = resolvedFinRampY0 ?? rawFinRampY0;
+    if (resolvedFinRampY0 !== null || this.titleZones.length === 0) {
+      this.ramps.push({
+        id: 90,
+        uX: 0.5,
+        halfW: 165,
+        y0: finRampY0,
+        ry: finRampY0 + finRampL,
+        y1: finRampY0 + finRampSpan,
+        height: 76,
+        isFinale: true,
+        launched: false,
+      });
+    }
     if (span >= 420) {
       // Wide rectangular hole just behind the finale ramp (can jump over from ramp or steer around)
       const hx = 175;
@@ -1127,7 +1167,7 @@ export class RunwayGameController {
       const safeFinHoleY = this.resolveHoleDocY(
         finRampY0 + finRampL + 150,
         hy,
-        finRampY0 + finRampL + 80,
+        finRampY0 + finRampSpan + hy + 48,
         botBound,
       );
       if (safeFinHoleY !== null) {
@@ -1158,30 +1198,41 @@ export class RunwayGameController {
 
       if (b % 3 === 0) {
         // Beat 0, 3, 6...: Curved jump ramp + circular wormhole black hole (classic Shopify opening beat `F === 1`)
+        // 整组「黑洞 + 跳板」联合避让标题；若空隙放不下整组则拆开各自避让，绝不压在立体标题上。
         const uX = clamp(0.5 + side * 0.2, 0.25, 0.75);
         const rL = 170;
+        const rApron = 46;
         const rH = 74;
         const r = 108;
-        const rawHoleY = y - rL - r - 38;
-        const safeHoleY = this.resolveHoleDocY(rawHoleY, r, topBound, botBound);
-        const shiftY = safeHoleY !== null ? safeHoleY - rawHoleY : 0;
-        const rampBaseY = y + shiftY;
-        this.ramps.push({
-          id: b,
-          uX,
-          halfW: 122,
-          y0: rampBaseY - rL,
-          ry: rampBaseY,
-          y1: rampBaseY + 46,
-          height: rH,
-          isFinale: false,
-          launched: false,
-        });
-        if (safeHoleY !== null) {
+        const gapHoleRamp = 38;
+        const assemblyH = r * 2 + gapHoleRamp + rL + rApron;
+        const rawHoleTop = y - rL - gapHoleRamp - r * 2;
+        const safeAssemblyTop = this.resolveSpanDocY(
+          rawHoleTop,
+          assemblyH,
+          topBound - r,
+          botBound + rApron - assemblyH,
+          true,
+          true,
+        );
+        if (safeAssemblyTop !== null) {
+          const holeY = safeAssemblyTop + r;
+          const rampY0 = safeAssemblyTop + r * 2 + gapHoleRamp;
+          this.ramps.push({
+            id: b,
+            uX,
+            halfW: 122,
+            y0: rampY0,
+            ry: rampY0 + rL,
+            y1: rampY0 + rL + rApron,
+            height: rH,
+            isFinale: false,
+            launched: false,
+          });
           this.holes.push({
             id: b,
             uX,
-            docY: safeHoleY,
+            docY: holeY,
             hx: r,
             hy: r,
             R: r,
@@ -1190,6 +1241,44 @@ export class RunwayGameController {
             frontTag: false,
             cleared: false,
           });
+        } else {
+          const rawHoleY = y - rL - r - gapHoleRamp;
+          const safeHoleY = this.resolveHoleDocY(rawHoleY, r, topBound, botBound);
+          if (safeHoleY !== null) {
+            this.holes.push({
+              id: b,
+              uX,
+              docY: safeHoleY,
+              hx: r,
+              hy: r,
+              R: r,
+              lx: 0,
+              ly: 0,
+              frontTag: false,
+              cleared: false,
+            });
+          }
+          const safeRampY0 = this.resolveSpanDocY(
+            y - rL,
+            rL + rApron,
+            topBound,
+            botBound - rL - rApron,
+            true,
+            true,
+          );
+          if (safeRampY0 !== null) {
+            this.ramps.push({
+              id: b,
+              uX,
+              halfW: 122,
+              y0: safeRampY0,
+              ry: safeRampY0 + rL,
+              y1: safeRampY0 + rL + rApron,
+              height: rH,
+              isFinale: false,
+              launched: false,
+            });
+          }
         }
       } else if (b % 3 === 1) {
         // Beat 1, 4, 7...: Wide horizontal RECTANGULAR black hole (`hx > hy`, e.g. 380 × 172 px!) + SLOW sideways conveyor push belt ahead!
@@ -1247,17 +1336,30 @@ export class RunwayGameController {
           });
         }
         const rampU = holeU < 0.5 ? 0.7 : 0.3;
-        this.ramps.push({
-          id: b,
-          uX: rampU,
-          halfW: 118,
-          y0: y + shiftY - 165,
-          ry: y + shiftY,
-          y1: y + shiftY + 42,
-          height: 82,
-          isFinale: false,
-          launched: false,
-        });
+        const sideRampL = 165;
+        const sideRampApron = 42;
+        // 侧边跳板在另一半车道（与竖长黑洞左右错开），只避开标题与既有跳板即可
+        const safeSideRampY0 = this.resolveSpanDocY(
+          y + shiftY - sideRampL,
+          sideRampL + sideRampApron,
+          topBound,
+          botBound - sideRampL - sideRampApron,
+          false,
+          true,
+        );
+        if (safeSideRampY0 !== null) {
+          this.ramps.push({
+            id: b,
+            uX: rampU,
+            halfW: 118,
+            y0: safeSideRampY0,
+            ry: safeSideRampY0 + sideRampL,
+            y1: safeSideRampY0 + sideRampL + sideRampApron,
+            height: 82,
+            isFinale: false,
+            launched: false,
+          });
+        }
         this.conveyors.push({
           id: b,
           uX0: Math.max(0.08, holeU - 0.2),
@@ -1940,6 +2042,10 @@ export class RunwayGameController {
       ageSec: 0,
       landed: false,
     });
+    // 页面拉长后限制外圈融合节肢的可见数量，避免蜘蛛球无限堆积成一团过大的白刺
+    while (this.fusedNodes.length > GAME_CONFIG.maxVisibleFusedNodes) {
+      this.fusedNodes.shift();
+    }
   }
 
   /** Verbatim Shopify `kt()` + `Jo` cap: attach word chip onto orb & automatically drop oldest chips when exceeding cap! */

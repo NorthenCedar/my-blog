@@ -800,7 +800,7 @@ describe('资源页 /resources/ 曲面投影、3D 字效与交互', () => {
     expect(longGame.getConveyorsCount()).toBeGreaterThanOrEqual(3);
     expect(longGame.getRampsCount()).toBeGreaterThanOrEqual(4);
 
-    // 验证黑洞生成避让立体大标题：传入各组标题纵向区间后，任何黑洞不得与其重叠
+    // 验证黑洞与跳板生成均避让立体大标题：传入各组标题纵向区间后，任何黑洞和跳板都不得与其重叠
     const zonedGame = new RunwayGameController();
     const titleZones = [
       { y0: 950, y1: 1030 },
@@ -813,13 +813,47 @@ describe('资源页 /resources/ 曲面投影、3D 字效与交互', () => {
     zonedGame.setPageContent([], [], [], titleZones);
     zonedGame.start(8400);
     const holeBounds = zonedGame.getHoleBounds();
+    const rampBounds = zonedGame.getRampBounds();
     expect(holeBounds.length).toBeGreaterThanOrEqual(6);
+    expect(rampBounds.length).toBeGreaterThanOrEqual(3);
     for (const h of holeBounds) {
       for (const z of titleZones) {
         const overlaps = h.y1 > z.y0 && h.y0 < z.y1;
         expect(overlaps, `黑洞 [${h.y0}, ${h.y1}] 与标题 [${z.y0}, ${z.y1}] 重叠`).toBe(false);
       }
     }
+    for (const r of rampBounds) {
+      for (const z of titleZones) {
+        const overlaps = r.y1 > z.y0 && r.y0 < z.y1;
+        expect(overlaps, `跳板 [${r.y0}, ${r.y1}] 与标题 [${z.y0}, ${z.y1}] 重叠`).toBe(false);
+      }
+    }
+
+    // 验证长页面大量吞噬蜘蛛与词条时，蜘蛛球体积与可见融合节肢严格受上限约束
+    const capGame = new RunwayGameController();
+    const denseWords = Array.from({ length: 120 }, (_, i) => ({
+      text: `资源${i}`,
+      col: 640,
+      docY: 4200 - i * 30,
+    }));
+    const denseSpiders = Array.from({ length: 12 }, (_, i) => ({
+      id: `cap-${i}`,
+      label: `分组${i}`,
+      docY: 4100 - i * 280,
+      uX: 0.5,
+      nodeLabels: [],
+    }));
+    capGame.setPageContent(denseWords, denseSpiders, [], []);
+    capGame.start(4200);
+    capGame.onKeyDown('ArrowUp');
+    for (let i = 0; i < 160 && capGame.isActive(); i++) {
+      capGame.hop();
+      capGame.step(0.04, 1280);
+    }
+    expect(GAME_CONFIG.maxGrow).toBeLessThanOrEqual(2.0);
+    expect(capGame.grow).toBeLessThanOrEqual(GAME_CONFIG.maxGrow);
+    expect(capGame.getHudSnapshot(1280, 0).sizePx).toBeLessThanOrEqual(Math.round(GAME_CONFIG.radius * GAME_CONFIG.maxGrow * 2));
+    expect(capGame.getTotalLegs()).toBeLessThanOrEqual(GAME_CONFIG.legs + GAME_CONFIG.maxVisibleFusedNodes);
   });
 
   it.skipIf(!hasDist)('构建产物输出 /resources/ 宽幅卡片、透明玻璃按钮、3D 标题、底部小游戏控制台且去除页脚', () => {

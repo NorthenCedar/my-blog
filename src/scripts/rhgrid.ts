@@ -204,8 +204,10 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
   const WAVE_BR_MS = 9000;  // 呼吸周期：与主起伏（≈13 s）同量级、略快 ⇒ 看得出在"呼"
   const WAVE_BR_WL = 1600;  // 呼吸的**横向波长** —— 可见性的关键：全场同步地变弯
                             //   没有参照（看不出来），有波长才有"从这头流到那头"
-  const CUR_R = 175, CUR_K = 6.5e-4;
-  const SPRING = 0.005, DAMP = 0.925, CLAMPV = 100;
+  // 鼠标扰动弹簧（参考 wodniack.dev <a-waves>，改帧率无关积分并调高回弹弹性：
+  // ζ ≈ 0.21，拨动后呈 3～4 次柔和回弹；±100px 限幅保底，高刷屏手感与 60Hz 一致）
+  const CUR_R = 200, CUR_K = 9.5e-4;
+  const SPRING = 0.0085, DAMP = 0.945, CLAMPV = 100;
 
   const noise = new Noise(Math.random());
   const mouse = { x: -1e4, y: -1e4, lx: -1e4, ly: -1e4, sx: -1e4, sy: -1e4, vs: 0, a: 0, set: false };
@@ -219,15 +221,14 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
     cursor: { x: number; y: number; vx: number; vy: number };
   }[][] = [];
   let paths: SVGPathElement[] = [];
-  let colMeta: { x: number; k: number; st: number }[] = [];
+  let colMeta: { x: number; k: number; st: number; edgeT: number; growScale: number }[] = [];
   let maxSt = 0;
-  let raf = 0, T = performance.now(), lastNow = 0;
+  let raf = 0, T = performance.now(), lastNow = T;
   let onScreen = true;
 
-  /* ★ 2026-12-04：开屏揭幕改由单层 SVG 顶点直接计算（零单条 path CSS transform 合成层）。
-     100+ 条 <path> 同时跑 CSS transform/opacity 动画会在 Chromium 高分屏触发 GPU 瓦片驱逐，
-     开屏后半段线条成片闪空；改在 draw() 内按与 @keyframes rh-bloom 相同的 cubic-bezier(0.65,0,0.35,1)
-     曲线与 --bi-* 时轴变换顶点，并锁定 .rh-grid 自身 rh-field 动画时钟，彻底消除闪动。 */
+  /* ★ 2026-12-04：开屏揭幕改由单层 SVG 顶点直接计算（零单条 path CSS transform 合成层），
+     并按 wodniack.dev intro() 的 `stagger: { amount: 0.5, from: 'edges', ease: 'power3.inOut' }`
+     + `ease: 'expo.out'` 节奏让两侧先快冲、中间波浪式后起，既零闪动又有生命力。 */
   const htmlEl = document.documentElement;
   const parseCssMs = (raw: string, fallback: number) => {
     const s = raw.trim();
@@ -253,6 +254,8 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
     const mt = 1 - t;
     return 3 * mt * t * t + t * t * t;
   };
+  const power3InOut = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
+  const expoOut = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
   let bloomActive = !reduce && htmlEl.classList.contains('boot-on');
   let bloomAt = 3400;
   let bloomDur = 1200;
@@ -331,20 +334,21 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
            --st   错峰延迟（**从两端向中间**，同 wodniack 的 stagger.from:'edges'）：
                   两端的线先起飞、中间的线殿后，观感是"整片线向中间收拢着长起来"。 */
       const k = Math.cos((Math.PI * 2 * c) / (nc || 1));
-      const st = Math.min(c, nc - c) * 4;
+      const edgeT = (2 * Math.min(c, nc - c)) / (nc || 1);
+      // 参考 wodniack.dev：edges → center 按 power3.inOut 错峰（约 560ms 跨度）+ 细微有机波纹
+      const st = Math.round(power3InOut(edgeT) * 560 + (0.5 - 0.5 * Math.cos(edgeT * Math.PI * 5)) * 28);
+      const growScale = 0.82 + 0.34 * edgeT;
       if (st > maxSt) maxSt = st;
       // ★ --x 必须带 px：CSS 那边是 calc(50vw + … - var(--x)) —— 少个单位就成了
       //   "长度减纯数字"，整条 transform 声明在计算值阶段作废 ⇒ 动画恒为 transform:none。
       //   （2026-09-30 实测踩到：所有读数正常，只有 scaleY 起飞那一下没了。）
       f.style.setProperty('--x', cx.toFixed(1) + 'px');
       f.style.setProperty('--k', k.toFixed(4));
-      // 错峰步长 4ms（共 nc/2 ≈ 52 档 ⇒ 最多 ~208ms）：太大时"还在飞的"和"已经长的"会同时
-      // 存在，两批线互相插穿 ⇒ 揭幕中段出现一团乱麻（实测 8ms 时很明显）。
       f.style.setProperty('--st', st + 'ms');
       frag.appendChild(f);
       paths.push(f);
       cols.push(col);
-      colMeta.push({ x: cx, k, st });
+      colMeta.push({ x: cx, k, st, edgeT, growScale });
     }
     svg.appendChild(frag);
   };
@@ -355,6 +359,8 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
     const c = Math.max(CUR_R, mvs);
     const c2 = c * mvs * CUR_K;
     const ca = Math.cos(mA) * c2, sa = Math.sin(mA) * c2;
+    const step = dt > 0 ? dt * 60 : 0;
+    const damp = step > 0 ? Math.pow(DAMP, step) : 1;
     for (let i = 0; i < cols.length; i++) {
       const col = cols[i];
       /* ★ 呼吸：弯曲强度沿 x 按波长起伏、并随时间缓慢流过（WAVE_BR 那一行 + 文件上方注释）。
@@ -386,22 +392,22 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
         //   100% 强度地直接改形状，这才是可见的那一半。
         pt.wb.x = pt.wave.x * breath;
         pt.wb.y = pt.wave.y * breath;
-        if (!reduce) {
+        if (!reduce && step > 0) {
           const dx = pt.x - mx, dy = pt.y - my;
           const h = Math.sqrt(dx * dx + dy * dy);
           if (h < c) {
             const p = 1 - h / c, f = Math.cos(h * 0.001) * p;
-            pt.cursor.vx += ca * f;
-            pt.cursor.vy += sa * f;
+            pt.cursor.vx += ca * f * step;
+            pt.cursor.vy += sa * f * step;
           }
+          // 帧率无关回弹 + 欠阻尼 + 限幅（高刷屏与 60Hz 同样富有弹性，且永不把网推飞）
+          pt.cursor.vx = (pt.cursor.vx + (0 - pt.cursor.x) * SPRING * step) * damp;
+          pt.cursor.vy = (pt.cursor.vy + (0 - pt.cursor.y) * SPRING * step) * damp;
+          let nx = pt.cursor.x + pt.cursor.vx * 2 * step;
+          let ny = pt.cursor.y + pt.cursor.vy * 2 * step;
+          pt.cursor.x = nx > CLAMPV ? CLAMPV : nx < -CLAMPV ? -CLAMPV : nx;
+          pt.cursor.y = ny > CLAMPV ? CLAMPV : ny < -CLAMPV ? -CLAMPV : ny;
         }
-        // 回弹 + 阻尼 + 限幅 —— 这三步是「鼠标上去就没了」的根治点
-        pt.cursor.vx = (pt.cursor.vx + (0 - pt.cursor.x) * SPRING) * DAMP;
-        pt.cursor.vy = (pt.cursor.vy + (0 - pt.cursor.y) * SPRING) * DAMP;
-        let nx = pt.cursor.x + pt.cursor.vx * 2;
-        let ny = pt.cursor.y + pt.cursor.vy * 2;
-        pt.cursor.x = nx > CLAMPV ? CLAMPV : nx < -CLAMPV ? -CLAMPV : nx;
-        pt.cursor.y = ny > CLAMPV ? CLAMPV : ny < -CLAMPV ? -CLAMPV : ny;
       }
     }
   };
@@ -409,13 +415,16 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
   const draw = () => {
     let elapsed = 0;
     let useBloom = false;
+    const fanDur = bloomDur * 0.28;
+    const growBase = bloomAt + fanDur * 0.8;
+    const maxGrowEnd = growBase + maxSt * bloomK + bloomDur * 1.16;
     if (bloomActive) {
       if (!htmlEl.classList.contains('boot-on')) {
         bloomActive = false;
         delete host.dataset.bloomJs;
       } else {
         elapsed = getBloomElapsed();
-        if (elapsed >= bloomAt + maxSt * bloomK + bloomDur) {
+        if (elapsed >= maxGrowEnd) {
           bloomActive = false;
         } else {
           useBloom = true;
@@ -447,18 +456,19 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
       }
 
       const meta = colMeta[i];
-      const rawP = (elapsed - (bloomAt + meta.st * bloomK)) / bloomDur;
-      const p = rawP <= 0 ? 0 : rawP >= 1 ? 1 : rawP;
-      let dx = 0;
-      let sy = 1;
-      if (p <= 0.45) {
-        const u = easeBloom(p / 0.45);
-        dx = (1 - u) * (centerX + meta.k * halfMark - meta.x);
-        sy = 0.003 + 0.001 * u;
-      } else if (p < 1) {
-        const u = easeBloom((p - 0.45) / 0.55);
-        sy = 0.004 + (1 - 0.004) * u;
-      }
+      // ① 横向从 ∞ 采样点散开成中线（短促平滑）
+      const fanP = (elapsed - (bloomAt + meta.edgeT * 60 * bloomK)) / fanDur;
+      const fanU = easeBloom(fanP <= 0 ? 0 : fanP >= 1 ? 1 : fanP);
+      const dx = (1 - fanU) * (centerX + meta.k * halfMark - meta.x);
+      // ② 竖向由中线向上下生长：两侧先快冲、中间波浪式后起（power3.inOut 错峰 + expo.out 爆发缓出）
+      const growStart = growBase + meta.st * bloomK;
+      const growDur = bloomDur * meta.growScale;
+      const growP = (elapsed - growStart) / growDur;
+      const sy = growP <= 0
+        ? 0.003 + 0.001 * fanU
+        : growP >= 1
+          ? 1
+          : 0.004 + (1 - 0.004) * expoOut(growP);
       const x0 = f0.x + f0.wb.x + dx;
       const y0 = midY + (f0.y + f0.wb.y - midY) * sy;
       let d = 'M' + (((x0) * 10) | 0) / 10 + ' ' + (((y0) * 10) | 0) / 10;
@@ -486,12 +496,17 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
        上限 DT_MAX：切回标签页 / 长卡顿后别让弹簧一次"跳"过头。 */
     const dt = Math.min(DT_MAX, Math.max(0, (now - lastNow) / 1000));
     lastNow = now;
-    mouse.sx += (mouse.x - mouse.sx) * 0.1;
-    mouse.sy += (mouse.y - mouse.sy) * 0.1;
+    const step = Math.max(0.25, dt * 60);
+    const follow = 1 - Math.pow(0.9, step);
+    mouse.sx += (mouse.x - mouse.sx) * follow;
+    mouse.sy += (mouse.y - mouse.sy) * follow;
     const dx = mouse.x - mouse.lx, dy = mouse.y - mouse.ly;
-    mouse.vs = Math.min(100, mouse.vs + (Math.sqrt(dx * dx + dy * dy) - mouse.vs) * 0.1);
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    const v60 = dist / step;
+    mouse.vs = Math.min(100, mouse.vs + (v60 - mouse.vs) * follow);
     mouse.lx = mouse.x; mouse.ly = mouse.y;
-    mouse.a = Math.atan2(dy, dx);
+    // 指针停住时不覆写为 atan2(0,0)=0，避免余速阶段反推抵消原本甩动方向
+    if (dist > 0.5) mouse.a = Math.atan2(dy, dx);
     move(T, dt); draw();
     raf = requestAnimationFrame(tick);
   };
