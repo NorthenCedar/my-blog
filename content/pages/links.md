@@ -43,6 +43,10 @@ groups:
         href: https://sanduanhuang.dpdns.org/
         avatar: /avatars/friends/sanduanhuang-0a42ba5cf4.webp
         desc: 业余开发者,独立游戏作者
+      - name: vemiyの小站
+        href: https://www.vemiy.com/
+        avatar: https://www.vemiy.com/assets/images/avatar.webp
+        desc: One more day.
   - title: 本站入口
     note: 我自己的几个门
     items:
