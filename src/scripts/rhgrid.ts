@@ -255,8 +255,19 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
     return 3 * mt * t * t + t * t * t;
   };
   const power3InOut = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
-  // 开始与结尾快、中间明显放缓的顿挫曲线：导数 h'(t) = 1 + 0.78*cos(2πt)，头尾约 1.78×、中段约 0.22×
-  const cadenceGrow = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t + (0.78 * Math.sin(Math.PI * 2 * t)) / (Math.PI * 2));
+  const hermite = (u: number, p0: number, p1: number, m0: number, m1: number) => {
+    const u2 = u * u, u3 = u2 * u;
+    return (2 * u3 - 3 * u2 + 1) * p0 + (u3 - 2 * u2 + u) * m0 + (-2 * u3 + 3 * u2) * p1 + (u3 - u2) * m1;
+  };
+  // 头快（0→0.30）→ 短促顿挫（0.30→0.42，仅约 100ms）→ 末尾干脆利落加速冲顶（0.42→1.00）
+  const cadenceGrow = (t: number) => {
+    if (t <= 0) return 0;
+    if (t >= 1) return 1;
+    if (t < 0.30) return hermite(t / 0.30, 0, 0.40, 2.0 * 0.30, 0.35 * 0.30);
+    if (t < 0.42) return hermite((t - 0.30) / 0.12, 0.40, 0.44, 0.35 * 0.12, 0.55 * 0.12);
+    const u = (t - 0.42) / 0.58;
+    return 0.44 + 0.56 * (0.32 * u + 0.68 * u * u);
+  };
   let bloomActive = !reduce && htmlEl.classList.contains('boot-on');
   let bloomAt = 3400;
   let bloomDur = 1200;
@@ -347,9 +358,9 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
                   两端的线先起飞、中间的线殿后，观感是"整片线向中间收拢着长起来"。 */
       const k = Math.cos((Math.PI * 2 * c) / (nc || 1));
       const edgeT = (2 * Math.min(c, nc - c)) / (nc || 1);
-      // 参考 wodniack.dev：edges → center 按 power3.inOut 错峰（约 480ms 跨度）+ 细微有机波纹
-      const st = Math.round(power3InOut(edgeT) * 480 + (0.5 - 0.5 * Math.cos(edgeT * Math.PI * 5)) * 24);
-      const growScale = 0.78 + 0.28 * edgeT;
+      // 参考 wodniack.dev：edges → center 按 power3.inOut 错峰（约 460ms 跨度）+ 细微有机波纹
+      const st = Math.round(power3InOut(edgeT) * 460 + (0.5 - 0.5 * Math.cos(edgeT * Math.PI * 5)) * 22);
+      const growScale = 0.62 + 0.22 * edgeT;
       if (st > maxSt) maxSt = st;
       // ★ --x 必须带 px：CSS 那边是 calc(50vw + … - var(--x)) —— 少个单位就成了
       //   "长度减纯数字"，整条 transform 声明在计算值阶段作废 ⇒ 动画恒为 transform:none。
@@ -429,7 +440,7 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
     let useBloom = false;
     const fanDur = bloomDur * 0.28;
     const growBase = bloomAt + fanDur * 0.8;
-    const maxGrowEnd = growBase + maxSt * bloomK + bloomDur * 1.06;
+    const maxGrowEnd = growBase + maxSt * bloomK + bloomDur * 0.84;
     if (bloomActive) {
       if (!htmlEl.classList.contains('boot-on')) {
         bloomActive = false;
