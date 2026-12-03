@@ -255,19 +255,16 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
     return 3 * mt * t * t + t * t * t;
   };
   const power3InOut = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
-  // 速度剖面直接积分：顿挫前维持原起手速（1×），t≈0.62 处给一个极短的微停顿挫（~35ms），
-  // 顿完后立刻以 3× 起跳并带正向加速度一路冲到 ~5.6×，干脆利落冲出上下视口边缘。
+  // 单条 C∞ 连续速度曲线积分（零分段断点）：起手顺畅（1×）→ t≈0.52 处柔和轻顿（最低约 0.69×，不僵硬卡死）
+  // → 随后平滑加速一路拉升至 ~16.5×，最后约 85ms 内「咻」一下冲出上下视口边缘。
   const CADENCE_N = 64;
   const cadenceLut = new Float64Array(CADENCE_N + 1);
   {
     let acc = 0;
     for (let i = 0; i < CADENCE_N; i++) {
       const tm = (i + 0.5) / CADENCE_N;
-      const gate = 1 / (1 + Math.exp(-(tm - 0.65) / 0.016));
-      const post = Math.max(0, (tm - 0.65) / 0.35);
-      const base = 1 + gate * (2 + 2.6 * post);
-      const z = (tm - 0.62) / 0.042;
-      acc += (base * (1 - 0.85 * Math.exp(-z * z))) / CADENCE_N;
+      const z = (tm - 0.52) / 0.08;
+      acc += ((1 + 18 * Math.pow(tm, 6)) * (1 - 0.52 * Math.exp(-z * z))) / CADENCE_N;
       cadenceLut[i + 1] = acc;
     }
     for (let i = 0; i <= CADENCE_N; i++) cadenceLut[i] /= acc;
@@ -369,9 +366,9 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
                   两端的线先起飞、中间的线殿后，观感是"整片线向中间收拢着长起来"。 */
       const k = Math.cos((Math.PI * 2 * c) / (nc || 1));
       const edgeT = (2 * Math.min(c, nc - c)) / (nc || 1);
-      // 参考 wodniack.dev：edges → center 按 power3.inOut 错峰（约 440ms 跨度）+ 细微有机波纹
-      const st = Math.round(power3InOut(edgeT) * 440 + (0.5 - 0.5 * Math.cos(edgeT * Math.PI * 5)) * 20);
-      const growScale = 0.3 + 0.07 * edgeT;
+      // 参考 wodniack.dev：edges → center 按 power3.inOut 错峰（约 420ms 跨度）+ 细微有机波纹
+      const st = Math.round(power3InOut(edgeT) * 420 + (0.5 - 0.5 * Math.cos(edgeT * Math.PI * 5)) * 18);
+      const growScale = 0.34 + 0.08 * edgeT;
       if (st > maxSt) maxSt = st;
       // ★ --x 必须带 px：CSS 那边是 calc(50vw + … - var(--x)) —— 少个单位就成了
       //   "长度减纯数字"，整条 transform 声明在计算值阶段作废 ⇒ 动画恒为 transform:none。
@@ -451,7 +448,7 @@ function initRhGrid(host: HTMLElement, svg: SVGSVGElement) {
     let useBloom = false;
     const fanDur = bloomDur * 0.28;
     const growBase = bloomAt + fanDur * 0.8;
-    const maxGrowEnd = growBase + maxSt * bloomK + bloomDur * 0.37;
+    const maxGrowEnd = growBase + maxSt * bloomK + bloomDur * 0.42;
     if (bloomActive) {
       if (!htmlEl.classList.contains('boot-on')) {
         bloomActive = false;
