@@ -69,6 +69,14 @@ groups:
         badge: IP 纯净度检测
         cta: 检测当前 IP
         tags: [IP纯净度, 风控检测, 网络检测]
+      - name: Proton免费领节点
+        href: https://account.proton.me/u/1/vpn/WireGuard
+        summary: Proton VPN官方的免费VPN节点，可以自己下载到加速器里配置
+        detail: Proton伟大无需多言（他家的邮箱也挺好用），cloudflare的机房的节点（那个自建节点教程）实测已被谷歌的gemini拉入黑名单，只要走cloudflare的机房就会被“当前地区不可用”，用反重力和gemini时可以用proton的节点代替，白嫖万岁！
+        badge: 免费VPN
+        cta: 前往领免费节点
+        images: [/resources/covers/res-7a163ad7db21.jpg]
+        tags: [加速节点, 免费鸡蛋]
   - title: 实用工具
     note: 装机必备与效率神器集合；下面不少工具托管在 GitHub，不会从 GitHub 下载的话搜一下或问 AI 就能搞定，非常简单。
     items:
