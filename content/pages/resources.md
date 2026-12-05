@@ -127,6 +127,14 @@ groups:
         cta: 前往仓库
         images: [/resources/covers/dashbeam.webp]
         tags: [文件传输, P2P, 大文件]
+      - name: JuiceSSH（Android SSH 客户端）
+        href: https://pub-3fbbf469ae374bcab05008f594ec09bd.r2.dev/apps/JuiceSSH-3.2.2.apk
+        summary: 我喜欢的 Android SSH 客户端，终端界面简洁耐看，底部快捷键也适合在手机上敲命令。
+        detail: JuiceSSH 的原 Google Play 页面已无法下载，这里留了 3.2.2 版 APK（约 23.7 MiB）。如果你也看重界面，又想直接从商店安装，可以选 [Termius（Google Play）](https://play.google.com/store/apps/details?id=com.server.auditor.ssh.client)。
+        badge: Android · SSH
+        cta: 下载 APK
+        images: [/resources/covers/juicessh.webp]
+        tags: [SSH, Android, 终端, Termius]
       - name: Scrapling
         href: https://github.com/D4Vinci/Scrapling
         summary: 具备自适应反爬能力的 Python 网络爬虫工具，命令行与 AI Agent 均可直接调用。
