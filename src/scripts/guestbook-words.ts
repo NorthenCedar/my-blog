@@ -8,6 +8,12 @@ type Area = { left: number; top: number; right: number; bottom: number };
 const RADIUS = 110;
 const TRAIL_MS = 4000 / 3;
 const TEXT_EDGE = 22;
+const PULSE_MS = 410;
+const PULSE_GAP = 120;
+const PULSE_COUNT = 3;
+const PULSE_RADIUS = 215;
+const PULSE_WIDTH = 21;
+const PULSE_GLYPHS = '01+×/=[]<>#';
 
 onPage(({ document, window, matchMedia, requestAnimationFrame, cancelAnimationFrame, ResizeObserver, MutationObserver }) => {
   const field = document.querySelector<HTMLElement>('[data-guestbook-words]');
@@ -21,6 +27,7 @@ onPage(({ document, window, matchMedia, requestAnimationFrame, cancelAnimationFr
   const words = (field.dataset.words ?? '').split(' ').filter(Boolean).map(word => '.' + word);
   if (!words.length) return;
   const hover = matchMedia('(any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference)');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const main = document.querySelector('main');
   const range = document.createRange();
   const trail: Stamp[] = [];
@@ -32,6 +39,7 @@ onPage(({ document, window, matchMedia, requestAnimationFrame, cancelAnimationFr
   let dirty: Area | undefined;
   let queued: Point | undefined;
   let lastStamp: Stamp | undefined;
+  let pulse: Stamp | undefined;
   let lastFrame = 0;
   let frame = 0;
   let layoutFrame = 0;
@@ -47,6 +55,7 @@ onPage(({ document, window, matchMedia, requestAnimationFrame, cancelAnimationFr
     frame = 0;
     lastFrame = 0;
     queued = lastStamp = undefined;
+    pulse = undefined;
     trail.length = 0;
     levels.clear();
     clearPixels();
@@ -158,6 +167,21 @@ onPage(({ document, window, matchMedia, requestAnimationFrame, cancelAnimationFr
     lastStamp = { ...point, time: now };
   };
 
+  const nearby = (point: Point, radius: number, visit: (glyph: Glyph, distance: number) => void) => {
+    const firstRow = Math.max(0, Math.ceil((point.y - radius - lineHeight / 2) / rowStep));
+    const lastRow = Math.min(rows.length - 1, Math.floor((point.y + radius - lineHeight / 2) / rowStep));
+    const firstColumn = Math.max(0, Math.floor((point.x - radius) / RADIUS));
+    const lastColumn = Math.floor((point.x + radius) / RADIUS);
+    for (let row = firstRow; row <= lastRow; row++) {
+      for (let column = firstColumn; column <= lastColumn; column++) {
+        for (const glyph of rows[row][column] ?? []) {
+          const distance = Math.hypot(glyph.x + glyph.width / 2 - point.x, glyph.y + lineHeight / 2 - point.y);
+          if (distance < radius) visit(glyph, distance);
+        }
+      }
+    }
+  };
+
   const paint = (now: number) => {
     frame = 0;
     const box = drift.getBoundingClientRect();
@@ -169,18 +193,30 @@ onPage(({ document, window, matchMedia, requestAnimationFrame, cancelAnimationFr
     const targets = new Map<Glyph, number>();
     for (const sample of trail) {
       const age = (now - sample.time) / TRAIL_MS;
-      const firstRow = Math.max(0, Math.ceil((sample.y - RADIUS - lineHeight / 2) / rowStep));
-      const lastRow = Math.min(rows.length - 1, Math.floor((sample.y + RADIUS - lineHeight / 2) / rowStep));
-      const firstColumn = Math.max(0, Math.floor((sample.x - RADIUS) / RADIUS));
-      const lastColumn = Math.floor((sample.x + RADIUS) / RADIUS);
-      for (let row = firstRow; row <= lastRow; row++) {
-        for (let column = firstColumn; column <= lastColumn; column++) {
-          for (const glyph of rows[row][column] ?? []) {
-            const distance = Math.hypot(glyph.x + glyph.width / 2 - sample.x, glyph.y + lineHeight / 2 - sample.y);
-            if (distance >= RADIUS) continue;
-            const intensity = (1 - distance / RADIUS) ** (1 + 5 * age) * (1 - age * age);
-            if (intensity > (targets.get(glyph) ?? 0)) targets.set(glyph, intensity);
-          }
+      nearby(sample, RADIUS, (glyph, distance) => {
+        const intensity = (1 - distance / RADIUS) ** (1 + 5 * age) * (1 - age * age);
+        if (intensity > (targets.get(glyph) ?? 0)) targets.set(glyph, intensity);
+      });
+    }
+
+    const accents = new Map<Glyph, number>();
+    let beat = 0;
+    if (pulse) {
+      const age = now - pulse.time;
+      if (age >= PULSE_MS + (PULSE_COUNT - 1) * PULSE_GAP) pulse = undefined;
+      else {
+        const origin = { x: pulse.x - box.left, y: pulse.y - box.top };
+        beat = Math.floor(age / 38);
+        // 三道窄光带从点击点先后扩开，后两道逐圈减弱。
+        for (let ring = 0; ring < PULSE_COUNT; ring++) {
+          const progress = (age - ring * PULSE_GAP) / PULSE_MS;
+          if (progress < 0 || progress >= 1) continue;
+          const radius = 16 + (PULSE_RADIUS - 16) * progress;
+          nearby(origin, radius + PULSE_WIDTH, (glyph, distance) => {
+            const ridge = Math.max(0, 1 - Math.abs(distance - radius) / PULSE_WIDTH);
+            const strength = ridge * (1 - progress) * (1 - ring * 0.14);
+            if (strength > (accents.get(glyph) ?? 0)) accents.set(glyph, strength);
+          });
         }
       }
     }
@@ -190,10 +226,12 @@ onPage(({ document, window, matchMedia, requestAnimationFrame, cancelAnimationFr
     clearPixels();
     textAreas ??= measureText();
     for (const glyph of targets.keys()) if (!levels.has(glyph)) levels.set(glyph, 0);
+    for (const glyph of accents.keys()) if (!levels.has(glyph)) levels.set(glyph, 0);
     for (const [glyph, level] of levels) {
       const target = targets.get(glyph) ?? 0;
       const next = level + (target - level) * (1 - Math.exp(-elapsed / (target > level ? 50 : 90)));
-      if (next < 0.001 && target === 0) {
+      const accent = accents.get(glyph) ?? 0;
+      if (next < 0.001 && target === 0 && !accent) {
         levels.delete(glyph);
         continue;
       }
@@ -209,8 +247,11 @@ onPage(({ document, window, matchMedia, requestAnimationFrame, cancelAnimationFr
         if (dx < TEXT_EDGE && dy < TEXT_EDGE) distance = Math.min(distance, Math.hypot(dx, dy));
       }
       const edge = distance / TEXT_EDGE;
-      context.globalAlpha = 0.92 * next * (0.1 + 0.9 * edge * edge * (3 - 2 * edge));
-      context.fillText(glyph.char, glyph.x, glyph.y);
+      context.globalAlpha = Math.max(0.92 * next, accent) * (0.1 + 0.9 * edge * edge * (3 - 2 * edge));
+      const symbol = accent > 0.22
+        ? PULSE_GLYPHS[(Math.floor(glyph.x + glyph.y) + beat * 3) % PULSE_GLYPHS.length]
+        : glyph.char;
+      context.fillText(symbol, glyph.x, glyph.y);
       const left = glyph.x - 4, top = glyph.y - 4;
       const right = glyph.x + glyph.width + 4, bottom = glyph.y + lineHeight + 4;
       if (!dirty) dirty = { left, top, right, bottom };
@@ -221,7 +262,7 @@ onPage(({ document, window, matchMedia, requestAnimationFrame, cancelAnimationFr
         dirty.bottom = Math.max(dirty.bottom, bottom);
       }
     }
-    if (trail.length || levels.size) frame = requestAnimationFrame(paint);
+    if (trail.length || levels.size || pulse) frame = requestAnimationFrame(paint);
     else lastFrame = 0;
   };
 
@@ -229,6 +270,12 @@ onPage(({ document, window, matchMedia, requestAnimationFrame, cancelAnimationFr
   window.addEventListener('pointermove', event => {
     if (!hover.matches || document.hidden || event.pointerType !== 'mouse' || !rows.length) return;
     queued = { x: event.clientX, y: event.clientY };
+    if (!frame) frame = requestAnimationFrame(paint);
+  }, { passive: true });
+  window.addEventListener('click', event => {
+    if (reduce.matches || document.hidden || !rows.length || event.defaultPrevented || event.button || !event.detail) return;
+    if ((event.target as Element | null)?.closest?.('a,button,input,textarea,select,label,summary,dialog,[contenteditable],[role="button"]')) return;
+    pulse = { x: event.clientX, y: event.clientY, time: performance.now() };
     if (!frame) frame = requestAnimationFrame(paint);
   }, { passive: true });
   window.addEventListener('pointerout', event => {
@@ -239,6 +286,7 @@ onPage(({ document, window, matchMedia, requestAnimationFrame, cancelAnimationFr
   window.addEventListener('resize', scheduleLayout);
   window.addEventListener('scroll', invalidateText, { passive: true });
   hover.addEventListener('change', clearTrail);
+  reduce.addEventListener('change', clearTrail);
   document.addEventListener('visibilitychange', () => {
     field.toggleAttribute('data-paused', document.hidden);
     if (document.hidden) clearTrail();
