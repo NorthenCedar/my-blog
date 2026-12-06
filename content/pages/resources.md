@@ -47,6 +47,15 @@ groups:
         badge: Windows · 开源
         cta: GitHub 下载
         tags: [桌面端, V2Ray, 开源]
+      - name: AdsPower 指纹浏览器
+        href: https://www.adspower.net/share/0wzvYo
+        summary: 独立隔离浏览器指纹、Cookie 与代理 IP 的多账号防关联工具，适合海外注册与多环境隔离。
+        detail: 所谓指纹浏览器，就是为每个浏览器窗口单独生成一套独立的设备指纹（Canvas、WebGL、时区、语言、字体等）并绑定各自的本地缓存与代理 IP，让网站把不同窗口识别为互不关联的独立设备，防止多账号登录或注册时互相风控关联。注册时填入邀请码 0wzvYo 可领取新人福利。
+        badge: 跨平台 · 指纹浏览器
+        cta: 前往注册
+        code: 0wzvYo
+        images: [/resources/covers/adspower.webp]
+        tags: [指纹浏览器, 环境隔离, 防关联]
       - name: Speedtest by Ookla
         href: https://www.speedtest.net/
         summary: 权威在线测速网站，可直观测试宽带或网络代理后的上下行速率与延迟。
@@ -61,15 +70,6 @@ groups:
         badge: IP 检测
         cta: 查看 IP
         tags: [IP查询, 网络检测]
-      - name: AdsPower 指纹浏览器
-        href: https://www.adspower.net/share/0wzvYo
-        summary: 独立隔离浏览器指纹、Cookie 与代理 IP 的多账号防关联工具，适合海外注册与多环境隔离。
-        detail: 所谓指纹浏览器，就是为每个浏览器窗口单独生成一套独立的设备指纹（Canvas、WebGL、时区、语言、字体等）并绑定各自的本地缓存与代理 IP，让网站把不同窗口识别为互不关联的独立设备，防止多账号登录或注册时互相风控关联。注册时填入邀请码 0wzvYo 可领取新人福利。
-        badge: 跨平台 · 指纹浏览器
-        cta: 前往注册
-        code: 0wzvYo
-        images: [/resources/covers/adspower.webp]
-        tags: [指纹浏览器, 环境隔离, 防关联]
       - name: Ping0（IP 纯净度检测）
         href: https://ping0.cc/
         summary: 中文直观、口碑和准确度都很高的 IP 纯净度与风控值检测站，一键看清住宅与机房属性。
@@ -394,7 +394,6 @@ groups:
         badge: 免费 API 中转
         cta: 打开主站
         code: X2C5DQ35TN
-        codeLabel: 77625 邀请码
         tags: [API中转, 免费, 大模型]
   - title: 社区、聊天与学习
     note: 薅羊毛交流社区、朋友亲手做的端到端加密聊天工具，以及好用的开发者学习路线图。

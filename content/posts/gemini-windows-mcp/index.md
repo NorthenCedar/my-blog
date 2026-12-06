@@ -2,7 +2,7 @@
 title: 如何让 Google Gemini 网页版通过自定义 MCP 安全操控 Windows 电脑（全流程教程）
 date: 2026-12-05
 summary: 用 Cloudflare Tunnel 接通 Gemini 与 Windows，实测 AGY 租约、文件审批和 OAuth 排错。
-tags: [AI, 教程, 工具]
+tags: [AI, 教程]
 draft: false
 slug: gemini-windows-mcp
 ---
