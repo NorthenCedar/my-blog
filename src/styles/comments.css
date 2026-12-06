@@ -162,8 +162,9 @@
     grid-area: form;
     min-width: 0;
     position: sticky;
-    top: calc(var(--sp-7) + var(--sp-4));
-    padding-bottom: var(--sp-8);
+    /* 落在顶栏（约 4.5rem）至屏幕底部的垂直居中位置，窄高视口保底避开顶栏。 */
+    top: clamp(5.5rem, calc(50dvh - 10.75rem), 16rem);
+    padding-bottom: var(--sp-6);
   }
   .comments-split .comment-form {
     width: 100%;

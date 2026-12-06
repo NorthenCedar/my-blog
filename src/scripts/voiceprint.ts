@@ -43,6 +43,59 @@ const W = 1000, H = 100, TOP = 18, SPAN = 68, SAMPLES = 240;
   let notes: Note[] = [];
   let windowed: Note[] = [];   // 当前时间窗筛出来的那些
   let windowDays = 0;          // 0 = 全部
+  let curV: number[] | null = null; // 当前已绘波形采样，用于时间窗切换与新留言平滑形变
+  let waveRaf = 0;
+
+  const cancelWaveAnim = () => {
+    if (waveRaf && typeof window.cancelAnimationFrame === 'function') {
+      window.cancelAnimationFrame(waveRaf);
+    }
+    waveRaf = 0;
+  };
+  window.addEventListener('pagehide', cancelWaveAnim);
+
+  const pathOf = (vals: number[]) => {
+    let d = '';
+    for (let i = 0; i < vals.length; i++) {
+      const x = (i / (SAMPLES - 1)) * W;
+      const y = H - TOP - vals[i] * SPAN;
+      d += (i === 0 ? 'M' : 'L') + x.toFixed(1) + ' ' + y.toFixed(1);
+    }
+    return d;
+  };
+
+  /** 把波形从当前形状平滑形变到目标采样数组（时间窗切换与新留言增加共用）。 */
+  const morphWave = (nextV: number[]) => {
+    if (!wave) return;
+    cancelWaveAnim();
+    const canRaf = animate && typeof window.requestAnimationFrame === 'function';
+    if (!curV || !canRaf) {
+      curV = nextV.slice();
+      wave.setAttribute('d', pathOf(curV));
+      return;
+    }
+    const fromV = curV.slice();
+    const start = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const DUR = 420;
+    const step = (ts: number) => {
+      const now = Number.isFinite(ts) ? ts : (typeof performance !== 'undefined' ? performance.now() : Date.now());
+      const p = Math.max(0, Math.min(1, (now - start) / DUR));
+      const k = 1 - (1 - p) ** 3;
+      const frame = curV ?? fromV.slice();
+      for (let i = 0; i < SAMPLES; i++) {
+        frame[i] = fromV[i] + (nextV[i] - fromV[i]) * k;
+      }
+      curV = frame;
+      wave.setAttribute('d', pathOf(frame));
+      if (p < 1) {
+        waveRaf = window.requestAnimationFrame(step);
+      } else {
+        curV = nextV.slice();
+        waveRaf = 0;
+      }
+    };
+    waveRaf = window.requestAnimationFrame(step);
+  };
 
   /** 取时间窗。★ 参照点是**今天**，不是"最新一条留言"。
    *  一开始写的是后者 ⇒ 最新那条永远落在窗口内 ⇒ "这段时间还没有人留言"
@@ -82,6 +135,7 @@ const W = 1000, H = 100, TOP = 18, SPAN = 68, SAMPLES = 240;
     if (windowed.length === 0) {
       /* 窗口是空的也要说清**是哪一段**是空的 —— 只说"还没有人留言"，
          访客会不知道自己刚才点的是哪个窗口。 */
+      if (curV) morphWave(new Array<number>(SAMPLES).fill(0));
       read.textContent = `${win} · ${windowDays === 0 ? '还没有人留言。' : '这段时间还没有人留言。'}`;
       return;
     }
@@ -101,14 +155,9 @@ const W = 1000, H = 100, TOP = 18, SPAN = 68, SAMPLES = 240;
     const span = Math.max(1, bins[bins.length - 1].end - t0);
     const xOf = (i: number) => (i / (SAMPLES - 1)) * W;
 
-    /* 波形：包络点直接连成折线。稀疏时是两个小包、密集时是一条起伏的带 ——
-       密度自己说话，不需要额外图例。 */
-    let d = '';
-    for (let i = 0; i < v.length; i++) {
-      const y = H - TOP - v[i] * SPAN;
-      d += (i === 0 ? 'M' : 'L') + xOf(i).toFixed(1) + ' ' + y.toFixed(1);
-    }
-    wave.setAttribute('d', d);
+    /* 波形：包络点平滑形变到新采样序列；稀疏时是两个小包、密集时是一条起伏的带 ——
+       时间窗切换或新留言追加时沿 240 采样点连续过渡，不再硬切。 */
+    morphWave(v);
 
     /* 回复刻度：每个"有人回应"的桶画一根短竖。★ 每次重画先清空，
        否则新留言进来时旧刻度会累积。 */
@@ -228,15 +277,56 @@ const W = 1000, H = 100, TOP = 18, SPAN = 68, SAMPLES = 240;
   /* ★ 只**重排现有节点**（appendChild），不重建 DOM ⇒ 每张 li 上已经展开的回复表单、
      正在输入的回复内容全都还在。重建 DOM 会把这些状态全丢掉。
      ★ 排序键用 `data-id`（接口的自增主键）而不是"保存一份原始顺序快照"：
-       留言是 `prepend` 进列表的，快照会过期，新留言就会排到错的位置。 */
+       留言是 `prepend` 进列表的，快照会过期，新留言就会排到错的位置。
+     ★ 动效复用归档页「倒序/正序」同款 280ms power2.inOut FLIP 位移过渡（零额外依赖）。 */
+  const sortAnims = new Set<Animation>();
+  const cancelSortAnims = () => {
+    for (const a of sortAnims) a.cancel();
+    sortAnims.clear();
+  };
+  window.addEventListener('pagehide', cancelSortAnims);
+
+  const flipSort = (items: HTMLElement[], target: HTMLElement[], reorder: () => void) => {
+    const canFlip =
+      animate &&
+      target.some((el, i) => el !== items[i]) &&
+      typeof items[0]?.getBoundingClientRect === 'function' &&
+      typeof items[0]?.animate === 'function';
+    const before = canFlip ? new Map(items.map((el) => [el, el.getBoundingClientRect().top])) : null;
+    if (canFlip) cancelSortAnims();
+    reorder();
+    if (!before) return;
+    const vh = typeof window.innerHeight === 'number' && window.innerHeight > 0 ? window.innerHeight : 900;
+    const limit = vh * 0.85;
+    for (const el of target) {
+      const oldTop = before.get(el);
+      if (oldTop === undefined) continue;
+      const box = el.getBoundingClientRect();
+      const inView = (oldTop < vh + 100 && oldTop + box.height > -100) || (box.top < vh + 100 && box.bottom > -100);
+      const dy = oldTop - box.top;
+      if (!inView || Math.abs(dy) < 0.5) continue;
+      const clamped = Math.max(-limit, Math.min(limit, dy));
+      const anim = el.animate(
+        [{ transform: `translate3d(0, ${clamped}px, 0)` }, { transform: 'translate3d(0, 0, 0)' }],
+        { duration: 280, easing: 'cubic-bezier(0.45, 0, 0.55, 1)' },
+      );
+      sortAnims.add(anim);
+      anim.onfinish = () => sortAnims.delete(anim);
+      anim.oncancel = () => sortAnims.delete(anim);
+    }
+  };
+
   const sortBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-vp-sort]'));
   for (const b of sortBtns) {
     b.addEventListener('click', () => {
       if (!list) return;
       const asc = b.dataset.vpSort === 'asc';
       const key = (n: Element) => Number((n as HTMLElement).dataset.id ?? 0);
-      const target = Array.from(list.children).sort((x, y) => (asc ? key(x) - key(y) : key(y) - key(x)));
-      for (const n of target) list.appendChild(n);
+      const items = Array.from(list.children) as HTMLElement[];
+      const target = items.slice().sort((x, y) => (asc ? key(x) - key(y) : key(y) - key(x)));
+      flipSort(items, target, () => {
+        for (const n of target) list.appendChild(n);
+      });
       for (const o of sortBtns) o.setAttribute('aria-pressed', String(o === b));
     });
   }
