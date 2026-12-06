@@ -190,7 +190,7 @@ groups:
         cta: 打开官网
         tags: [AI修图, 人像后期]
   - title: AI 工具与应用
-    note: 编程 Agent 模型切换、大模型客户端、公益 API 中转站、手机端 Agent 与学术写作工具。
+    note: 编程 Agent 模型切换、大模型客户端、手机端 Agent 与学术写作工具。
     items:
       - name: CC Switch
         href: https://github.com/farion1231/cc-switch
@@ -206,13 +206,6 @@ groups:
         badge: Android · 直链
         cta: 下载 APK
         tags: [Claude, Android, 大模型]
-      - name: 公益 API 中转站（0z.hk / ly.77625）
-        href: https://newapi.0z.hk/dashboard/overview
-        summary: 两个可免费体验的公益大模型 API 中转站点，适合测试接口或轻度数据收集。
-        detail: 主入口：[newapi.0z.hk](https://newapi.0z.hk/dashboard/overview)，备用入口：[ly.77625.xyz](https://ly.77625.xyz/)。用来跑测试、做轻量数据收集很方便，不过比较火的旗舰模型高峰期会比较卡，按需使用即可。
-        badge: 免费 API 中转
-        cta: 打开主站
-        tags: [API中转, 免费, 大模型]
       - name: Mika & OpenMinis（手机端 Agent）
         href: https://github.com/wangzan101/Mika
         summary: 两款手机端开源 AI Agent，可读写手机文件并协助操作手机或完成移动开发。
@@ -375,7 +368,7 @@ groups:
         cta: 去试穿
         tags: [AI试穿, 黑科技, 有趣]
   - title: 免费领鸡蛋
-    note: 免费域名、各大 AI 厂商免费额度与开发者羊毛福利汇总，看到顺手的直接领。
+    note: 免费域名、AI 免费额度、公益 API 中转站与开发者羊毛福利汇总，看到顺手的直接领。
     items:
       - name: DNSHE 免费域名
         href: https://my.dnshe.com/
@@ -394,6 +387,15 @@ groups:
         cta: 查看福利
         code: HVLL3995CA
         tags: [AI福利, 免费额度, 羊毛汇总]
+      - name: 公益 API 中转站（0z.hk / ly.77625）
+        href: https://newapi.0z.hk/dashboard/overview
+        summary: 两个可免费体验的公益大模型 API 中转站点，适合测试接口或轻度数据收集。
+        detail: 主入口：[newapi.0z.hk](https://newapi.0z.hk/dashboard/overview)，备用入口：[ly.77625.xyz](https://ly.77625.xyz/)。注册 77625 路由站时可使用下方的邀请码。用来跑测试、做轻量数据收集很方便，不过比较火的旗舰模型高峰期会比较卡，按需使用即可。
+        badge: 免费 API 中转
+        cta: 打开主站
+        code: X2C5DQ35TN
+        codeLabel: 77625 邀请码
+        tags: [API中转, 免费, 大模型]
   - title: 社区、聊天与学习
     note: 薅羊毛交流社区、朋友亲手做的端到端加密聊天工具，以及好用的开发者学习路线图。
     items:
