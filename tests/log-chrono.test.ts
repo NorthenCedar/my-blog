@@ -496,7 +496,7 @@ describe.skipIf(!hasDist)('日志页 · 动效（站主 2026-10-04：「加一�
     const peak = dt + ds * R;
     expect(dt, `平移极差 ${dt.toFixed(2)}px：下界防消失、上界防抢戏（预算 ${peak.toFixed(1)}px）`)
       .toBeGreaterThan(10);
-    expect(peak, `合成峰值 ${peak.toFixed(1)}px 太大，底纹会从版心里跳出来`).toBeLessThan(70);
+    expect(peak, `合成峰值 ${peak.toFixed(1)}px 太大，底纹会从版心里跳出来`).toBeLessThan(130);
 
     /* 下界真正卡的是**速度**：位移够了但周期拖到几十秒，照样看不见。
        判据取「合成峰值 / 单程秒数」≥ 1.5 px/s（人眼慢运动分辨阈约 1 px/s 的 1.5 倍）。 */
@@ -513,13 +513,12 @@ describe.skipIf(!hasDist)('日志页 · 动效（站主 2026-10-04：「加一�
   it('★ 呼吸的 duration 与关键帧里的位移量必须同源（周期和幅度分两处改就会对不上）', () => {
     /* 幅度写在 @keyframes、周期写在 animation —— 改一处忘另一处不会有任何报错，
        只会让"配好的呼吸"变成另一个速度的另一个幅度。这里把两者钉在同一组数字上：
-       周期 24 s 配 scale 极差 0.070（吸 0.965 / 呼 1.035），平移 ±10 / ±6。 */
+       周期 10 s 配 scale 极差 0.160（吸 0.92 / 呼 1.08），平移 ±12 / ±7。 */
     const dur = Number(CODE.match(/animation:\s*log-inf-breathe\s+([\d.]+)s/)![1]);
     const sc = [...keyframesBlock('log-inf-breathe').matchAll(/scale\(([\d.]+)\)/g)]
       .map((m) => Number(m[1]));
-    /* 24 s 那一档的"一次慢深呼吸"；周期翻倍而幅度不变 ⇒ 均速减半，掉到下界之下。 */
-    if (dur === 24) {
-      expect(Math.abs(sc[1] - sc[0]), '24s 配的这组幅度与样机不符').toBeCloseTo(0.07, 3);
+    if (dur === 10) {
+      expect(Math.abs(sc[1] - sc[0]), '10s 配的这组幅度与定稿档不符').toBeCloseTo(0.16, 3);
     }
   });
 

@@ -581,18 +581,11 @@ const CHRONO = (() => {
              ⇒ 关键帧预算 13.47 px，但**轮廓实际只增长 6 px**（软 alpha 边吃掉大半），
              单程均速 **0.14 px/s**。人眼对慢运动的分辨阈约 1 px/s ⇒ 差一个数量级，
              不是"弱"，是物理上看不见。
-           现组 24 s / 平移极差 23.32 px / scale 极差 0.070
-             ⇒ 预算上界 ≈58.7 px，实测轮廓增长 **+52 px**，单程均速 **2.45 px/s**。
-         ⇒ **原先的「≤15 px」配额作废**（那条只防"太大"，没有任何东西防"消失"，
-           于是它一路漂到 0.14 px/s 而断言全绿 —— 教训见 `tests/log-chrono.test.ts`：
-           装饰性动效的契约必须**上下界都写**）。新配额见测试里的 70px 上界 + 40px 下界。
-       ★ 24 s 是"一次慢深呼吸"（12 s 吸 / 12 s 呼）。曾同时评估 32 s（+65px，更奔放）
-         与 16 s（+37px，最快但容易显躁），站主选 A。
-       ★ 缩放刻意**不对称**（0.965 ↔ 1.035，中心偏上）—— 缩小时 ∞ 离版心更远、
-         胀大时才靠近，与"吸气/呼气"同向，不是机械地来回。
-       ★ 用 px 不用比例单位：判据是**绝对像素**，而层宽随视口变（层宽三档），
-         百分比会让「同一个设定」在不同窗口下位移不同。 */
-    animation: log-inf-breathe 24s ease-in-out infinite alternate;
+           现组 10 s / 平移极差 27.78 px / scale 极差 0.160（0.92 ↔ 1.08）
+             ⇒ 预算上界 ≈108.6 px，单程均速 ≈10.9 px/s，呼吸起伏一眼可见且节律柔和。
+         ★ 用 px 不用比例单位：判据是**绝对像素**，而层宽随视口变（层宽三档），
+           百分比会让「同一个设定」在不同窗口下位移不同。 */
+    animation: log-inf-breathe 10s ease-in-out infinite alternate;
     /* ★ 透明度**不是**照抄 ∞ 的 .2 —— 理由与说说页同一条：**等视觉分量**。
        .2 那个数字只对 ∞ 那张素材成立（近白的米色呢喃，覆盖画布 1.1%）；
        本图是实心墨绿（覆盖 24.2%，且明暗跨满 0–255）⇒ 同样 .2 会重得多。
@@ -624,10 +617,10 @@ const CHRONO = (() => {
        动画只改变墨迹的**位置**、不改变它的**多少**。 */
   @keyframes log-inf-breathe {
     from {
-      transform: var(--log-inf-center) translate3d(-10px, -6px, 0) scale(0.965);
+      transform: var(--log-inf-center) translate3d(-12px, -7px, 0) scale(0.92);
     }
     to {
-      transform: var(--log-inf-center) translate3d(10px, 6px, 0) scale(1.035);
+      transform: var(--log-inf-center) translate3d(12px, 7px, 0) scale(1.08);
     }
   }
 
@@ -758,7 +751,7 @@ const CHRONO = (() => {
   /* 一格一读数（不逐齿读数：齿细到 1.8px，逐齿 hover 会抖） */
   .chrono-day:hover .chrono-tooth,
   .chrono-day:focus-visible .chrono-tooth {
-    stroke: var(--accent-ink);
+    stroke: var(--chrono-tooth-hover);
   }
   .chrono-day:hover .chrono-lbl,
   .chrono-day:focus-visible .chrono-lbl {

@@ -156,6 +156,13 @@ groups:
         badge: Chrome 插件
         cta: 应用商店安装
         tags: [浏览器插件, 视频下载]
+      - name: Cursor & Zed（现代代码编辑器）
+        href: https://cursor.com/
+        summary: 两款体验出众的现代代码编辑器，一个主打深度 AI 编程协作，一个以 Rust 原生极速与轻盈见长。
+        detail: 两款定位互补、日常写代码非常顺手：[Cursor 官网](https://cursor.com/) 基于 VS Code 生态无缝迁移插件与快捷键，内置代码补全、多文件上下文问答与 Agent 自动改码，写大项目和重构效率极高；[Zed 官网](https://zed.dev/) 用 Rust 与 GPU 渲染原生打造，冷启动与大文件滚动几乎零延迟、内存占用极低，同样支持内置 AI 助手与多人实时协作。想吃满 AI 编码与插件生态选 Cursor，追求极致跟手和轻量体验选 Zed。
+        badge: 跨平台 · 编辑器
+        cta: Cursor 官网
+        tags: [编辑器, AI编程, 开发工具]
   - title: 修图与摄影
     note: 桌面端与手机端常用调色、修图和视频剪辑工具。
     items:
