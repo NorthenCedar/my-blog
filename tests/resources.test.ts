@@ -852,7 +852,7 @@ describe('资源页 /resources/ 曲面投影、3D 字效与交互', () => {
     const { fields: pageFields } = readPost(readFileSync(join(ROOT, 'content/pages/resources.md'), 'utf8'));
     const pageData = resourcesPageSchema.parse(pageFields);
     for (const group of pageData.groups) {
-      expect(html).toContain(group.title);
+      expect(html).toContain(group.title.replaceAll('&', '&amp;'));
     }
 
     const forgeIdx = html.indexOf('href="/forge/"');

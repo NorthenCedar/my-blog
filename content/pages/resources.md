@@ -28,7 +28,7 @@ groups:
       - name: Clash Verge Rev
         href: https://github.com/clash-verge-rev/clash-verge-rev/releases
         summary: 桌面端主流 Clash 图形客户端，支持 Mihomo 内核与 TUN 虚拟网卡，需自备节点。
-        detail: 支持 Windows / macOS / Linux，规则分流与界面交互都很成熟。不会从 GitHub 下载或拉取较慢，可配合「实用工具」里的 [gh-proxy](https://gh-proxy.com/) 加速；想自己搭节点可参考 [自建节点视频教程（YouTube）](https://m.youtube.com/watch?v=chcFg878840&pp=0gcJCSQMAYcqIYzv)。
+        detail: 支持 Windows / macOS / Linux，规则分流与界面交互都很成熟。不会从 GitHub 下载或拉取较慢，可配合「实用工具&网站」里的 [gh-proxy](https://gh-proxy.com/) 加速；想自己搭节点可参考 [自建节点视频教程（YouTube）](https://m.youtube.com/watch?v=chcFg878840&pp=0gcJCSQMAYcqIYzv)。
         badge: 桌面端 · 开源
         cta: GitHub 下载
         tags: [桌面端, Clash, 开源]
@@ -50,7 +50,7 @@ groups:
       - name: AdsPower 指纹浏览器
         href: https://www.adspower.net/share/0wzvYo
         summary: 独立隔离浏览器指纹、Cookie 与代理 IP 的多账号防关联工具，适合海外注册与多环境隔离。
-        detail: 所谓指纹浏览器，就是为每个浏览器窗口单独生成一套独立的设备指纹（Canvas、WebGL、时区、语言、字体等）并绑定各自的本地缓存与代理 IP，让网站把不同窗口识别为互不关联的独立设备，防止多账号登录或注册时互相风控关联。注册时填入邀请码 0wzvYo 可领取新人福利。
+        detail: 所谓指纹浏览器，就是为每个浏览器窗口单独生成一套独立的设备指纹（Canvas、WebGL、时区、语言、字体等）并绑定各自的本地缓存与代理 IP，让网站把不同窗口识别为互不关联的独立设备，防止多账号登录或注册时互相风控关联。注册时填入邀请码 0wzvYo 可领取新人福利。如果你觉得AdsPower两个免费环境不够用？可以下载[BitBrowser](https://www.bitbrowser.cn/)，他有10个免费环境，但我感觉没AdsPower那么好用
         badge: 跨平台 · 指纹浏览器
         cta: 前往注册
         code: 0wzvYo
@@ -77,7 +77,7 @@ groups:
         badge: IP 纯净度检测
         cta: 检测当前 IP
         tags: [IP纯净度, 风控检测, 网络检测]
-  - title: 实用工具
+  - title: 实用工具&网站
     note: 装机必备与效率神器集合；下面不少工具托管在 GitHub，不会从 GitHub 下载的话搜一下或问 AI 就能搞定，非常简单。
     items:
       - name: Watt Toolkit（原 Steam++）
@@ -127,6 +127,34 @@ groups:
         cta: 前往仓库
         images: [/resources/covers/dashbeam.webp]
         tags: [文件传输, P2P, 大文件]
+      - name: HiBit Uninstaller
+        href: https://hibitsoft.ir/Uninstaller.html
+        summary: 强力软件卸载与残留清理工具，连顽固流氓软件与注册表残留都能扫干净。
+        detail: 觉得某些流氓软件（比如 360 全家桶）怎么删都删不干净？HiBit Uninstaller 支持强制卸载并在卸载后深度清理残留文件与注册表，官网同时提供安装版和免装绿色版，强烈推荐常备。
+        badge: Windows · 免费
+        cta: 官网下载
+        tags: [软件卸载, 注册表清理, 必备]
+      - name: APKPure & Cafe Bazaar(apk商店)
+        href: https://apkpure.net/
+        summary: 解决 Google Play 地区限制与搜不到应用的安卓下载站与替代应用商店组合。
+        detail: 在 Google Play（谷歌商城）里遇到「当前国家/地区不可用」或直接搜不到的海外应用与历史版本，可以先到 [APKPure](https://apkpure.net/) 直接搜索下载原版 APK / XAPK 安装包，免登录谷歌账号就能拉取。如果谷歌商城和 APKPure 这两个都找不到，可以再试试下载 [Cafe Bazaar](https://cafebazaar.ir/app?l=en) 这款老牌第三方安卓应用商店（支持英文界面），不少冷门或受区服限制的应用在里面能搜到。
+        badge: Android · APK 下载
+        cta: 打开 APKPure
+        tags: [APK下载, 安卓商店, 地区限制]
+      - name: Video DownloadHelper
+        href: https://chromewebstore.google.com/detail/video-downloadhelper/lmjnegcaeklhafolokijcfjliaokphfk
+        summary: 老牌 Chrome 网页视频下载插件，轻松保存没有下载按钮的网页视频。
+        detail: 看到精彩网页视频却找不到下载按钮时，装上这款 Chrome 插件就能自动嗅探并下载页面里的视频；遇到分段加密流（HLS/DASH）时按插件提示安装官方配套组件即可合并保存。
+        badge: Chrome 插件
+        cta: 应用商店安装
+        tags: [浏览器插件, 视频下载]
+      - name: Scrapling
+        href: https://github.com/D4Vinci/Scrapling
+        summary: 具备自适应反爬能力的 Python 网络爬虫工具，命令行与 AI Agent 均可直接调用。
+        detail: 面向进阶用户的轻量抓取框架（需敲命令行），能快速把目标网页的文字内容提取出来并自适应反爬机制，也可以直接接入你的 AI Agent 当作网页抓取工具使用。
+        badge: Python · 命令行
+        cta: 前往仓库
+        tags: [爬虫, CLI, AI工具]
       - name: JuiceSSH（Android SSH 客户端）
         href: https://pub-3fbbf469ae374bcab05008f594ec09bd.r2.dev/apps/JuiceSSH-3.2.2.apk
         summary: 我喜欢的 Android SSH 客户端，终端界面简洁耐看，底部快捷键也适合在手机上敲命令。
@@ -135,27 +163,6 @@ groups:
         cta: 下载 APK
         images: [/resources/covers/juicessh.webp]
         tags: [SSH, Android, 终端, Termius]
-      - name: Scrapling
-        href: https://github.com/D4Vinci/Scrapling
-        summary: 具备自适应反爬能力的 Python 网络爬虫工具，命令行与 AI Agent 均可直接调用。
-        detail: 面向进阶用户的轻量抓取框架（需敲命令行），能快速把目标网页的文字内容提取出来并自适应反爬机制，也可以直接接入你的 AI Agent 当作网页抓取工具使用。
-        badge: Python · 命令行
-        cta: 前往仓库
-        tags: [爬虫, CLI, AI工具]
-      - name: HiBit Uninstaller
-        href: https://hibitsoft.ir/Uninstaller.html
-        summary: 强力软件卸载与残留清理工具，连顽固流氓软件与注册表残留都能扫干净。
-        detail: 觉得某些流氓软件（比如 360 全家桶）怎么删都删不干净？HiBit Uninstaller 支持强制卸载并在卸载后深度清理残留文件与注册表，官网同时提供安装版和免装绿色版，强烈推荐常备。
-        badge: Windows · 免费
-        cta: 官网下载
-        tags: [软件卸载, 注册表清理, 必备]
-      - name: Video DownloadHelper
-        href: https://chromewebstore.google.com/detail/video-downloadhelper/lmjnegcaeklhafolokijcfjliaokphfk
-        summary: 老牌 Chrome 网页视频下载插件，轻松保存没有下载按钮的网页视频。
-        detail: 看到精彩网页视频却找不到下载按钮时，装上这款 Chrome 插件就能自动嗅探并下载页面里的视频；遇到分段加密流（HLS/DASH）时按插件提示安装官方配套组件即可合并保存。
-        badge: Chrome 插件
-        cta: 应用商店安装
-        tags: [浏览器插件, 视频下载]
       - name: Cursor & Zed（现代代码编辑器）
         href: https://cursor.com/
         summary: 两款体验出众的现代代码编辑器，一个主打深度 AI 编程协作，一个以 Rust 原生极速与轻盈见长。
@@ -169,7 +176,7 @@ groups:
       - name: Adobe Lightroom Classic（PC 免费版 + Android）
         href: https://pan.baidu.com/s/14Hq4EP3r8buklSoI7DJ5UA?pwd=NoCe
         summary: 摄影后期与 RAW 批量调色标杆工具，提供 PC 免费版网盘与 Android 手机端直链。
-        detail: 免费版 Lightroom，无需多言。上方主按钮为 Windows PC 免费版压缩包（2.73 GB，解压即可使用）；提示：在网盘下载时，可以在上方「实用工具」里找网盘下载加速工具（如 LinkSwift）提速。手机端可直接点击此处高速下载：[Lightroom Android APK（120 MB）](https://pub-3fbbf469ae374bcab05008f594ec09bd.r2.dev/apps/Lightroom.apk)。
+        detail: 免费版 Lightroom，无需多言。上方主按钮为 Windows PC 免费版压缩包（2.73 GB，解压即可使用）；提示：在网盘下载时，可以在上方「实用工具&网站」里找网盘下载加速工具（如 LinkSwift）提速。手机端可直接点击此处高速下载：[Lightroom Android APK（120 MB）](https://pub-3fbbf469ae374bcab05008f594ec09bd.r2.dev/apps/Lightroom.apk)。
         badge: Windows / Android
         cta: 网盘下载 PC 版
         code: NoCe
@@ -278,7 +285,7 @@ groups:
       - name: Watt Toolkit（Steam 加速）
         href: https://github.com/BeyondDimension/SteamTools/releases
         summary: 合法合规的开源免费加速工具，一键解决 Steam 商店、社区打不开的问题，微软应用商店也能搜到。
-        detail: 玩 Steam 必备神器，免费加速商店、社区、创意工坊并支持本地令牌与账号切换，同时还能加速 GitHub（详见上方「实用工具」分类）。官网维护中，推荐直接在 Windows 微软软件商城（Microsoft Store）搜索 Watt Toolkit 安装，或点击上方前往 GitHub Releases 获取。
+        detail: 玩 Steam 必备神器，免费加速商店、社区、创意工坊并支持本地令牌与账号切换，同时还能加速 GitHub（详见上方「实用工具&网站」分类）。官网维护中，推荐直接在 Windows 微软软件商城（Microsoft Store）搜索 Watt Toolkit 安装，或点击上方前往 GitHub Releases 获取。
         badge: 跨平台 · 免费
         cta: GitHub 下载
         images: [/resources/covers/watt-toolkit.webp]
