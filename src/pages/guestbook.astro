@@ -36,8 +36,8 @@ const d = (entry?.data ?? {}) as unknown as GuestbookData;
      放在页头之后、留言列表之前：它是一张**总览图**，不替代也不隐藏列表。 */}
   <Voiceprint />
 
-  <div class="prose">
-    <CommentSection slug="guestbook" formFirst />
+  <div class="guestbook-body">
+    <CommentSection slug="guestbook" formFirst split />
   </div>
 </Base>
 

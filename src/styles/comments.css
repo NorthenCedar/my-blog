@@ -141,6 +141,43 @@
 .comments-form-first .comment-form {
   margin-bottom: var(--sp-7);
 }
+/* 留言页双栏布局：桌面端左列表、右吸顶表单，进页首屏即可直接读留言；中窄屏自动回退单栏。 */
+.comments-split {
+  margin-top: var(--sp-5);
+}
+@media (min-width: 960px) {
+  .comments-split {
+    max-width: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(23rem, 27rem);
+    grid-template-areas: 'list form';
+    align-items: start;
+    gap: var(--sp-7);
+  }
+  .comments-split .comment-list-pane {
+    grid-area: list;
+    min-width: 0;
+  }
+  .comments-split .comment-form-pane {
+    grid-area: form;
+    min-width: 0;
+    position: sticky;
+    top: calc(var(--sp-7) + var(--sp-4));
+    padding-bottom: var(--sp-8);
+  }
+  .comments-split .comment-form {
+    width: 100%;
+    max-width: 100%;
+    margin-bottom: 0;
+  }
+  .comments-split .comment-author-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .comments-split .comment-form textarea {
+    max-width: 100%;
+    resize: vertical;
+  }
+}
 .comment-error {
   color: var(--accent-ink);
   font-size: var(--fs-sm);

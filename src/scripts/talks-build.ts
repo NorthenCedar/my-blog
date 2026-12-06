@@ -267,10 +267,20 @@ export function initTalksBuild(): void {
     g.ci = -2;
   }
 
-  const measure = () => {
+  const readClean = (g: Seg) => {
+    const prevTransform = g.el.style.transform;
+    if (prevTransform) g.el.style.transform = '';
+    read(g);
+    if (prevTransform) g.el.style.transform = prevTransform;
+  };
+
+  const measure = (recalibrateCarry = false) => {
     for (const g of segs) {
-      /* 带 carry 变换的块不能实测（测回来是位移后的框）⇒ 沿用缓存。 */
-      if (!(g.cur && g.k === 'carry')) read(g);
+      /* 带 carry 变换的块不能直接实测（测回来是位移后的框）⇒ 沿用缓存；
+         尚未写入 transform 时可直接读，过渡结束或容器重排时临时清掉 transform 校准基准。 */
+      const hasCarryTransform = g.k === 'carry' && Boolean(g.el.style.transform);
+      if (!hasCarryTransform) read(g);
+      else if (recalibrateCarry) readClean(g);
       /* 已经滚出上方的：没人看得见，直接落定（参考站 `top+h < -20` 那条）。 */
       if (g.by + g.bh < -20) {
         if (g.s < g.D) settle(g, 'out');
@@ -726,8 +736,25 @@ export function initTalksBuild(): void {
     g.tr = null;
   }
 
+  const inTransition = () => {
+    const cl = document.documentElement.classList;
+    return cl.contains('pt-play') || cl.contains('pt-cover') || cl.contains('pt-hold') || cl.contains('pt-reveal');
+  };
+  let wasTransition = inTransition();
+
   function tick(ts: number): void {
     frames++;
+    /* 页面过渡（.shell scale(0.99) → none）期间及结束首帧重测基准，避免选框滞留在旧缩放坐标；
+       常态下同步刷新正在施工/淡出的非 carry 块，避免字体加载或布局微调导致框与文字脱节。 */
+    const transitioning = inTransition();
+    if (transitioning || wasTransition) {
+      measure(!transitioning);
+      wasTransition = transitioning;
+    } else {
+      for (const g of segs) {
+        if (g.k !== 'carry' && (g.cur || (g.done > 0 && now - g.done < 800))) read(g);
+      }
+    }
     /* ★ 评论开关的可用性跟着"还有没有块在搭"走（见 `syncBuilding` 的注释）。 */
     syncBuilding();
     const dt = prev ? Math.min(0.05, (ts - prev) / 1000) * SPEED : 0.016;
@@ -1033,6 +1060,25 @@ export function initTalksBuild(): void {
     kick();
   });
 
+  let disposed = false;
+  if (document.fonts && typeof document.fonts.ready?.then === 'function') {
+    void document.fonts.ready.then(() => {
+      if (disposed) return;
+      measure(true);
+      kick();
+    });
+  }
+  const listEl = document.querySelector<HTMLElement>('[data-talks-build]');
+  const ro =
+    typeof ResizeObserver === 'function' && listEl
+      ? new ResizeObserver(() => {
+          if (disposed) return;
+          measure(true);
+          kick();
+        })
+      : null;
+  if (listEl) ro?.observe(listEl);
+
   measure();
   kick();
   /* ★ 安全网：`html.build-ok` 一加上，这一页的内容就是"藏起来等搭"。
@@ -1068,6 +1114,8 @@ export function initTalksBuild(): void {
   document.addEventListener(
     'astro:before-swap',
     () => {
+      disposed = true;
+      ro?.disconnect();
       if (raf) cancelAnimationFrame(raf);
       document.documentElement.classList.remove('build-ok');
       /* ★ 这一页的"搭建中"状态也要摘掉：留下来会把下一页的评论开关一起锁住

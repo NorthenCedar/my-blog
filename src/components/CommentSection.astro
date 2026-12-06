@@ -8,13 +8,15 @@ import '../styles/visitor.css';
 interface Props {
   slug: string;
   formFirst?: boolean;
+  /** 留言页桌面端双栏：左侧留言列表，右侧吸顶发表表单；中窄屏自动回退单栏。 */
+  split?: boolean;
 }
-const { slug, formFirst = false } = Astro.props;
+const { slug, formFirst = false, split = false } = Astro.props;
 ---
-<section class:list={['comments', formFirst && 'comments-form-first']} id="comments" data-comments data-slug={slug}>
+<section class:list={['comments', formFirst && 'comments-form-first', split && 'comments-split']} id="comments" data-comments data-slug={slug}>
   {(formFirst ? ['form', 'list'] : ['list', 'form']).map((part) =>
     part === 'form' ? (
-      <>
+      <div class="comment-form-pane">
         <h2 id="comment-form-title">留个言</h2>
         <form class="comment-form music-glass" data-form aria-labelledby="comment-form-title" novalidate>
           <div class="comment-author-row">
@@ -53,15 +55,15 @@ const { slug, formFirst = false } = Astro.props;
 
           <button type="submit" data-submit>发表</button>
         </form>
-      </>
+      </div>
     ) : (
-      <>
+      <div class="comment-list-pane">
         <h2>评论<span class="comment-count" data-count></span></h2>
 
         <p class="comment-empty" data-empty>还没有人留言。你可以是第一个。</p>
         <ol class="comment-list" data-list hidden></ol>
         <p class="comment-error" role="alert" data-error hidden></p>
-      </>
+      </div>
     )
   )}
 </section>

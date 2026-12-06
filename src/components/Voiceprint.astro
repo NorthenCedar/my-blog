@@ -1,4 +1,5 @@
 ---
+import TrueFocusFrame from './TrueFocusFrame.astro';
 /**
  * 留言页 · 声纹带 VOICEPRINT 的**静态形态**（2026-10-14）
  *
@@ -72,14 +73,20 @@
   <div class="vp-ctl" data-vp-ctl>
     <div class="vp-group vp-glass vp-w" role="group" aria-label="声纹带的时间窗" data-vp-window-group>
       <span class="vp-gt">时间窗</span>
-      <button type="button" data-vp-window="all" aria-pressed="true">全部</button>
-      <button type="button" data-vp-window="90" aria-pressed="false">近 90 天</button>
-      <button type="button" data-vp-window="30" aria-pressed="false">近 30 天</button>
+      <span class="vp-options vp-options-3 true-focus">
+        <TrueFocusFrame />
+        <button type="button" data-vp-window="all" aria-pressed="true">全部</button>
+        <button type="button" data-vp-window="90" aria-pressed="false">近 90 天</button>
+        <button type="button" data-vp-window="30" aria-pressed="false">近 30 天</button>
+      </span>
     </div>
     <div class="vp-group vp-glass vp-s" role="group" aria-label="留言排序" data-vp-sort-group>
       <span class="vp-gt">排序</span>
-      <button type="button" data-vp-sort="desc" aria-pressed="true">最新在前</button>
-      <button type="button" data-vp-sort="asc" aria-pressed="false">最早在前</button>
+      <span class="vp-options vp-options-2 true-focus">
+        <TrueFocusFrame />
+        <button type="button" data-vp-sort="desc" aria-pressed="true">最新在前</button>
+        <button type="button" data-vp-sort="asc" aria-pressed="false">最早在前</button>
+      </span>
     </div>
   </div>
 </section>
@@ -184,19 +191,44 @@
     font-family: 'IBM Plex Mono', monospace;
     font-size: var(--fs-xs);
     letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+  /* 归档页同款四角焦框容器：等宽选项格 + 纯 CSS 平移焦框，暗色模式随 --accent-ink 自动切暖橙 */
+  .vp-options {
+    display: inline-grid;
+    align-items: center;
+  }
+  .vp-options-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vp-options-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .vp-options > :global(.focus-frame) {
+    inset: 0 auto 0 0;
+  }
+  .vp-options-2 > :global(.focus-frame) { inline-size: 50%; }
+  .vp-options-3 > :global(.focus-frame) { inline-size: calc(100% / 3); }
+  .vp-options-3:has(> button:nth-of-type(3)[aria-pressed='true']) > :global(.focus-frame) {
+    transform: translateX(200%);
+  }
+  .vp-options :global(.focus-corner) {
+    margin: var(--sp-1);
   }
   .vp-glass button {
+    min-block-size: 2rem;
     background: none;
     border: 0;
     border-radius: var(--sp-1);
-    padding: var(--sp-1) var(--sp-2);
-    color: var(--muted);
+    padding: var(--sp-1) var(--sp-3);
+    color: var(--ink);
     font: inherit;
     font-size: var(--fs-xs);
-    transition: color var(--dur-hover) var(--ease-interact), background var(--dur-hover) var(--ease-interact);
+    white-space: nowrap;
+    cursor: pointer;
   }
   .vp-glass button:hover, .vp-glass button:focus-visible { color: var(--accent-ink); }
-  .vp-glass button[aria-pressed='true'] { color: var(--ink); background: var(--glass-bg-hot); }
+  .vp-glass button:focus-visible {
+    outline: 2px solid var(--accent-ink);
+    outline-offset: 2px;
+  }
+  .vp-glass button[aria-pressed='true'] { color: var(--accent-ink); }
   /* ★ 时间窗那组在 reduce 下没有作用对象（波形压根没画）⇒ 撤掉，
      但**排序**必须留着 —— 排序不是动效，减少动效的用户一样要能用。 */
   @media (prefers-reduced-motion: reduce) {

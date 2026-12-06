@@ -28,6 +28,7 @@ const toRectList = (rects: DOMRect[]): DOMRectList =>
 function createCanvasHarness() {
   const ibeamMoves: { x: number; y: number; ts: number }[] = [];
   const caretBars: { x: number; top: number; h: number; ts: number }[] = [];
+  const boxRects: { x: number; y: number; w: number; h: number; ts: number }[] = [];
   const spriteTools = new WeakMap<HTMLCanvasElement, 'arrow-like' | 'ibeam' | 'cross'>();
   let currentTs = 0;
 
@@ -70,7 +71,11 @@ function createCanvasHarness() {
           caretBars.push({ x, top: y, h, ts: currentTs });
         }
       },
-      strokeRect() {},
+      strokeRect(x: number, y: number, w: number, h: number) {
+        if (isMain && w > 20 && h > 10) {
+          boxRects.push({ x, y, w, h, ts: currentTs });
+        }
+      },
       fillText() {},
       measureText: () => ({ width: 28 }),
       save() {},
@@ -87,6 +92,7 @@ function createCanvasHarness() {
   return {
     ibeamMoves,
     caretBars,
+    boxRects,
     setTs: (ts: number) => {
       currentTs = ts;
     },
@@ -306,6 +312,32 @@ describe('talks-build · 多行换行光标与 caret 行为', () => {
 
     const revIbeamYs = env.canvas.ibeamMoves.map((m) => Math.round(m.y));
     expect(revIbeamYs.indexOf(610)).toBeGreaterThan(revIbeamYs.indexOf(670));
+  });
+
+  it('页面过渡结束后无需滚动，选框纵坐标立即校准到真实文字位置', () => {
+    document.documentElement.classList.add('pt-reveal');
+    const env = setupTalkEnv({
+      vw: 1280,
+      vh: 800,
+      text: '过渡缩放恢复后蓝框应当立刻对准文字',
+      boxHeight: 28,
+      layout: (idx, baseTop) => [makeRect(80 + idx * 14, baseTop, 14, 20)],
+    });
+
+    // 模拟过渡期 .shell scale(0.99) 把首屏元素往下偏 52px
+    env.setBaseTop(152);
+    const tsMid = env.stepFrames(28, 16, 440);
+    expect(env.canvas.boxRects.some((b) => Math.abs(b.y - 152.5) <= 1)).toBe(true);
+
+    // 过渡结束，DOM 回到真实位置 top=100（期间不触发 scroll / resize）
+    env.canvas.boxRects.length = 0;
+    document.documentElement.classList.remove('pt-reveal');
+    env.setBaseTop(100);
+    env.stepFrames(12, 16, tsMid);
+
+    expect(env.canvas.boxRects.length, '过渡结束后应继续绘制选框').toBeGreaterThan(0);
+    const lastBox = env.canvas.boxRects[env.canvas.boxRects.length - 1];
+    expect(Math.abs(lastBox.y - 100.5), `选框仍滞留在旧坐标 y=${lastBox.y}`).toBeLessThanOrEqual(1);
   });
 
   it('系统开启 prefers-reduced-motion: reduce 时不注入构建层且正文直接可见', () => {
