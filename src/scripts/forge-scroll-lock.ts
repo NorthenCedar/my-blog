@@ -7,8 +7,9 @@ export function createForgeScrollLock(body:HTMLElement,bounds:()=>{start:number;
   const samples:{y:number;t:number}[]=[];
   const nowMs=()=>typeof performance!=='undefined'?performance.now():Date.now();
   const stopGlide=()=>{if(glideRaf&&typeof cancelAnimationFrame==='function')cancelAnimationFrame(glideRaf);glideRaf=0;};
-  const clear=()=>{stopGlide();locked=false;body.dataset.chainScrollLock='false';if(timer!==undefined){clearTimeout(timer);timer=undefined;}};
-  const suspend=()=>{bypassed=true;clear();};
+  // clear 只解除断链锁，不打断尚未到达终点的触屏惯性滑行（scroll/frame(0) 在舞台中段每帧都会调 clear）。
+  const clear=()=>{locked=false;body.dataset.chainScrollLock='false';if(timer!==undefined){clearTimeout(timer);timer=undefined;}};
+  const suspend=()=>{stopGlide();bypassed=true;clear();};
   const eligible=()=>ready&&hasFrame&&!completed&&!bypassed&&!disposed&&!document.hidden;
   const position=()=>{const value=bounds();return Number.isFinite(value.start)&&Number.isFinite(value.end)&&value.end>value.start?value:null;};
   const rewind=(y:number,range:{start:number;end:number})=>y<=range.start+(range.end-range.start)*.88;
@@ -98,6 +99,7 @@ export function createForgeScrollLock(body:HTMLElement,bounds:()=>{start:number;
         return;
       }
     }
+    if(delta<0)stopGlide();
     down(event,delta);
   },{...options,passive:false});
   const endTouch=()=>{
@@ -117,6 +119,7 @@ export function createForgeScrollLock(body:HTMLElement,bounds:()=>{start:number;
     if(event.key===' '&&target?.closest?.('button,a[href],[role="button"]'))return;
     stopGlide();
     const delta=event.key==='ArrowDown'?40:event.key==='PageDown'||event.key===' '?window.innerHeight*.85:event.key==='End'?Infinity:0;
+    if(delta<0)stopGlide();
     down(event,delta);
   },options);
   window.addEventListener('scroll',()=>{
@@ -134,7 +137,7 @@ export function createForgeScrollLock(body:HTMLElement,bounds:()=>{start:number;
       if(disposed||!ready)return;
       if(!Number.isFinite(amount)){suspend();return;}
       hasFrame=true;
-      if(amount>=1){completed=true;bypassed=false;lastAmount=1;clear();return;}
+      if(amount>=1){stopGlide();completed=true;bypassed=false;lastAmount=1;clear();return;}
       completed=false;
       if(amount<=0){
         // 等待触发时也可能超时；必须真正上滚离开演出区后才重新待命。
@@ -146,6 +149,6 @@ export function createForgeScrollLock(body:HTMLElement,bounds:()=>{start:number;
       if(reversing||rewind(window.scrollY,range)){clear();return;}
       hold(Math.min(window.scrollY,range.end));if(window.scrollY>ceiling+.5)move(ceiling);
     },
-    dispose(){if(disposed)return;disposed=true;events.abort();clear();if(previous===undefined)delete body.dataset.chainScrollLock;else body.dataset.chainScrollLock=previous;},
+    dispose(){if(disposed)return;disposed=true;stopGlide();events.abort();clear();if(previous===undefined)delete body.dataset.chainScrollLock;else body.dataset.chainScrollLock=previous;},
   };
 }

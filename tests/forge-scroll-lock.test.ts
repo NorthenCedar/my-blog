@@ -80,9 +80,10 @@ describe('断链演出只限制页面向下滚动',()=>{
   });
   it('手机端断链前迅速向下划与惯性滑行从首帧接管，抬手微停不吞速度且严格停在终点不越界',async()=>{
     vi.useFakeTimers();
-    const frames:FrameRequestCallback[]=[];
-    vi.stubGlobal('requestAnimationFrame',(cb:FrameRequestCallback)=>{frames.push(cb);return frames.length;});
-    vi.stubGlobal('cancelAnimationFrame',()=>{});
+    const frames=new Map<number,FrameRequestCallback>();
+    let nextId=0;
+    vi.stubGlobal('requestAnimationFrame',(cb:FrameRequestCallback)=>{const id=++nextId;frames.set(id,cb);return id;});
+    vi.stubGlobal('cancelAnimationFrame',(id:number)=>{frames.delete(id);});
     const f=await fixture();
     f.scroll(200);
     f.send('touchstart',{touches:[{clientY:600}]});
@@ -95,25 +96,29 @@ describe('断链演出只限制页面向下滚动',()=>{
     f.send('touchmove',{touches:[{clientY:426}]});
     vi.advanceTimersByTime(10);
     f.send('touchend',{});
-    expect(frames.length).toBeGreaterThan(0);
+    expect(frames.size).toBeGreaterThan(0);
+    // 真实浏览器每帧 scrollTo 都会触发 scroll 事件且场景回调 frame(0)，绝不能因此误杀惯性滑行
     let ts=performance.now();
-    for(let i=0;i<60&&frames.length;i++){
-      const cb=frames.shift()!;
+    for(let i=0;i<60&&frames.size;i++){
+      const [[id,cb]]=[...frames.entries()];
+      frames.delete(id);
       ts+=16;
       cb(ts);
+      f.send('scroll',{});
+      f.gate.frame(0);
       expect(f.win.scrollY).toBeLessThanOrEqual(1600);
     }
     expect(f.win.scrollY).toBe(1600);
     expect(f.body.dataset.chainScrollLock).toBe('true');
 
     // 按住停顿超过 80ms 后松手，不应误触发惯性滑行
-    f.gate.frame(0);f.scroll(400);frames.length=0;
+    f.gate.frame(0);f.scroll(400);frames.clear();
     f.send('touchstart',{touches:[{clientY:600}]});
     vi.advanceTimersByTime(16);
     f.send('touchmove',{touches:[{clientY:500}]});
     vi.advanceTimersByTime(120);
     f.send('touchend',{});
-    expect(frames.length).toBe(0);
+    expect(frames.size).toBe(0);
   });
 });
 
