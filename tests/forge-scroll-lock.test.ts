@@ -78,21 +78,26 @@ describe('断链演出只限制页面向下滚动',()=>{
     f.scroll(2000);expect(f.win.scrollY).toBe(2000);f.gate.frame(.2);expect(f.body.dataset.chainScrollLock).toBe('false');
     f.scroll(1300);f.gate.frame(0);f.scroll(1500);expect(f.send('wheel',{deltaY:500,deltaMode:0}).defaultPrevented).toBe(true);
   });
-  it('手机端断链前迅速向下划与惯性滑行从首帧接管，严格停在终点不越界弹回',async()=>{
+  it('手机端断链前迅速向下划与惯性滑行从首帧接管，抬手微停不吞速度且严格停在终点不越界',async()=>{
     vi.useFakeTimers();
     const frames:FrameRequestCallback[]=[];
     vi.stubGlobal('requestAnimationFrame',(cb:FrameRequestCallback)=>{frames.push(cb);return frames.length;});
     vi.stubGlobal('cancelAnimationFrame',()=>{});
     const f=await fixture();
-    f.scroll(1200);
-    f.send('touchstart',{touches:[{clientY:500}]});
+    f.scroll(200);
+    f.send('touchstart',{touches:[{clientY:600}]});
     vi.advanceTimersByTime(16);
-    const moveEvt=f.send('touchmove',{touches:[{clientY:380}]});
-    expect(moveEvt.defaultPrevented).toBe(true);
-    expect(f.win.scrollY).toBe(1320);
+    expect(f.send('touchmove',{touches:[{clientY:510}]}).defaultPrevented).toBe(true);
+    vi.advanceTimersByTime(16);
+    expect(f.send('touchmove',{touches:[{clientY:430}]}).defaultPrevented).toBe(true);
+    // 模拟手指抬起前一帧轻微减速，不应把刚才的甩手惯性吞掉
+    vi.advanceTimersByTime(16);
+    f.send('touchmove',{touches:[{clientY:426}]});
+    vi.advanceTimersByTime(10);
     f.send('touchend',{});
-    let ts=100;
-    for(let i=0;i<30&&frames.length;i++){
+    expect(frames.length).toBeGreaterThan(0);
+    let ts=performance.now();
+    for(let i=0;i<60&&frames.length;i++){
       const cb=frames.shift()!;
       ts+=16;
       cb(ts);
@@ -100,6 +105,15 @@ describe('断链演出只限制页面向下滚动',()=>{
     }
     expect(f.win.scrollY).toBe(1600);
     expect(f.body.dataset.chainScrollLock).toBe('true');
+
+    // 按住停顿超过 80ms 后松手，不应误触发惯性滑行
+    f.gate.frame(0);f.scroll(400);frames.length=0;
+    f.send('touchstart',{touches:[{clientY:600}]});
+    vi.advanceTimersByTime(16);
+    f.send('touchmove',{touches:[{clientY:500}]});
+    vi.advanceTimersByTime(120);
+    f.send('touchend',{});
+    expect(frames.length).toBe(0);
   });
 });
 

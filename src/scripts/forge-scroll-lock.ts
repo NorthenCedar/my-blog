@@ -3,7 +3,9 @@ export function createForgeScrollLock(body:HTMLElement,bounds:()=>{start:number;
   const events=new AbortController(),options={signal:events.signal};
   const previous=body.dataset.chainScrollLock;
   let ready=false,hasFrame=false,completed=false,bypassed=false,disposed=false,locked=false;
-  let ceiling=0,lastAmount=0,touchY:number|null=null,touchAt=0,touchVy=0,glideRaf=0,timer:ReturnType<typeof setTimeout>|undefined;
+  let ceiling=0,lastAmount=0,touchY:number|null=null,glideRaf=0,timer:ReturnType<typeof setTimeout>|undefined;
+  const samples:{y:number;t:number}[]=[];
+  const nowMs=()=>typeof performance!=='undefined'?performance.now():Date.now();
   const stopGlide=()=>{if(glideRaf&&typeof cancelAnimationFrame==='function')cancelAnimationFrame(glideRaf);glideRaf=0;};
   const clear=()=>{stopGlide();locked=false;body.dataset.chainScrollLock='false';if(timer!==undefined){clearTimeout(timer);timer=undefined;}};
   const suspend=()=>{bypassed=true;clear();};
@@ -31,20 +33,41 @@ export function createForgeScrollLock(body:HTMLElement,bounds:()=>{start:number;
       if(event.cancelable)event.preventDefault();hold(range.end);move(range.end);
     }
   }
+  function pushSample(y:number,t:number){
+    samples.push({y,t});
+    while(samples.length>2&&t-samples[0].t>110)samples.shift();
+  }
+  /** 按最近 ~110ms 窗口计算向下甩手速度，避免抬手最后一帧微小停顿把惯性吞掉。 */
+  function releaseVelocity(now:number){
+    if(samples.length<2)return 0;
+    const last=samples[samples.length-1];
+    if(now-last.t>80)return 0;
+    const first=samples[0];
+    const span=Math.max(8,last.t-first.t);
+    const avg=(first.y-last.y)/span;
+    let peak=0;
+    for(let i=1;i<samples.length;i++){
+      const dt=Math.max(8,samples[i].t-samples[i-1].t);
+      const seg=(samples[i-1].y-samples[i].y)/dt;
+      if(seg>peak)peak=seg;
+    }
+    return avg>0?Math.max(avg,peak*0.75):0;
+  }
   function startGlide(initialVelocity:number){
     if(typeof requestAnimationFrame!=='function')return;
     stopGlide();
-    let v=Math.min(initialVelocity,3.2),prev=typeof performance!=='undefined'?performance.now():Date.now();
+    // 对齐手机原生 fling 衰减（τ=380ms，上限 6.5px/ms）：快划 1～2 下直达终点，硬性夹死不越界。
+    let v=Math.min(initialVelocity,6.5),prev=nowMs();
     const step=(ts:number)=>{
       glideRaf=0;
       if(locked||!eligible())return;
       const range=position();if(!range)return;
-      const now=Number.isFinite(ts)?ts:(typeof performance!=='undefined'?performance.now():Date.now());
+      const now=Number.isFinite(ts)?ts:nowMs();
       const dt=Math.min(40,Math.max(4,now-prev));prev=now;
       const next=window.scrollY+v*dt;
       if(next>=range.end){hold(range.end);move(range.end);return;}
       move(next);
-      v*=Math.exp(-dt/220);
+      v*=Math.exp(-dt/380);
       if(v>0.06)glideRaf=requestAnimationFrame(step);
     };
     glideRaf=requestAnimationFrame(step);
@@ -56,16 +79,14 @@ export function createForgeScrollLock(body:HTMLElement,bounds:()=>{start:number;
   },{...options,passive:false});
   window.addEventListener('touchstart',event=>{
     stopGlide();
+    samples.length=0;
     touchY=event.touches.length===1?event.touches[0].clientY:null;
-    touchAt=typeof performance!=='undefined'?performance.now():Date.now();
-    touchVy=0;
+    if(touchY!==null)pushSample(touchY,nowMs());
   },{...options,passive:true});
   window.addEventListener('touchmove',event=>{
     if(touchY===null||event.touches.length!==1)return;
     const next=event.touches[0].clientY,delta=touchY-next;touchY=next;
-    const now=typeof performance!=='undefined'?performance.now():Date.now();
-    const dt=Math.max(8,now-touchAt);touchAt=now;
-    touchVy=delta>0?(touchVy*0.4+(delta/dt)*0.6):0;
+    pushSample(next,nowMs());
     // 手机端在断链前向下划时，从首帧 touchmove 接管跟手滚动，避免原生合成器惯性冲过终点后再弹回。
     if(delta>0&&eligible()&&!overlay(event.target)){
       const range=position();
@@ -80,14 +101,15 @@ export function createForgeScrollLock(body:HTMLElement,bounds:()=>{start:number;
     down(event,delta);
   },{...options,passive:false});
   const endTouch=()=>{
-    const v=touchVy;touchY=null;touchVy=0;
-    if(!locked&&eligible()&&v>0.18){
+    const v=releaseVelocity(nowMs());
+    touchY=null;samples.length=0;
+    if(!locked&&eligible()&&v>0.12){
       const range=position();
       if(range&&window.scrollY<range.end)startGlide(v);
     }
   };
   window.addEventListener('touchend',endTouch,options);
-  window.addEventListener('touchcancel',()=>{touchY=null;touchVy=0;stopGlide();},options);
+  window.addEventListener('touchcancel',()=>{touchY=null;samples.length=0;stopGlide();},options);
   window.addEventListener('keydown',event=>{
     if(event.ctrlKey||event.metaKey||event.altKey||(event.key===' '&&event.shiftKey))return;
     const target=event.target as HTMLElement|null;
