@@ -3,14 +3,16 @@ export function createForgeScrollLock(body:HTMLElement,bounds:()=>{start:number;
   const events=new AbortController(),options={signal:events.signal};
   const previous=body.dataset.chainScrollLock;
   let ready=false,hasFrame=false,completed=false,bypassed=false,disposed=false,locked=false;
-  let ceiling=0,lastAmount=0,touchY:number|null=null,timer:ReturnType<typeof setTimeout>|undefined;
-  const clear=()=>{locked=false;body.dataset.chainScrollLock='false';if(timer!==undefined){clearTimeout(timer);timer=undefined;}};
+  let ceiling=0,lastAmount=0,touchY:number|null=null,touchAt=0,touchVy=0,glideRaf=0,timer:ReturnType<typeof setTimeout>|undefined;
+  const stopGlide=()=>{if(glideRaf&&typeof cancelAnimationFrame==='function')cancelAnimationFrame(glideRaf);glideRaf=0;};
+  const clear=()=>{stopGlide();locked=false;body.dataset.chainScrollLock='false';if(timer!==undefined){clearTimeout(timer);timer=undefined;}};
   const suspend=()=>{bypassed=true;clear();};
   const eligible=()=>ready&&hasFrame&&!completed&&!bypassed&&!disposed&&!document.hidden;
   const position=()=>{const value=bounds();return Number.isFinite(value.start)&&Number.isFinite(value.end)&&value.end>value.start?value:null;};
   const rewind=(y:number,range:{start:number;end:number})=>y<=range.start+(range.end-range.start)*.88;
   const move=(top:number)=>{if(window.scrollY>top+.5||window.scrollY<top-.5)window.scrollTo({top,behavior:'instant'});};
   function hold(top:number){
+    stopGlide();
     if(!locked){
       locked=true;ceiling=top;body.dataset.chainScrollLock='true';
       // 即使位置没变也要调用一次，取消此前滚轮或锚点留下的平滑滚动。
@@ -29,21 +31,69 @@ export function createForgeScrollLock(body:HTMLElement,bounds:()=>{start:number;
       if(event.cancelable)event.preventDefault();hold(range.end);move(range.end);
     }
   }
+  function startGlide(initialVelocity:number){
+    if(typeof requestAnimationFrame!=='function')return;
+    stopGlide();
+    let v=Math.min(initialVelocity,3.2),prev=typeof performance!=='undefined'?performance.now():Date.now();
+    const step=(ts:number)=>{
+      glideRaf=0;
+      if(locked||!eligible())return;
+      const range=position();if(!range)return;
+      const now=Number.isFinite(ts)?ts:(typeof performance!=='undefined'?performance.now():Date.now());
+      const dt=Math.min(40,Math.max(4,now-prev));prev=now;
+      const next=window.scrollY+v*dt;
+      if(next>=range.end){hold(range.end);move(range.end);return;}
+      move(next);
+      v*=Math.exp(-dt/220);
+      if(v>0.06)glideRaf=requestAnimationFrame(step);
+    };
+    glideRaf=requestAnimationFrame(step);
+  }
   window.addEventListener('wheel',event=>{
     if(event.ctrlKey)return;
+    stopGlide();
     down(event,event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?window.innerHeight:1));
   },{...options,passive:false});
-  window.addEventListener('touchstart',event=>{touchY=event.touches.length===1?event.touches[0].clientY:null;},{...options,passive:true});
+  window.addEventListener('touchstart',event=>{
+    stopGlide();
+    touchY=event.touches.length===1?event.touches[0].clientY:null;
+    touchAt=typeof performance!=='undefined'?performance.now():Date.now();
+    touchVy=0;
+  },{...options,passive:true});
   window.addEventListener('touchmove',event=>{
     if(touchY===null||event.touches.length!==1)return;
-    const next=event.touches[0].clientY,delta=touchY-next;touchY=next;down(event,delta);
+    const next=event.touches[0].clientY,delta=touchY-next;touchY=next;
+    const now=typeof performance!=='undefined'?performance.now():Date.now();
+    const dt=Math.max(8,now-touchAt);touchAt=now;
+    touchVy=delta>0?(touchVy*0.4+(delta/dt)*0.6):0;
+    // 手机端在断链前向下划时，从首帧 touchmove 接管跟手滚动，避免原生合成器惯性冲过终点后再弹回。
+    if(delta>0&&eligible()&&!overlay(event.target)){
+      const range=position();
+      if(range&&(locked||window.scrollY<=range.end)){
+        if(event.cancelable)event.preventDefault();
+        if(locked)return;
+        if(window.scrollY+delta>=range.end){hold(range.end);move(range.end);}
+        else move(window.scrollY+delta);
+        return;
+      }
+    }
+    down(event,delta);
   },{...options,passive:false});
-  window.addEventListener('touchend',()=>{touchY=null;},options);
+  const endTouch=()=>{
+    const v=touchVy;touchY=null;touchVy=0;
+    if(!locked&&eligible()&&v>0.18){
+      const range=position();
+      if(range&&window.scrollY<range.end)startGlide(v);
+    }
+  };
+  window.addEventListener('touchend',endTouch,options);
+  window.addEventListener('touchcancel',()=>{touchY=null;touchVy=0;stopGlide();},options);
   window.addEventListener('keydown',event=>{
     if(event.ctrlKey||event.metaKey||event.altKey||(event.key===' '&&event.shiftKey))return;
     const target=event.target as HTMLElement|null;
     if(target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"]'))return;
     if(event.key===' '&&target?.closest?.('button,a[href],[role="button"]'))return;
+    stopGlide();
     const delta=event.key==='ArrowDown'?40:event.key==='PageDown'||event.key===' '?window.innerHeight*.85:event.key==='End'?Infinity:0;
     down(event,delta);
   },options);

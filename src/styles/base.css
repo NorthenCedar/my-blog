@@ -27,6 +27,7 @@ html::-webkit-scrollbar {
 
 body {
   margin: 0;
+  overflow-x: clip;
   background: var(--paper);
   color: var(--ink);
   /* 中文走系统栈：不下载中文字体（design-spec.md §1.2）。

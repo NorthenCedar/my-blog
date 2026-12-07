@@ -78,6 +78,29 @@ describe('断链演出只限制页面向下滚动',()=>{
     f.scroll(2000);expect(f.win.scrollY).toBe(2000);f.gate.frame(.2);expect(f.body.dataset.chainScrollLock).toBe('false');
     f.scroll(1300);f.gate.frame(0);f.scroll(1500);expect(f.send('wheel',{deltaY:500,deltaMode:0}).defaultPrevented).toBe(true);
   });
+  it('手机端断链前迅速向下划与惯性滑行从首帧接管，严格停在终点不越界弹回',async()=>{
+    vi.useFakeTimers();
+    const frames:FrameRequestCallback[]=[];
+    vi.stubGlobal('requestAnimationFrame',(cb:FrameRequestCallback)=>{frames.push(cb);return frames.length;});
+    vi.stubGlobal('cancelAnimationFrame',()=>{});
+    const f=await fixture();
+    f.scroll(1200);
+    f.send('touchstart',{touches:[{clientY:500}]});
+    vi.advanceTimersByTime(16);
+    const moveEvt=f.send('touchmove',{touches:[{clientY:380}]});
+    expect(moveEvt.defaultPrevented).toBe(true);
+    expect(f.win.scrollY).toBe(1320);
+    f.send('touchend',{});
+    let ts=100;
+    for(let i=0;i<30&&frames.length;i++){
+      const cb=frames.shift()!;
+      ts+=16;
+      cb(ts);
+      expect(f.win.scrollY).toBeLessThanOrEqual(1600);
+    }
+    expect(f.win.scrollY).toBe(1600);
+    expect(f.body.dataset.chainScrollLock).toBe('true');
+  });
 });
 
 it('只有看得见且允许动效的舞台在静态首帧之后加载，失去上下文时释放并等待恢复', async () => {
