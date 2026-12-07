@@ -419,6 +419,14 @@ groups:
         badge: 薅羊毛社区
         cta: 逛逛社区
         tags: [社区, 薅羊毛, 福利攻略]
+      - name: SiteTalk 社区
+        href: https://www.sitetalk.net/
+        summary: 界面清爽的技术与建站交流社区，涵盖 AI、开发运维、VPS、Linux 与资源锦囊等板块。
+        detail: 氛围不错的新兴中文技术论坛，自带分区清晰的讨论区与实时聊天室，常能刷到 AI 工具最新羊毛与用法、免费 Linux 容器、1Panel 与建站运维脚本等实用干货，折腾网站和服务器时逛一逛很有收获。
+        badge: 技术与建站社区
+        cta: 逛逛社区
+        images: [/resources/covers/sitetalk.webp]
+        tags: [社区, 建站运维, AI与VPS]
       - name: Shizuku Chat（端到端加密聊天）
         href: https://www.lk-shizuku.top/chat/
         summary: 我朋友做的端到端加密聊天软件，轻量干净、体验顺手，欢迎去体验支持一下！
