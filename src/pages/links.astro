@@ -413,6 +413,17 @@ const linkAttrs = (h: string) => (isExternal(h) ? { target: '_blank', rel: 'noop
     display: none;
   }
 
+  /* 移动端改用静态底边视口锚定，消除浏览器地址栏伸缩时的上下跳闪。 */
+  @media (max-width: 767px) {
+    @supports (height: 100svh) {
+      .inf-ink-plate {
+        top: auto;
+        bottom: 50svh;
+        transform: translate(-50%, 50%);
+      }
+    }
+  }
+
   .lede {
     margin: var(--sp-4) 0 0;
     max-width: var(--measure);

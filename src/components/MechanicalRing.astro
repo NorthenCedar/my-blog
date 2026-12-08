@@ -74,5 +74,13 @@ import nightPlate from '../assets/tags/plates/mechanical-ring-night.webp';
     .mechanical-ring {
       width: var(--plate-w, min(96vw, 700px, 150vh));
     }
+    @supports (height: 100svh) {
+      .mechanical-ring {
+        top: auto;
+        bottom: 50svh;
+        width: var(--plate-w, min(96vw, 700px, 150svh));
+        transform: translate(-50%, 50%);
+      }
+    }
   }
 </style>

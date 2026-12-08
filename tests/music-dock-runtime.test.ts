@@ -28,7 +28,7 @@ function setup(prefix=''){
   const frames:FrameRequestCallback[]=[];
   vi.spyOn(window,'requestAnimationFrame').mockImplementation(fn=>{frames.push(fn);return frames.length;});
   vi.spyOn(window,'cancelAnimationFrame').mockImplementation(()=>{});
-  bar.getBoundingClientRect=()=>rect(parseFloat(root.style.getPropertyValue('--music-dock-x'))||0,parseFloat(root.style.getPropertyValue('--music-dock-y'))||0,280,60);
+  bar.getBoundingClientRect=()=>rect(parseFloat(root.style.getPropertyValue('--music-dock-x'))||0,window.innerHeight-(parseFloat(root.style.getPropertyValue('--music-dock-bottom'))||0)-60,280,60);
   panel.getBoundingClientRect=()=>rect(0,0,300,160);
   return {root,bar,panel,flush:()=>{for(const fn of frames.splice(0))fn(0);}};
 }
@@ -74,7 +74,25 @@ it('阅读尺在画外准备入场时也保留完整高度，不因其滑入而�
   const {root,bar}=setup('<aside data-rule></aside>');
   document.querySelector<HTMLElement>('[data-rule]')!.getBoundingClientRect=()=>rect(0,810,1280,52);
   const dock=createMusicDock(root,()=>{});cleanup=dock.dispose;
-  expect(parseFloat(root.style.getPropertyValue('--music-dock-y'))+bar.getBoundingClientRect().height).toBeLessThanOrEqual(800-52-12);
+  expect(parseFloat(root.style.getPropertyValue('--music-dock-bottom'))).toBeGreaterThanOrEqual(52+12);
+  expect(bar.getBoundingClientRect().bottom).toBeLessThanOrEqual(800-52-12);
+});
+
+it('手机地址栏伸缩只改变视口高度时，底边锚定偏移保持不变且不触发重排',()=>{
+  const {root,flush}=setup();
+  const onMove=vi.fn();
+  const dock=createMusicDock(root,onMove);cleanup=dock.dispose;
+  onMove.mockClear();
+  const initialBottom=root.style.getPropertyValue('--music-dock-bottom');
+  expect(initialBottom).toBe('12px');
+  Object.defineProperty(window,'innerHeight',{configurable:true,value:744});
+  window.dispatchEvent(new Event('resize'));flush();
+  expect(root.style.getPropertyValue('--music-dock-bottom')).toBe('12px');
+  expect(onMove).not.toHaveBeenCalled();
+  Object.defineProperty(window,'innerHeight',{configurable:true,value:800});
+  window.dispatchEvent(new Event('resize'));flush();
+  expect(root.style.getPropertyValue('--music-dock-bottom')).toBe('12px');
+  expect(onMove).not.toHaveBeenCalled();
 });
 
 it('远离播放条的控件不用读取计算样式，覆盖的控件仍让出点击', () => {

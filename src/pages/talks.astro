@@ -834,6 +834,17 @@ const plate = PLATES['/src/assets/talks/plates/drift-main.webp']?.default;
   :global(body.talks-plate .page-inf) {
     display: none;
   }
+
+  /* 移动端改用静态底边视口锚定，消除浏览器地址栏伸缩时的上下跳闪。 */
+  @media (max-width: 767px) {
+    @supports (height: 100svh) {
+      .float-plate {
+        top: auto;
+        bottom: 50svh;
+        transform: translate(-50%, 50%);
+      }
+    }
+  }
 </style>
 
 <script>

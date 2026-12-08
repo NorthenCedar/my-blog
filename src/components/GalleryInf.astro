@@ -130,4 +130,15 @@ import plate from '../assets/gallery/plates/inf-brush.webp';
   :global(body.gallery-inf-plate .page-inf) {
     display: none;
   }
+
+  /* 移动端改用静态底边视口锚定，消除浏览器地址栏伸缩时的上下跳闪。 */
+  @media (max-width: 767px) {
+    @supports (height: 100svh) {
+      .gallery-inf {
+        top: auto;
+        bottom: 50svh;
+        transform: translate(-50%, 50%);
+      }
+    }
+  }
 </style>

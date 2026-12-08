@@ -796,6 +796,17 @@ const CHRONO = (() => {
       display: none;
     }
   }
+
+  /* 移动端改用静态底边视口锚定并同步更新居中变量，保留呼吸动效且消除地址栏伸缩跳闪。 */
+  @media (max-width: 767px) {
+    @supports (height: 100svh) {
+      .log-inf {
+        top: auto;
+        bottom: 50svh;
+        --log-inf-center: translate(-50%, 50%);
+      }
+    }
+  }
 </style>
 
 <script>

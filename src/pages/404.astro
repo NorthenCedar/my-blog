@@ -203,5 +203,13 @@ const plate = PLATES['/src/assets/404/plates/inf-frac.webp']?.default;
     .frac-inf {
       width: var(--plate-w, min(230vw, 1400px, 150vh));
     }
+    @supports (height: 100svh) {
+      .frac-inf {
+        top: auto;
+        bottom: 50svh;
+        width: var(--plate-w, min(230vw, 1400px, 150svh));
+        transform: translate(-50%, 50%);
+      }
+    }
   }
 </style>

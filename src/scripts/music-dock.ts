@@ -57,9 +57,9 @@ export function createMusicDock(root:HTMLElement,onMove:()=>void) {
     const style = win.getComputedStyle(el);
     return visibleStyle(style) && style.pointerEvents !== 'none';
   };
-  const place = (part: string, x: number, y: number) => {
+  const place = (part: string, x: number, bottom: number) => {
     root.style.setProperty(`--music-${part}-x`, x+'px');
-    root.style.setProperty(`--music-${part}-y`, y+'px');
+    root.style.setProperty(`--music-${part}-bottom`, bottom+'px');
   };
   const placePanel=()=>{
     if(!opened)return;
@@ -72,19 +72,22 @@ export function createMusicDock(root:HTMLElement,onMove:()=>void) {
     let y=anchor.top-p.height-12;
     if(y<minY)y=anchor.bottom+12;
     y=Math.max(minY,Math.min(win.innerHeight-p.height-12-safe.bottom,y));
-    place('panel', x, y);
+    const bottom=Math.max(0,win.innerHeight-y-p.height);
+    place('panel', x, bottom);
   };
   const update=()=>{
     if(frame)win.cancelAnimationFrame(frame);frame=0;if(!live)return;
     if(dirty){
       dirty=false;
       const r=bar.getBoundingClientRect(),safe=safeArea();
+      const barWidth=r.width||224,barHeight=r.height||52;
       const obstacles = fixed.map(fixedBox).filter((box): box is DockBox => box !== null);
-      const p=chooseMusicDock(win.innerWidth,win.innerHeight,{width:r.width||224,height:r.height||52},obstacles,{...safe,bottom:safe.bottom+safe.pageBottom});
+      const p=chooseMusicDock(win.innerWidth,win.innerHeight,{width:barWidth,height:barHeight},obstacles,{...safe,bottom:safe.bottom+safe.pageBottom});
       available=!!p;
-      const anchor=p||{left:Math.max(0,win.innerWidth-r.width-12-safe.right),top:Math.max(0,win.innerHeight-r.height-12-safe.bottom)};
-      const key=anchor.left+':'+anchor.top;
-      if(key!==position){onMove();position=key;place('dock',anchor.left,anchor.top);}
+      const anchor=p||{left:Math.max(0,win.innerWidth-barWidth-12-safe.right),top:Math.max(0,win.innerHeight-barHeight-12-safe.bottom)};
+      const bottom=Math.max(0,win.innerHeight-anchor.top-barHeight);
+      const key=anchor.left+':'+bottom;
+      if(key!==position){onMove();position=key;place('dock',anchor.left,bottom);}
     }
     // 菜单收起后仍用非模态 dialog 承载入口，播放器只在真正的遮罩期间退让。
     const modal=!!doc.querySelector('.lb.on,.splb.on,dialog:modal');

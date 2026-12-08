@@ -610,5 +610,12 @@ const scrolls = Astro.url.pathname !== '/gallery/';
     body.chrome-page .page-inf {
       width: min(150vw, 900px);
     }
+    @supports (height: 100svh) {
+      body.chrome-page .page-inf {
+        top: auto;
+        bottom: 50svh;
+        transform: translate(-50%, 50%);
+      }
+    }
   }
 </style>

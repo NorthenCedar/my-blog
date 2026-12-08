@@ -1913,5 +1913,12 @@ onPage(({document, addEventListener}) => {
     }
     .tsl-view { display: none; }         /* 时间切片：手机走静态回退层 */
     .tsl-stage { min-height: 52vh; }
+    @supports (height: 100svh) {
+      .paper-inf {
+        top: auto;
+        bottom: 50svh;
+        transform: translate(-50%, 50%);
+      }
+    }
   }
 </style>

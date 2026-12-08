@@ -47,7 +47,7 @@ if (musicOrder.playlist !== MUSIC_PLAYLIST) throw new Error('音乐顺序配置�
   </section>
 </aside>
 <style>
-  .music{--music-safe-top:env(safe-area-inset-top,0px);--music-safe-right:env(safe-area-inset-right,0px);--music-safe-bottom:env(safe-area-inset-bottom,0px);--music-safe-left:env(safe-area-inset-left,0px);position:fixed;left:var(--music-dock-x,calc(100vw - 236px));top:var(--music-dock-y,calc(100dvh - 64px));z-index:35;width:min(224px,calc(100vw - 24px));pointer-events:none;font-size:var(--fs-xs);color:var(--music-page-ink,var(--ink))}
+  .music{--music-safe-top:env(safe-area-inset-top,0px);--music-safe-right:env(safe-area-inset-right,0px);--music-safe-bottom:env(safe-area-inset-bottom,0px);--music-safe-left:env(safe-area-inset-left,0px);position:fixed;left:var(--music-dock-x,calc(100vw - 236px));bottom:var(--music-dock-bottom,calc(12px + var(--music-safe-bottom)));z-index:35;width:min(224px,calc(100vw - 24px));pointer-events:none;font-size:var(--fs-xs);color:var(--music-page-ink,var(--ink))}
   .music[hidden],.music-panel[hidden],.music-morph[hidden],.mp-glyph-pause{display:none}
   .music-morph{position:absolute;z-index:2;pointer-events:none;border-radius:var(--morph-rx,28px) / var(--morph-ry,28px);will-change:transform;transform-origin:0 0}
   .music .mp-filter{position:absolute;width:0;height:0;pointer-events:none}
@@ -70,7 +70,7 @@ if (musicOrder.playlist !== MUSIC_PLAYLIST) throw new Error('音乐顺序配置�
   .music-signal i:nth-child(2),.music-signal i:nth-child(4){height:15px}.music-signal i:nth-child(3){height:21px}
   .music.is-playing .music-signal i{animation:music-pulse .7s ease-in-out infinite alternate}
   .music.is-playing .music-signal i:nth-child(2n){animation-delay:-.4s}.music.is-playing .music-signal i:nth-child(3){animation-delay:-.2s}
-  .music-panel{pointer-events:auto;position:fixed;top:var(--music-panel-y,12px);left:var(--music-panel-x,12px);z-index:3;display:flex;flex-direction:column;width:min(352px,calc(100vw - var(--sp-6)));max-height:calc(100dvh - 124px);padding:var(--sp-4);border-radius:28px;transform-origin:var(--sp-6) bottom}
+  .music-panel{pointer-events:auto;position:fixed;bottom:var(--music-panel-bottom,76px);left:var(--music-panel-x,12px);z-index:3;display:flex;flex-direction:column;width:min(352px,calc(100vw - var(--sp-6)));max-height:calc(100dvh - 124px);padding:var(--sp-4);border-radius:28px;transform-origin:var(--sp-6) bottom}
   .music-panel-content{display:flex;flex-direction:column;flex:1;min-height:0}
   .music-heading{display:flex;align-items:center;gap:var(--sp-3);flex-shrink:0}
   .music[data-over-footer] .music-bar{color:var(--music-surface-ink,var(--footer-value));--music-glass-accent:var(--music-surface-ink,var(--footer-value));--music-glass-muted:var(--music-surface-ink,var(--footer-link));}
