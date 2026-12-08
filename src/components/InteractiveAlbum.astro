@@ -38,6 +38,7 @@ const { album, no } = Astro.props;
   </div>
   <AlbumIndexHeading album={album} no={no} />
   <PhotoWall albums={[album]} />
+  <noscript><style>body{overflow:auto!important}body>:is(.topbar,.foot){display:flex!important}.interactive-album{max-width:var(--wrap)!important;min-height:0!important;padding:var(--sp-7) var(--gutter) var(--sp-8)!important}.interactive-album .album-heading{position:static!important;padding:0!important;pointer-events:auto!important}.interactive-album .scene-title{position:static!important;inline-size:auto!important;block-size:auto!important;overflow:visible!important;clip-path:none!important;pointer-events:auto!important}.interactive-album .wf{display:block!important}</style></noscript>
 </section>
 
 <style>
@@ -52,6 +53,47 @@ const { album, no } = Astro.props;
     display: none;
   }
   .interactive-album[data-scene="interactive"] { max-width: none; padding: 0; }
+  /* 默认直接进入互动模板加载态，不先闪出“查看全部”砖墙；仅在切到索引、失败超时或减少动效时显示砖墙。 */
+  @media (prefers-reduced-motion: no-preference) {
+    :global(body:has([data-interactive-album]:not([data-scene="index"]):not([data-fallback]))) { overflow: hidden; }
+    :global(body:has([data-interactive-album]:not([data-scene="index"]):not([data-fallback])) > :is(.topbar, .site-menu-dialog, .foot)) {
+      display: none;
+    }
+    .interactive-album:not([data-scene="index"]):not([data-fallback]) {
+      max-width: none;
+      min-height: 100dvh;
+      padding: 0;
+    }
+    .interactive-album:not([data-scene="index"]):not([data-fallback]) .album-heading {
+      position: absolute;
+      z-index: 2;
+      inset: 0 0 auto;
+      max-width: none;
+      padding: var(--sp-3) var(--gutter);
+      pointer-events: none;
+    }
+    .interactive-album:not([data-scene="index"]):not([data-fallback]) .album-heading .liquid-glass {
+      pointer-events: auto;
+      background: color-mix(in srgb, var(--paper) 92%, transparent);
+      transition: background var(--dur-hover) var(--ease-interact);
+    }
+    .interactive-album:not([data-scene="index"]):not([data-fallback]) .album-heading .liquid-glass:is(:hover, :focus-visible) {
+      background: var(--paper);
+    }
+    .interactive-album:not([data-scene="index"]):not([data-fallback]) :global(.scene-title) {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      pointer-events: none;
+    }
+    .interactive-album:not([data-scene="index"]):not([data-fallback]) :global(.wf) {
+      display: none;
+    }
+  }
   [data-scene="interactive"] :global(.scene-title) {
     position: absolute;
     inline-size: 1px;
@@ -170,7 +212,8 @@ const { album, no } = Astro.props;
   [hidden], .album-heading button[hidden], .interactive-album :global(.wf[hidden]) { display: none; }
   @media (prefers-reduced-motion: no-preference) {
     [data-scene="interactive"] .album-stage,
-    [data-scene="index"] :global(:is(.scene-title, .wf)) {
+    [data-scene="index"] :global(:is(.scene-title, .wf)),
+    [data-fallback] :global(:is(.scene-title, .wf)) {
       animation: album-view-in 360ms var(--ease-interact) both;
     }
   }

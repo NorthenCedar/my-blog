@@ -1,16 +1,24 @@
 import { onPage } from './page-lifecycle';
 import type { PhotoWallOpen } from './photo-wall';
 
-onPage(({ document, window, keep, matchMedia, MutationObserver }) => {
+onPage(({ document, window, keep, matchMedia, MutationObserver, setTimeout, clearTimeout }) => {
+  const ALBUM_LOAD_TIMEOUT_MS = 8000;
   const album = document.querySelector<HTMLElement>('[data-interactive-album]');
-  if (!album || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!album) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    album.dataset.fallback = '';
+    return;
+  }
   const stage = album.querySelector<HTMLElement>('[data-album-stage]')!;
   const view = album.querySelector<HTMLElement>('[data-album-view]')!;
   const toggle = album.querySelector<HTMLButtonElement>('[data-album-toggle]')!;
   const wall = album.querySelector<HTMLElement>('.wf')!;
   const toggleLabel = toggle.querySelector('[data-album-toggle-label]')!;
   const links = Array.from(wall.querySelectorAll<HTMLAnchorElement>('a.frame'));
-  if (!links.length) return;
+  if (!links.length) {
+    album.dataset.fallback = '';
+    return;
+  }
   const photos = links.map(link => {
     const image = link.querySelector('img')!;
     const ratio = Number(image.getAttribute('width')) / Number(image.getAttribute('height'));
@@ -18,8 +26,15 @@ onPage(({ document, window, keep, matchMedia, MutationObserver }) => {
   });
 
   let live = true;
+  let settled = false;
+  let loadTimer = 0;
   let dispose: (() => void) | undefined;
   let setVisible: ((visible: boolean) => void) | undefined;
+  const clearLoadTimer = () => {
+    if (!loadTimer) return;
+    clearTimeout(loadTimer);
+    loadTimer = 0;
+  };
   function showIndex(show: boolean) {
     album.dataset.scene = show ? 'index' : 'interactive';
     stage.hidden = show;
@@ -31,23 +46,39 @@ onPage(({ document, window, keep, matchMedia, MutationObserver }) => {
 
   function fallback() {
     if (!live) return;
+    clearLoadTimer();
+    settled = true;
     delete album.dataset.scene;
+    album.dataset.fallback = '';
     delete stage.dataset.loading;
     stage.hidden = true;
     toggle.hidden = true;
     wall.hidden = false;
+    dispose?.();
+    dispose = undefined;
   }
 
   keep(() => {
     live = false;
+    clearLoadTimer();
     toggle.onclick = null;
     dispose?.();
+    dispose = undefined;
   });
 
   stage.dataset.loading = '';
   stage.hidden = false;
+  loadTimer = setTimeout(() => {
+    if (!live || settled) return;
+    window.console.warn('相册陈列加载超时，已回退到照片索引');
+    fallback();
+  }, ALBUM_LOAD_TIMEOUT_MS);
+
   function ready() {
-    if (!live) return;
+    if (!live || settled) return;
+    clearLoadTimer();
+    settled = true;
+    delete album.dataset.fallback;
     delete stage.dataset.loading;
     toggle.hidden = false;
     toggle.onclick = () => showIndex(!stage.hidden);

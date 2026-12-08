@@ -94,7 +94,7 @@ describe('相册 ∞ · 挂法角色（与百褶 ∞ 同角色，只有母题不
     /* 日志页 ∞ 的实测墨迹在 1440×900 下是 746px（`_probe/_gal-inf-mass.mjs` 差分口径）；
        本图**紧裁到墨迹框** ⇒ 层宽 = 墨迹宽 ⇒ 51vw / 733px 两个上限就是"同档"的落点。 */
     const block = COMP_CODE.match(/\.gallery-inf\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(block, '取宽丢了与日志页同档的公式').toMatch(/width:\s*var\(--plate-w,\s*min\(51vw,\s*733px,\s*250vh\)\)/);
+    expect(block, '取宽丢了放大后的居中公式').toMatch(/width:\s*var\(--plate-w,\s*min\(78vw,\s*1120px,\s*250vh\)\)/);
     /* ★★ 2026-11-13：浓度不再是单个 `var(--plate-op, 0.08)` —— 亮暗两档之间要连续插值，
        写法变成两个端点的 calc。判据跟着意图走，守三件事（缺一条都会退回"松手才跳"）：
          ① `--plate-op` 旋钮还在（想再淡一档仍有地方拧）；
@@ -122,8 +122,8 @@ describe('相册 ∞ · 挂法角色（与百褶 ∞ 同角色，只有母题不
     expect([iw, ih], `渲染尺寸 ${iw}×${ih} 与 CSS 的 ${w}/${h} 不成比例 ⇒ 图会被拉扁`).toEqual([w, h]);
   });
 
-  it('★ 图片不给"假 2×"档（放大插值只会让字节白花）', () => {
-    expect(COMP_CODE, 'widths 应只有 307 / 614 两档（614 就是真像素顶）').toMatch(/widths=\{\[307,\s*614\]\}/);
+  it('★ 图片提供与 2× 锐化源图匹配的两档宽度（614 / 1228）', () => {
+    expect(COMP_CODE, 'widths 应为 614 / 1228 两档（与 1228×416 源图一致）').toMatch(/widths=\{\[614,\s*1228\]\}/);
   });
 });
 

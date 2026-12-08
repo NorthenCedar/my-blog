@@ -109,4 +109,17 @@ describe('单册灯箱的加载、动效与会话',()=>{
     expect(document.querySelector('#lb')!.classList.contains('on')).toBe(false);expect(document.body.style.overflow).toBe('auto');
     click('.frame');ready[1]();expect(document.querySelector('#lbCap')!.textContent).toBe('照片0');
   });
+  it('查看全部砖墙灯箱左右切图时，背景同步滚动跟随目标缩略图并切换隐藏态与回焦目标',()=>{
+    const figs=[...document.querySelectorAll<HTMLElement>('.wf figure')];
+    const scrollSpies=figs.map(fig=>{const spy=vi.fn();fig.scrollIntoView=spy;return spy;});
+    click('.frame');ready[0]();
+    expect(figs[0].querySelector('img')!.hasAttribute('data-photo-wall-hidden')).toBe(true);
+    expect(scrollSpies[0]).not.toHaveBeenCalled();
+    click('#lbNext');ready[1]();
+    expect(figs[0].querySelector('img')!.hasAttribute('data-photo-wall-hidden')).toBe(false);
+    expect(figs[1].querySelector('img')!.hasAttribute('data-photo-wall-hidden')).toBe(true);
+    expect(scrollSpies[1]).toHaveBeenCalledWith({block:'center',inline:'nearest',behavior:'smooth'});
+    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+    expect(document.activeElement).toBe(figs[1].querySelector('a.frame'));
+  });
 });

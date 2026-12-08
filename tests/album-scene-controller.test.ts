@@ -451,3 +451,24 @@ it('切片回到第一张先移动中间帧，再落到初始位置',()=>{
   s.emit(s.elements.home,'click');expect(x()).toBe(moved);s.frame();expect(x()).toBeGreaterThan(moved);expect(x()).toBeLessThan(0);
   for(let i=0;i<90;i++)s.frame();expect(x()).toBe(0);expect(s.pendingFrames()).toBe(0);
 });
+
+it('散落相片初次进入触发中心散开入场标记，用户交互或切回索引立即收口，切片与减少动效不触发',()=>{
+  const scatter=setup('scatter',false,4);
+  expect(scatter.root.dataset.scatterEnter).toBe('play');
+  expect(scatter.figures[0].values.get('--scene-enter-delay')).toBe('0ms');
+  expect(scatter.figures[1].values.get('--scene-enter-delay')).toBe('38ms');
+  expect(scatter.figures[0].values.has('--scene-stack-tilt')).toBe(true);
+  expect('sceneIndex' in scatter.root.dataset).toBe(false);
+  scatter.emit(scatter.elements.viewport,'pointerdown',{clientX:100,clientY:100});
+  expect(scatter.root.dataset.scatterEnter).toBeUndefined();
+  scatter.emit(scatter.elements.toggle,'click');
+  expect('sceneIndex' in scatter.root.dataset).toBe(true);
+  scatter.emit(scatter.elements.toggle,'click');
+  expect('sceneIndex' in scatter.root.dataset).toBe(false);
+
+  const slices=setup('slices',false,4);
+  expect(slices.root.dataset.scatterEnter).toBeUndefined();
+  const reduced=setup('scatter',true,4);
+  expect(reduced.root.dataset.scatterEnter).toBeUndefined();
+  expect('sceneIndex' in reduced.root.dataset).toBe(true);
+});

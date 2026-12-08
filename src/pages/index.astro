@@ -862,7 +862,7 @@ onPage(({document, addEventListener}) => {
     top: 50%;
     width: min(128vw, 1600px);
     aspect-ratio: 1572 / 878;
-    transform: translate(-50%, -50%);
+    transform: translate(calc(-50% + 2.4%), -50%);
     background: url('/art/inf-orig.webp') center / contain no-repeat;
     /* ★★ 2026-11-13：浓度 = 显隐 × 亮暗档插值。
        显隐仍由 JS 通过 `--paper-inf-show` 切 0/1（原来是直接写 inline opacity，
@@ -1917,7 +1917,7 @@ onPage(({document, addEventListener}) => {
       .paper-inf {
         top: auto;
         bottom: 50svh;
-        transform: translate(-50%, 50%);
+        transform: translate(calc(-50% + 2.4%), 50%);
       }
     }
     @supports (height: 100lvh) {

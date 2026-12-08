@@ -293,7 +293,14 @@ const total = albums.reduce((n, a) => n + a.total, 0);
     flex-direction: column;
     color: var(--photo-lightbox-ink);
   }
-  .lb-backdrop {position:absolute;inset:0;z-index:-1;background:var(--photo-lightbox-bg);}
+  .lb-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: color-mix(in srgb, var(--photo-lightbox-bg) 56%, transparent);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+  }
   .lb-status {position:absolute;inset:50% var(--sp-4) auto;text-align:center;line-height:1.8;font-size:var(--fs-sm);pointer-events:none;color:var(--photo-lightbox-ink);}
   .lb-status[hidden] {display:none;}
   .lb-stage img {will-change:transform;}

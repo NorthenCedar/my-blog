@@ -20,7 +20,7 @@ export function mountGalleryOverview(host: HTMLElement, options: OverviewOptions
     root.render(createElement(CircularGallery, {
       items: options.albums,
       initialIndex: options.restoredIndex,
-      intro: options.restoredIndex === undefined,
+      intro: true,
       'aria-label': '相册封面，使用方向键切换，按回车进入',
       bend: narrow ? 1.9 : 3.3,
       textColor: getComputedStyle(host).getPropertyValue('--ink').trim(),

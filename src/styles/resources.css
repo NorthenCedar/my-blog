@@ -10,6 +10,7 @@ body.resources-plate {
 /* 资源页专属星尘粒子无限符号底纹：亮色银灰、暗色纯白，3D ↔ 2D 丝滑淡入淡出。
    显式双类提高特异性（0,3,1 > Topbar 的 body.chrome-page .page-inf 0,2,1），防止硬刷新时因样式表顺序被 Topbar 覆盖。 */
 body.chrome-page.resources-plate .page-inf {
+  --plate-shift-x: 1.8%;
   width: min(116vw, 1520px);
   aspect-ratio: 16 / 9;
   background: var(--res-inf-color);

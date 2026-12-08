@@ -1,6 +1,6 @@
 
 import { onPage } from './page-lifecycle';
-onPage(({document, window, addEventListener, matchMedia, requestAnimationFrame, cancelAnimationFrame, setTimeout, clearTimeout, IntersectionObserver}) => {
+onPage(({document, window, addEventListener, matchMedia, requestAnimationFrame, cancelAnimationFrame, setTimeout, clearTimeout, IntersectionObserver, ResizeObserver}) => {
 /* =============================================================================
  * 相册页 · 显影板（DEVELOP PLATE）—— 页头右侧那块小板
  *
@@ -409,6 +409,15 @@ onPage(({document, window, addEventListener, matchMedia, requestAnimationFrame, 
     vx = 0;
     vy = 0;
     return true;
+  };
+
+  /* SPA 换页进相册时，新页样式表可能比 astro:page-load 晚一帧生效；
+     首帧量到的 300×150 若不重算，指针坐标会落在场外导致显影板失灵。 */
+  const syncSize = () => {
+    const r = cvs.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) return false;
+    if (Math.abs(r.width - W) <= 1 && Math.abs(r.height - H) <= 1) return true;
+    return resize();
   };
 
   /* ---------------------------------------------------------------- 绘制 */
@@ -932,6 +941,7 @@ onPage(({document, window, addEventListener, matchMedia, requestAnimationFrame, 
   /* ---------------------------------------------------------------- 接线 */
 
   const toLocal = (e: PointerEvent) => {
+    syncSize();
     const r = cvs.getBoundingClientRect();
     mx = e.clientX - r.left;
     my = e.clientY - r.top;
@@ -949,6 +959,7 @@ onPage(({document, window, addEventListener, matchMedia, requestAnimationFrame, 
 
   host.addEventListener('pointerenter', (e) => {
     toLocal(e);
+    if (!host.hidden) onScreen = true;
     // 笔触是从"没有"长出来的 ⇒ 中心直接落在指针上（否则会从上一处位置飞过来）
     if (pw <= PW_EPS) { cx = mx; cy = my; }
     if (!reduce.matches) pwT = 1;
@@ -956,6 +967,8 @@ onPage(({document, window, addEventListener, matchMedia, requestAnimationFrame, 
   });
   host.addEventListener('pointermove', (e) => {
     toLocal(e);
+    if (!host.hidden) onScreen = true;
+    if (pw <= PW_EPS) { cx = mx; cy = my; }
     if (pwT === 0 && !reduce.matches) pwT = 1;   // 指针已在板内但没触发过 enter（例如刚露面）
     sync();
   });
@@ -969,6 +982,7 @@ onPage(({document, window, addEventListener, matchMedia, requestAnimationFrame, 
     if (e.pointerType === 'mouse' || !e.isPrimary || reduce.matches) return;
     touchId = e.pointerId;
     toLocal(e);
+    if (!host.hidden) onScreen = true;
     if (pw <= PW_EPS) { cx = mx; cy = my; }
     pwT = 1;
     host.setPointerCapture(e.pointerId);
@@ -1025,7 +1039,13 @@ onPage(({document, window, addEventListener, matchMedia, requestAnimationFrame, 
     for (const e of es) onScreen = e.isIntersecting;
     sync();
   }, { rootMargin: '160px' });
-  io.observe(host);
+  const ro = new ResizeObserver(() => {
+    if (host.hidden) return;
+    if (!syncSize()) return;
+    if (running) last = performance.now();
+    else render(performance.now());
+    sync();
+  });
 
   /* 一次性的"图到了再做点什么"（**只在 reduced-motion 那条路上用**，见下面的注释） */
   const onceImg = (im: HTMLImageElement, cb: () => void) => {
@@ -1052,6 +1072,8 @@ onPage(({document, window, addEventListener, matchMedia, requestAnimationFrame, 
     host.hidden = false;             // 必须先露面再量尺寸（display:none 时 rect 全是 0）
     if (!resize()) host.hidden = true;
     else {
+      io.observe(host);
+      ro.observe(host);
       render(performance.now());
       sync();
       /* ★★ 唯一要"等图"的地方：reduced-motion 是静态整张、且**不跑 rAF**

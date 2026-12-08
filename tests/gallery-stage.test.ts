@@ -89,4 +89,8 @@ describe('相册 · 换页样式', () => {
       expect(frontmatter).toContain(`import '../../${style}';`);
     }
   });
+  it('弧形封面每次进入都播放入场动画，退场时立刻淡出按钮避免暗底白点残留', () => {
+    expect(read('src/scripts/gallery-overview-view.ts')).toContain('intro: true');
+    expect(read('src/pages/gallery/index.astro')).toContain('.kind-arc.is-out .cover-selection');
+  });
 });

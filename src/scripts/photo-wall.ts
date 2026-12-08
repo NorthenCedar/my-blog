@@ -65,10 +65,15 @@ export function initPhotoWall(doc: Document, imaging: Imaging = {showBig,prefetc
       shownTile?.setSourceHidden?.(true);
       const inExhibit=lb.hasAttribute('data-exhibit');
       if(shownTile?.trigger)lastFocus=shownTile.trigger;
-      if(inExhibit&&!tileView){
+      if(!tileView){
         shownThumb?.removeAttribute('data-photo-wall-hidden');
         shownThumb=thumb;shownThumb?.setAttribute('data-photo-wall-hidden','');
         lastFocus=fig.querySelector('a.frame');
+        // 查看全部（砖墙视图）左右切图时，同步把背景里的目标缩略图平滑滚到视口中央跟随。
+        if(!first&&!inExhibit){
+          const reduce=win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+          fig.scrollIntoView?.({block:'center',inline:'nearest',behavior:reduce?'instant':'smooth'});
+        }
       }
       if(first)motion.open(origin ?? thumb);
       else motion.change(direction, inExhibit);

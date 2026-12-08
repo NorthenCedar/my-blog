@@ -43,12 +43,9 @@ import plate from '../assets/gallery/plates/inf-brush.webp';
         class="gallery-inf-img"
         src={plate}
         alt=""
-        /* 源图紧裁后原生 614 宽 ⇒ 给 307（0.5×，窄屏省字节）与 614（1×，原生）两档。
-           ⚠ **不提供 1228（2×）那一档** —— 614 就是真像素的顶，再要一档只是把 614
-             放大一遍（构建日志里会看到 `before: 38kB, after: 38kB`：字节没变、像素是插出来的）。
-             与 `TagsPlate` 同一条口径。 */
-        widths={[307, 614]}
-        sizes="51vw"
+        /* 源图已 2× 锐化至 1228×416 ⇒ 提供 614 与 1228 两档，大屏放大后笔锋依然锐利。 */
+        widths={[614, 1228]}
+        sizes="78vw"
         loading="eager"
         decoding="sync"
       />
@@ -84,8 +81,8 @@ import plate from '../assets/gallery/plates/inf-brush.webp';
          · 51vw   —— 1440 实测取 734，墨迹与日志页 ∞ **同宽**
          · 733px  —— 超宽屏不让它无限长（1440 以上墨迹恒定 733，与日志页在 1443 处封顶等价）
          · 250vh  —— 兜住"又宽又扁"的窗（图高 = 宽 / 2.9519；没有它，2560×420 会从上下出头） */
-    width: var(--plate-w, min(51vw, 733px, 250vh));
-    aspect-ratio: 614 / 208;
+    width: var(--plate-w, min(78vw, 1120px, 250vh));
+    aspect-ratio: 1228 / 416;
     transform: translate(-50%, -50%);
     /* ★★ 不透明度 8% —— 这个数是**量出来的**，不是感觉出来的，也不是照抄谁。
        站上"同一把尺子量所有底纹"的口径是**差分**（同页渲染两遍、一遍关掉底纹，逐像素相减）。

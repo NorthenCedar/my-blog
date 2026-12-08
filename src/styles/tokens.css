@@ -262,6 +262,7 @@ html.theme-previewing *::after {
   --accent: #2d7d46;       /* 对纸 4.86:1 —— 换绿后纸上小字也达标（旧橙 3.68 只能大字/图形） */
   --accent-ink: #266b3b;   /* 对纸 6.18:1 —— 纸上小字专用 */
   --chrono-tooth-hover: #52c96a; /* 日志走时仪悬停刻线（纯图形，比 --accent 亮一档，亮暗两端纯 hex 供软条插值） */
+  --talks-ripple-ink: #727674; /* 说说页亮色雨线与涟漪中性灰（亮暗两端纯 hex 供软条插值） */
   --selection-bg: var(--accent-ink);
   --selection-fg: var(--paper);
   --accent-bright: #4caf50;/* 深色底上的绿：对 --ink 6.26:1（旧橙同位置 5.24）；对纸只 2.66 —— 只许用在深色底 */
@@ -775,6 +776,7 @@ html.dark {
   --social-icon-fill: var(--accent-ink);
   --accent-ink: #ffb570;  /* 深底上的亮字橙（**11.33:1**）★ 原浅绿 #8fe0b0 */
   --chrono-tooth-hover: #ffb570; /* 暗色走时仪悬停刻线：沿用浅亮橙，与 --accent 浓橙拉开明显明度差 */
+  --talks-ripple-ink: #ff7b00; /* 暗色说说页雨线与涟漪保持辉光橙 */
   --accent-wash: #241a12; /* 深底橙洗（悬停底色）★ 原深绿 #1c2822 → 暖橙调 */
   --panel: #1c1c1e;       /* 抬升面（1.16:1）★ 原 #1c2822 墨绿，黑底上抬不起来 */
   --glass-bg: #ffffff12;      /* = --dark-glass-bg：深底玻璃 */

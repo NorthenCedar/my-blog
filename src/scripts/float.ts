@@ -72,8 +72,18 @@ onPage(({document, window, addEventListener, matchMedia, setTimeout, clearTimeou
   const animate = shouldAnimate(reduce);
 
   /* ---------- 颜色（只从 token 读；alpha 用 8 位 hex 承载，不写 rgba()） ---------- */
-  const CS = getComputedStyle(document.documentElement);
-  const ACCENT = CS.getPropertyValue('--accent').trim() || '#2d7d46';
+  let tint: Record<string, string> | null = null;
+  let ACCENT = '#727674';
+  const readAccent = () => {
+    const cs = getComputedStyle(document.documentElement);
+    ACCENT =
+      tint?.['--talks-ripple-ink'] ||
+      cs.getPropertyValue('--talks-ripple-ink').trim() ||
+      tint?.['--accent'] ||
+      cs.getPropertyValue('--accent').trim() ||
+      '#727674';
+  };
+  readAccent();
   /** 给 6 位 hex 挂 alpha ⇒ 8 位 hex（站上 tokens 的同一约定）。 */
   const A = (hex: string, a: number) => {
     const h = hex.replace('#', '').slice(0, 6);
@@ -107,6 +117,10 @@ onPage(({document, window, addEventListener, matchMedia, setTimeout, clearTimeou
   let cw = 0;
   let ch = 0;
   let ctx = ctx0;
+  let wind = 0;
+  let windTarget = 0;
+  let rainPhase = 0;
+  const taps: Array<{ x: number; y: number; born: number; scale: number }> = [];
 
   /** 把画布对到 CSS 尺寸 × DPR。返回 true = 尺寸变了（调用方据此决定是否重画）。 */
   function fit(): boolean {
@@ -126,17 +140,18 @@ onPage(({document, window, addEventListener, matchMedia, setTimeout, clearTimeou
     return true;
   }
 
-  /** 画一帧 t（秒）。**纯函数**：同一 (W,H,t) 必得同一画面。 */
-  function draw(t: number) {
+  /** 画一帧 t（秒）。 */
+  function draw(t: number, rainT = t) {
     const W = cw;
     const H = ch;
     if (!W || !H) return;
     const rings = narrow.matches ? 2 : 3;
     const rScale = narrow.matches ? 0.75 : 1;
+    const slant = SLANT + wind * 0.24;
 
     /* ---------- 一、斜飘的雨线：三层景深（近的更快、更长、更实） ---------- */
     const span = H + MARGIN * 2;
-    const XW = W + span * SLANT; // 斜线扫过的横向总宽（正好铺满含出画部分的窗）
+    const XW = W + span * Math.abs(slant); // 斜线扫过的横向总宽（正好铺满含出画部分的窗）
     const n = Math.max(
       12,
       Math.min(DROP_MAX, Math.round(((W * H) / DROP_AREA) * (narrow.matches ? 0.5 : 1))),
@@ -146,14 +161,14 @@ onPage(({document, window, addEventListener, matchMedia, setTimeout, clearTimeou
       const sp = 195 + d * 145; // px/s
       /* 拖尾长度 ∝ 速度（等于给每一滴一个固定的"曝光时间"）⇒ 景深是算出来的，不是凑出来的 */
       const len = sp * 0.062 * (0.8 + DH(i, 2) * 0.5);
-      const yr = (((DH(i, 1) * span + t * sp) % span) + span) % span; // [0, span)
+      const yr = (((DH(i, 1) * span + rainT * sp) % span) + span) % span; // [0, span)
       const y = yr - MARGIN;
       /* 横向 = 竖向 × 斜率，再对总宽取模（窗宽刚好等于 XW ⇒ 接缝正好落在出画的边上） */
-      const x = (((DH(i, 0) * XW + yr * SLANT) % XW) + XW) % XW - (span * SLANT) / 2;
-      if (x < -len * SLANT - 2 || x > W + 2 || y < -len - 2 || y > H + 2) continue;
+      const x = (((DH(i, 0) * XW + yr * slant) % XW) + XW) % XW - (span * Math.abs(slant)) / 2;
+      if (x < -len * Math.abs(slant) - 2 || x > W + 2 || y < -len - 2 || y > H + 2) continue;
       /* 尾在来的方向（雨往右下落 ⇒ 尾在左上） */
       ctx.beginPath();
-      ctx.moveTo(x - len * SLANT, y - len);
+      ctx.moveTo(x - len * slant, y - len);
       ctx.lineTo(x, y);
       ctx.strokeStyle = A(ACCENT, 0.085 + d * 0.055);
       ctx.lineWidth = 0.6 + d * 0.35;
@@ -191,20 +206,52 @@ onPage(({document, window, addEventListener, matchMedia, setTimeout, clearTimeou
         ctx.stroke();
       }
     }
+
+    /* ---------- 三、点水生澜：空白轻触 / 点赞落点荡开同色椭圆水纹 ---------- */
+    for (let k = taps.length - 1; k >= 0; k--) {
+      const tap = taps[k];
+      const age = t - tap.born;
+      if (age < 0 || age > LAST) {
+        taps.splice(k, 1);
+        continue;
+      }
+      const rMax = RMAX * tap.scale;
+      if (age < 0.16) {
+        const p = 1 - age / 0.16;
+        const r0 = (0.7 + 1.9 * p) * tap.scale;
+        ctx.beginPath();
+        ctx.ellipse(tap.x, tap.y, r0, r0 * FLAT, 0, 0, 6.283);
+        ctx.fillStyle = A(ACCENT, 0.55 * p);
+        ctx.fill();
+      }
+      for (let j = 0; j < rings; j++) {
+        const u = (age - j * STAGGER) / RING_LIFE;
+        if (u <= 0 || u >= 1) continue;
+        const rx = rMax * Math.sqrt(u);
+        ctx.beginPath();
+        ctx.ellipse(tap.x, tap.y, rx, rx * FLAT, 0, 0, 6.283);
+        ctx.strokeStyle = A(ACCENT, 0.38 * (1 - u) * (1 - u));
+        ctx.lineWidth = 1.25 - j * 0.18;
+        ctx.stroke();
+      }
+    }
   }
 
   /** 清屏 + 画一帧（尺寸变了先对尺寸）。 */
-  function paint(t: number) {
+  function paint(t: number, rainT = t) {
     fit();
     if (!cw || !ch) return;
     ctx.clearRect(0, 0, cw, ch);
-    draw(t);
+    draw(t, rainT);
   }
 
   if (!animate) {
     /* reduced-motion：不跑 rAF，画一帧静态的（见头部 ★ 关于"本页没有终态"那条） */
     paint(RM_T);
-    window.addEventListener('resize', () => paint(RM_T), { passive: true });
+    const onRmResize = () => paint(RM_T);
+    const onRmTheme = () => { tint = null; readAccent(); paint(RM_T); };
+    window.addEventListener('resize', onRmResize, { passive: true });
+    document.addEventListener('themechange', onRmTheme);
     return;
   }
 
@@ -231,23 +278,72 @@ onPage(({document, window, addEventListener, matchMedia, setTimeout, clearTimeou
           没有这次同步绘制，"装置到底画没画"就只能靠 RM 档间接证 —— 有它就能直接量。 */
   paint(0);
 
-  const stop = startLoop((_dt, now) => {
+  let lastScrollY = window.scrollY;
+  const onScroll = () => {
+    const y = window.scrollY;
+    const dy = y - lastScrollY;
+    lastScrollY = y;
+    windTarget = Math.max(-1.2, Math.min(1.2, windTarget + dy * 0.008));
+  };
+
+  const onPointerDown = (e: PointerEvent) => {
+    const target = e.target as Element | null;
+    if (!target) return;
+    const like = target.closest('[data-like]');
+    if (!like && target.closest('a,button,input,textarea,select,label,audio,video,dialog,[data-music]')) return;
+    const born = (performance.now() - T0) / 1000;
+    // 移动端画布采用 bottom: 0 + height: 100lvh 时，将视口坐标折算到画布内部纵坐标
+    const yOffset = ch > window.innerHeight ? ch - window.innerHeight : 0;
+    taps.push({ x: e.clientX, y: e.clientY + yOffset, born, scale: like ? 0.72 : 1.05 });
+    if (taps.length > 12) taps.shift();
+  };
+
+  const onThemeChange = () => {
+    tint = null;
+    readAccent();
+  };
+  const onThemePreview = (e: Event) => {
+    tint = (e as CustomEvent<{ mixed?: Record<string, string> } | null>).detail?.mixed ?? null;
+    readAccent();
+  };
+
+  const stop = startLoop((dt, now) => {
     if (!gate.onScreen || !gate.visible) return; // 切标签不推进（也不画）
-    paint((now - T0) / 1000);
+    // startLoop 喂入的 dt 单位是毫秒，须折算成秒（防高刷屏雨速异常加快）
+    const step = Math.min(0.05, Math.max(0, dt / 1000));
+    windTarget *= Math.exp(-step / 0.24);
+    wind += (windTarget - wind) * (1 - Math.exp(-step / 0.18));
+    if (Math.abs(wind) < 0.001 && Math.abs(windTarget) < 0.001) wind = 0;
+    rainPhase += step * (1 + Math.abs(wind) * 0.28);
+    paint((now - T0) / 1000, rainPhase);
   });
 
   /* 尺寸变化要重画：雨线的位置与密度都跟 W×H 有关，不重画会留下按旧尺寸排的线。 */
   let rz = 0;
-  window.addEventListener('resize', () => {
+  const onResize = () => {
     clearTimeout(rz);
-    rz = window.setTimeout(() => paint((performance.now() - T0) / 1000), 180);
-  }, { passive: true });
+    rz = window.setTimeout(() => paint((performance.now() - T0) / 1000, rainPhase), 180);
+  };
+  window.addEventListener('resize', onResize, { passive: true });
+  window.addEventListener('scroll', onScroll, { passive: true });
+  document.addEventListener('pointerdown', onPointerDown, { passive: true });
+  document.addEventListener('themechange', onThemeChange);
+  document.addEventListener('themepreview', onThemePreview);
 
-  /* 页面卸载时清理（bfcache 回来不重跑脚本；这里只清 rAF 与 observer） */
-  window.addEventListener('beforeunload', () => {
+  const cleanup = () => {
+    clearTimeout(rz);
     stop();
     gate.dispose();
-  }, { once: true });
+    window.removeEventListener('resize', onResize);
+    window.removeEventListener('scroll', onScroll);
+    document.removeEventListener('pointerdown', onPointerDown);
+    document.removeEventListener('themechange', onThemeChange);
+    document.removeEventListener('themepreview', onThemePreview);
+  };
+
+  /* 页面卸载或 SPA 切页时清理 */
+  window.addEventListener('beforeunload', cleanup, { once: true });
+  document.addEventListener('astro:before-swap', cleanup, { once: true });
 })();
 
 },".float-bg");

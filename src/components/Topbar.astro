@@ -111,7 +111,8 @@ const scrolls = Astro.url.pathname !== '/gallery/';
     top: 50%;
     width: min(128vw, 1600px);
     aspect-ratio: 1572 / 878;
-    transform: translate(-50%, -50%);
+    --plate-shift-x: 2.4%;
+    transform: translate(calc(-50% + var(--plate-shift-x, 0%)), -50%);
     background: url('/art/inf-orig.webp') center / contain no-repeat;
     opacity: 0.2;
     pointer-events: none;
@@ -614,7 +615,7 @@ const scrolls = Astro.url.pathname !== '/gallery/';
       body.chrome-page .page-inf {
         top: auto;
         bottom: 50svh;
-        transform: translate(-50%, 50%);
+        transform: translate(calc(-50% + var(--plate-shift-x, 0%)), 50%);
       }
     }
   }

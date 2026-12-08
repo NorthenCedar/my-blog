@@ -1,10 +1,11 @@
 import { clampCamera, clampFocus, clampZoom, slicePose, zoomAt, scatterZoomStep, focusIntent, coastStep, sliceThrowTarget, sliceWheelImpulse, scatterWheelFactor, coastSliceWheel, type Camera, type Placement } from './album-scene-core';
 import { onPage } from './page-lifecycle';
-onPage(({document, window, addEventListener, matchMedia, requestAnimationFrame, cancelAnimationFrame, setTimeout, clearTimeout, ResizeObserver}) => {
+onPage(({document, window, addEventListener, matchMedia, requestAnimationFrame, cancelAnimationFrame, setTimeout, clearTimeout, ResizeObserver, MutationObserver}) => {
 
 /** 单册渐进增强：同一批 figure 在陈列与索引间移动，灯箱留在变换层外。 */
 for (const root of document.querySelectorAll<HTMLElement>('[data-album-scene]')) {
   if (root.dataset.layout !== 'scatter' && root.dataset.layout !== 'slices') continue;
+  try {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const get = <T extends HTMLElement = HTMLElement>(name: string) => root.querySelector<T>(`[data-scene-${name}]`)!;
   const viewport = get('viewport');
@@ -15,7 +16,10 @@ for (const root of document.querySelectorAll<HTMLElement>('[data-album-scene]'))
   const links = figures.map((figure) => figure.querySelector<HTMLAnchorElement>('a.frame')!);
   const thumbnails = links.map((link) => link.querySelector<HTMLImageElement>('img')!);
   const positions = JSON.parse(root.dataset.placements!) as Placement[];
-  if (!figures.length || positions.length !== figures.length) continue;
+  if (!figures.length || positions.length !== figures.length) {
+    root.dataset.sceneFallback = '';
+    continue;
+  }
   const slices = root.dataset.layout === 'slices';
   const toggle = get<HTMLButtonElement>('toggle');
   const prev = get<HTMLButtonElement>('prev');
@@ -45,6 +49,10 @@ for (const root of document.querySelectorAll<HTMLElement>('[data-album-scene]'))
   let lastReadout = -1;
   let navigation = focusIntent('pointer');
   let started = false;
+  let enterTimer = 0;
+  let enterWaitTimer = 0;
+  let enterObserver: MutationObserver | null = null;
+  const staggerStep = figures.length > 1 ? Math.min(38, 380 / (figures.length - 1)) : 0;
 
   for (let i = 0; i < figures.length; i++) {
     const p = positions[i];
@@ -56,6 +64,8 @@ for (const root of document.querySelectorAll<HTMLElement>('[data-album-scene]'))
     style.setProperty('--scene-photo-width', `${p.width}px`);
     style.setProperty('--scene-photo-height', `${p.height ?? 300}px`);
     style.setProperty('--scene-slice-width', `${p.sliceWidth ?? p.width}px`);
+    style.setProperty('--scene-enter-delay', `${Math.round(i * staggerStep)}ms`);
+    style.setProperty('--scene-stack-tilt', `${((i % 5) - 2) * 3.5}deg`);
     links[i].draggable = false;
     const image = links[i].querySelector('img')!;
     const ratio = Number(image.getAttribute('width')) / Number(image.getAttribute('height'));
@@ -108,7 +118,49 @@ for (const root of document.querySelectorAll<HTMLElement>('[data-album-scene]'))
     next.disabled = target >= figures.length - 1;
   }
 
+  function clearScatterEnter() {
+    clearTimeout(enterTimer);
+    clearTimeout(enterWaitTimer);
+    enterTimer = enterWaitTimer = 0;
+    enterObserver?.disconnect();
+    enterObserver = null;
+    delete root.dataset.scatterEnter;
+  }
+
+  function startScatterDeal() {
+    if (!active || slices || reduce.matches) { clearScatterEnter(); return; }
+    clearTimeout(enterWaitTimer);
+    enterWaitTimer = 0;
+    enterObserver?.disconnect();
+    enterObserver = null;
+    root.dataset.scatterEnter = 'play';
+    const maxDelay = figures.length > 1 ? Math.round((figures.length - 1) * staggerStep) : 0;
+    clearTimeout(enterTimer);
+    enterTimer = window.setTimeout(() => {
+      enterTimer = 0;
+      delete root.dataset.scatterEnter;
+    }, 960 + maxDelay);
+  }
+
+  function triggerScatterEnter() {
+    if (slices || reduce.matches) return;
+    clearScatterEnter();
+    const docEl = document.documentElement;
+    if (docEl?.classList?.contains('pt-on') && typeof MutationObserver === 'function') {
+      root.dataset.scatterEnter = 'hold';
+      enterObserver = new MutationObserver(() => {
+        if (docEl.classList.contains('pt-on')) return;
+        startScatterDeal();
+      });
+      enterObserver.observe(docEl, { attributes: true, attributeFilter: ['class'] });
+      enterWaitTimer = window.setTimeout(startScatterDeal, 1800);
+      return;
+    }
+    startScatterDeal();
+  }
+
   function stop() {
+    clearScatterEnter();
     cancelAnimationFrame(raf);
     raf = 0;
     velocity = { x: 0, y: 0 };
@@ -191,16 +243,24 @@ for (const root of document.querySelectorAll<HTMLElement>('[data-album-scene]'))
     active = on;
     document.body.classList.toggle('album-scene-active', on);
     if (on) {
+      delete root.dataset.sceneIndex;
+      delete root.dataset.sceneFallback;
       if (slices) viewport.prepend(title);
       else world.append(title);
       world.append(wall);
       root.classList.add('scene-on');
       viewport.tabIndex = 0;
       controls.hidden = false;
-      if (!started) { started = true; home(true); }
-      else paint();
+      if (!started) {
+        started = true;
+        home(true);
+        triggerScatterEnter();
+      } else {
+        paint();
+      }
     } else {
       root.classList.remove('scene-on');
+      root.dataset.sceneIndex = '';
       viewport.prepend(title);
       viewport.after(wall);
       viewport.tabIndex = -1;
@@ -218,6 +278,7 @@ for (const root of document.querySelectorAll<HTMLElement>('[data-album-scene]'))
   hint.textContent = slices ? '滚轮或左右拖动浏览 · 点击照片放大' : '四向拖动探索 · 滚轮或 ＋ − 缩放 · 点击照片放大';
   toggle.hidden = reduce.matches;
   if (!reduce.matches) setActive(true);
+  else root.dataset.sceneIndex = '';
   document.addEventListener('keydown', (event) => {
     navigation = focusIntent(event.key === 'Tab' ? 'Tab' : 'key', navigation.pending);
   }, true);
@@ -375,6 +436,10 @@ for (const root of document.querySelectorAll<HTMLElement>('[data-album-scene]'))
     else { toggle.hidden = false; setActive(true); }
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+  } catch (error) {
+    root.dataset.sceneFallback = '';
+    console.warn('单册场景初始化失败，已回退到照片索引', error);
+  }
 }
 
-},"[data-album-scene]");
+},'[data-album-scene]');

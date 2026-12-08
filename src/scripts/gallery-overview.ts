@@ -1,6 +1,7 @@
 import { onPage } from './page-lifecycle';
 
-onPage(({ document, keep, matchMedia, MutationObserver, requestAnimationFrame }) => {
+onPage(({ document, keep, matchMedia, MutationObserver, requestAnimationFrame, setTimeout, clearTimeout }) => {
+  const ARC_LOAD_TIMEOUT_MS = 7000;
   const overview = document.querySelector<HTMLElement>('[data-gallery-overview]')!;
   const list = overview.querySelector<HTMLElement>('[data-arc-fallback]');
   if (!list) return;
@@ -43,19 +44,38 @@ onPage(({ document, keep, matchMedia, MutationObserver, requestAnimationFrame })
   const prev = arc.querySelector<HTMLButtonElement>('[data-cover-prev]')!;
   const next = arc.querySelector<HTMLButtonElement>('[data-cover-next]')!;
   let generation = 0, loading = false, ready = false, failed = false;
+  let loadTimer = 0;
   let dispose: (() => void) | undefined;
   const active = () => overview.classList.contains('is-active');
   const eligible = () => active() && !document.hidden && !reduce.matches && !failed;
-  function fallback() {
+  const clearLoadTimer = () => {
+    if (!loadTimer) return;
+    clearTimeout(loadTimer);
+    loadTimer = 0;
+  };
+  const showFallbackList = () => {
+    list!.hidden = false;
+    list!.dataset.arcFallbackOpen = '';
+    list!.scrollTop = listTop;
+  };
+  const hideFallbackList = () => {
+    list!.hidden = true;
+    delete list!.dataset.arcFallbackOpen;
+  };
+  function fallback(revealList = failed || reduce.matches) {
     generation++;
+    clearLoadTimer();
     loading = ready = false;
     const hadFocus = active() && arc!.contains(document.activeElement);
     arc!.hidden = true;
-    list!.hidden = false;
     delete arc!.dataset.loading;
     prev.onclick = next.onclick = null;
-    list!.scrollTop = listTop;
-    if (hadFocus) links[selected ?? 0]?.focus({ preventScroll: true });
+    if (revealList) {
+      showFallbackList();
+      if (hadFocus) links[selected ?? 0]?.focus({ preventScroll: true });
+    } else {
+      hideFallbackList();
+    }
     dispose?.();
     dispose = undefined;
   }
@@ -73,23 +93,35 @@ onPage(({ document, keep, matchMedia, MutationObserver, requestAnimationFrame })
     if (link) remember(link);
   });
 
+  if (reduce.matches) showFallbackList();
+  else hideFallbackList();
+
   function sync() {
     if (!eligible()) {
-      // 退场动画结束后卸载；还在加载的弧形无需等退场。
-      if ((loading || dispose) && (!ready || reduce.matches || failed ||
-          (!active() && !overview.classList.contains('is-out')))) fallback();
+      if (reduce.matches || failed) {
+        if (loading || dispose || list!.hidden || !('arcFallbackOpen' in list!.dataset)) fallback(true);
+        return;
+      }
+      // 退场动画结束后卸载；还在加载的弧形无需等退场。切去别幕不代表失败，保持目录收起。
+      if ((loading || dispose) && (!ready || (!active() && !overview.classList.contains('is-out')))) fallback(false);
       return;
     }
     if (loading || dispose) return;
     loading = true;
+    hideFallbackList();
     const ticket = ++generation;
     const currentLoad = () => ticket === generation;
     const unavailable = () => {
       if (!currentLoad()) return;
+      clearLoadTimer();
       failed = true;
       // React 可能在渲染或效果回调里报告失败，等这一轮提交完成后再卸载。
-      queueMicrotask(() => { if (currentLoad()) fallback(); });
+      queueMicrotask(() => { if (currentLoad()) fallback(true); });
     };
+    clearLoadTimer();
+    loadTimer = setTimeout(() => {
+      if (currentLoad() && loading && !ready) unavailable();
+    }, ARC_LOAD_TIMEOUT_MS);
     requestAnimationFrame(async () => {
       if (!currentLoad() || !eligible()) return;
       try {
@@ -115,13 +147,14 @@ onPage(({ document, keep, matchMedia, MutationObserver, requestAnimationFrame })
           },
           onReady(step) {
             if (!eligible() || !currentLoad()) return;
+            clearLoadTimer();
             loading = false;
             ready = true;
             selected ??= 0;
             listTop = list!.scrollTop;
             const hadFocus = list!.contains(document.activeElement);
             delete arc!.dataset.loading;
-            list!.hidden = true;
+            hideFallbackList();
             prev.onclick = () => step(-1);
             next.onclick = () => step(1);
             if (hadFocus) current.focus({ preventScroll: true });
@@ -138,7 +171,8 @@ onPage(({ document, keep, matchMedia, MutationObserver, requestAnimationFrame })
   reduce.addEventListener('change', sync);
   keep(() => {
     state.disconnect();
-    if (loading || dispose) fallback();
+    clearLoadTimer();
+    if (loading || dispose) fallback(false);
   });
   sync();
 }, '[data-gallery-overview]');

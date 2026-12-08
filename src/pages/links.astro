@@ -382,6 +382,7 @@ const linkAttrs = (h: string) => (isExternal(h) ? { target: '_blank', rel: 'noop
     height: 100%;
     max-width: none;
     object-fit: contain;
+    transform: translateX(-2.2%);
   }
 
   /* 装置画布：与底纹同层（同 z-index:-1），DOM 在后 ⇒ 连线画在墨笔 ∞ **之上**、正文之下。

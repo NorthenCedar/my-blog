@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 import {afterEach,expect,it,vi} from 'vitest';
 const mount = vi.hoisted(() => vi.fn());
+const mountAlbum = vi.hoisted(() => vi.fn());
 vi.mock('../src/scripts/gallery-overview-view', () => ({ mountGalleryOverview: mount }));
+vi.mock('../src/scripts/interactive-album-view', () => ({ mountAlbum }));
 afterEach(()=>{
   document.dispatchEvent(new Event('astro:before-swap'));
   document.body.replaceChildren(); document.body.className='';
   history.replaceState(null, '', '/gallery/');
-  mount.mockReset(); vi.restoreAllMocks(); vi.resetModules();
+  mount.mockReset(); mountAlbum.mockReset(); vi.restoreAllMocks(); vi.resetModules();
 });
 it('相册控制器不能把造物台的阶段按钮认成相册入口，也不能阻止后续页面挂载',async()=>{
   document.body.className='forge-page';document.body.innerHTML='<button data-stage="0">构想</button><canvas id="forge-scene"></canvas>';
@@ -47,7 +49,7 @@ async function gallery(hash = '', saved = {}) {
   await import('../src/scripts/gallery-overview');
   const by = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
   const paint = async () => {
-    await new Promise(resolve => setTimeout(resolve, 0));
+    await new Promise(resolve => queueMicrotask(() => resolve(undefined)));
     for (const [id, callback] of [...frames]) if (frames.delete(id)) callback(0);
     await vi.dynamicImportSettled();
   };
@@ -100,26 +102,75 @@ it('显影首幕与快速翻到最后一幕时只升级真正停留的封面', a
   expect(mount).not.toHaveBeenCalled();
 });
 
-it('弧形深链显示普通目录到首帧，卸载后忽略迟到回调，再入恢复相册', async () => {
-  const f = await gallery('#gallery-overview', { galleryOverview: { cover: '/gallery/b/' } });
-  const arc = f.by('[data-cover-arc]');
-  const list = f.by('[data-arc-fallback]');
-  expect(f.by('[data-stage]').dataset.active).toBe('1');
-  expect(arc.hidden).toBe(true);
-  expect(list.hidden).toBe(false);
-  await f.paint();
-  expect(mount).toHaveBeenCalledOnce();
-  const options = mount.mock.calls[0][1];
-  expect(options.restoredIndex).toBe(1);
-  expect(list.hidden).toBe(false);
-  options.onReady(vi.fn());
-  expect(list.hidden).toBe(true);
-  f.next();
-  await vi.waitFor(() => expect(f.dispose).toHaveBeenCalledOnce());
-  options.onReady(vi.fn());
-  expect(list.hidden).toBe(false);
-  f.prev();
-  await f.paint();
-  expect(mount).toHaveBeenCalledTimes(2);
-  expect(mount.mock.calls[1][1].restoredIndex).toBe(1);
+it('弧形深链加载期间不先闪文字目录，卸载后忽略迟到回调，失败或超时才回退显示目录', async () => {
+  vi.useFakeTimers();
+  try {
+    const f = await gallery('#gallery-overview', { galleryOverview: { cover: '/gallery/b/' } });
+    const arc = f.by('[data-cover-arc]');
+    const list = f.by('[data-arc-fallback]');
+    expect(f.by('[data-stage]').dataset.active).toBe('1');
+    expect(arc.hidden).toBe(true);
+    expect(list.hidden).toBe(true);
+    expect('arcFallbackOpen' in list.dataset).toBe(false);
+    await vi.advanceTimersByTimeAsync(0);
+    await f.paint();
+    expect(mount).toHaveBeenCalledOnce();
+    const options = mount.mock.calls[0][1];
+    expect(options.restoredIndex).toBe(1);
+    expect(list.hidden).toBe(true);
+    options.onReady(vi.fn());
+    expect(list.hidden).toBe(true);
+    expect(arc.hidden).toBe(false);
+    f.next();
+    await vi.waitFor(() => expect(f.dispose).toHaveBeenCalledOnce());
+    options.onReady(vi.fn());
+    expect(list.hidden).toBe(true);
+    expect(arc.hidden).toBe(true);
+    f.prev();
+    await vi.advanceTimersByTimeAsync(0);
+    await f.paint();
+    expect(mount).toHaveBeenCalledTimes(2);
+    expect(mount.mock.calls[1][1].restoredIndex).toBe(1);
+    // 网络卡死超过阈值仍未就绪，才回退显示文字目录。
+    await vi.advanceTimersByTimeAsync(7500);
+    expect(list.hidden).toBe(false);
+    expect('arcFallbackOpen' in list.dataset).toBe(true);
+    expect(arc.hidden).toBe(true);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('互动相册加载期间不预切照片索引，超时尚未就绪才标记回退并释放实例', async () => {
+  vi.useFakeTimers();
+  try {
+    const dispose = vi.fn();
+    mountAlbum.mockReturnValue({ dispose, refreshTheme: vi.fn() });
+    document.body.innerHTML = `
+      <section data-album-scene data-interactive-album data-layout="dome">
+        <button data-album-toggle hidden><span data-album-toggle-label>查看全部</span></button>
+        <div data-album-stage hidden><div data-album-view></div></div>
+        <div class="wf"><a class="frame" href="/full.webp"><img src="/thumb.webp" width="800" height="600" alt="图"></a></div>
+      </section>`;
+    await import('../src/scripts/interactive-album');
+    await vi.dynamicImportSettled();
+    const album = document.querySelector<HTMLElement>('[data-interactive-album]')!;
+    const stage = document.querySelector<HTMLElement>('[data-album-stage]')!;
+    expect(album.dataset.scene).toBeUndefined();
+    expect('fallback' in album.dataset).toBe(false);
+    expect(stage.hidden).toBe(false);
+    expect('loading' in stage.dataset).toBe(true);
+    expect(mountAlbum).toHaveBeenCalledOnce();
+    const { onReady } = mountAlbum.mock.calls[0][1];
+    // 超时后自动回退到“查看全部”砖墙并释放未就绪的互动实例，迟到的 onReady 不再接管。
+    await vi.advanceTimersByTimeAsync(8500);
+    expect('fallback' in album.dataset).toBe(true);
+    expect(stage.hidden).toBe(true);
+    expect(dispose).toHaveBeenCalledOnce();
+    onReady();
+    expect('fallback' in album.dataset).toBe(true);
+    expect(album.dataset.scene).toBeUndefined();
+  } finally {
+    vi.useRealTimers();
+  }
 });

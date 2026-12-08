@@ -100,6 +100,7 @@ const bathFrames = albums.flatMap(album => album.frames.flatMap(frame => {
     <p class="catalog-note"><a href="/gallery/spiral/">全屏打开螺旋盘 ↗</a></p>
     <div data-gallery-site-meta></div>
   </dialog>
+  <noscript><style>.kind-arc .catalog-albums{display:grid!important}</style></noscript>
 </Base>
 <style>
   .catalog-scenes.true-focus {
@@ -126,6 +127,12 @@ const bathFrames = albums.flatMap(album => album.frames.flatMap(frame => {
   }
   .cover-arc[data-loading] { position: absolute; inset-inline: 0; visibility: hidden; }
   .catalog-albums[hidden], .cover-arc[hidden] { display: none; }
+  /* 有弧形封面时默认收起文字目录，避免加载瞬间闪出目录；仅在失败、超时或减少动效时回退显示。 */
+  @media (prefers-reduced-motion: no-preference) {
+    .kind-arc:has([data-cover-arc]) .catalog-albums:not([data-arc-fallback-open]) { display: none; }
+  }
+  .catalog-albums[data-arc-fallback-open] { animation: arc-fallback-in 260ms var(--ease-interact) both; }
+  @keyframes arc-fallback-in { from { opacity: 0; } }
   .cover-arc-canvas { height: clamp(8rem, 48svh, 33rem); }
   .cover-selection {
     display: flex;
@@ -170,6 +177,21 @@ const bathFrames = albums.flatMap(album => album.frames.flatMap(frame => {
   .cover-selection span, .catalog-album-copy span { color: var(--muted); font-size: var(--fs-sm); }
   .cover-selection a:hover strong, .catalog-album:hover strong { color: var(--accent-ink); }
   :global(body.gallery-story) .cover-hint { margin: var(--sp-3) 0 0; color: var(--muted); font-size: var(--fs-sm); }
+  /* 弧形幕退场（尤其是退回深色显影板）时立刻卸掉实底按钮与提示，避免两个白圆点悬在暗底上慢慢淡出。 */
+  :global(body.gallery-story) .kind-arc.is-out .cover-selection,
+  :global(body.gallery-story) .kind-arc.is-out .cover-hint {
+    opacity: 0;
+    transition: opacity 90ms ease;
+  }
+  :global(html.on-develop body.gallery-story) .kind-arc.is-out .cover-selection,
+  :global(html.on-develop body.gallery-story) .kind-arc.is-out .cover-hint {
+    transition: opacity 55ms ease;
+  }
+  :global(body.gallery-story) .kind-arc.is-out .cover-selection button {
+    background: transparent;
+    border-color: transparent;
+    transition: none;
+  }
   .catalog-albums {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));

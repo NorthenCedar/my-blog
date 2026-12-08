@@ -380,168 +380,81 @@ describe('说说页 · 红线与依赖', () => {
 });
 
 /* ───────────────────────────────────────────────────────────────────────────
- * 说说页 · 多光标搭建（2026-11-12，站主口径：「直接抄那个参考站，不要自己做」+
- * 「文字和图片都要有单独拉过来的感觉……不要直接浮现」）。
- *
- * 参考实现是 `_probe/reference/multi-cursor-builder.html`（LeiBox 独立版，不进产物）。
- * 这里钉的是**从源码里读出来的三条机制**，不是"看起来差不多"：
- *   ① 三种动作各管一类板块 —— text 逐字打、carry 整块拖、rect 拉框 + 拖缩略图；
- *   ② 速度取参考站的默认档（倍率 1，不是之前那版为了"快一点"用的 2）；
- *   ③ 两条踩过的坑不许回来：坐标必须在**无变换**的元素上读、落定必须显式写 opacity 1。
+ * 说说页 · 月相行波底纹 + 滚风点水涟漪 + 轻量流墨时间轨（2026-12-08）
+ * 原多光标搭建完整归档至 archive/multi-cursor-builder/ 作为仓库备用资源，
+ * 说说页改为零等待直显阅读，互动全部长在本页自有母题之上。
  * ─────────────────────────────────────────────────────────────────────────── */
-describe('说说页 · 多光标搭建（三种动作 / 参考站速度）', () => {
-  const ENGINE = readFileSync(join(ROOT, 'src/scripts/talks-build.ts'), 'utf8');
-  /* 剥注释：这份源码的注释里写满了 `translate3d` / `drawImage` / `data-built` 之类的词，
-     不剥的话负向断言全部空转（同 float.ts 的 CODE 那条经验）。 */
-  const ECODE = ENGINE.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|\s)\/\/[^\n]*/g, ' ');
+describe('说说页 · 月相行波、滚风涟漪与流墨时间轨', () => {
+  const MOONS_SRC = readFileSync(join(ROOT, 'src/scripts/talks-moons.ts'), 'utf8');
+  const MCODE = MOONS_SRC.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|\s)\/\/[^\n]*/g, ' ');
 
-  it('模板按板块标 kind：页头/正文是 text，日期/语音/操作是 carry，图与视频各自是 rect', () => {
-    /* ⚠ 这里用原文 `ASTRO` 而不是 `ACSS`：ACSS 剥 CSS 注释时，
-       `import.meta.glob('/src/assets/talks/*.{jpg,...}')` 里那个 `/*` 会被当成
-       注释开头，一路吞到下一次 `*\/`（实测吞掉 9 KB 模板，`pagehead` 直接消失）。
-       模板结构只关心属性，用原文最稳。 */
-    expect(ASTRO, '页头要当文字块（逐字打出标题与导语）').toMatch(/class="pagehead" data-build="text"/);
-    expect(ASTRO, '正文必须是 text —— 逐字打出来才是"写上去"的观感').toMatch(/class="body" data-build="text"/);
-    expect(ASTRO, '日期/语音/操作这类小块走整块拖').toMatch(/data-build="carry"/);
-    /* 图与视频各是一个独立块：站主要"每一张都被单独拉过来"，不是整格一起淡入 */
-    expect((ASTRO.match(/data-build="rect"/g) ?? []).length, '图 + 视频两个分支都要标 rect').toBeGreaterThanOrEqual(2);
-    /* 整条说说不再是一个块 —— 那样就退回"整条一起浮现" */
-    expect(ASTRO, '`li` 不该再挂 data-build（每个子块各自被搭）').not.toMatch(/class="talk" data-build/);
-  });
-
-  it('引擎里三种动作都在：十字/I-beam/箭头/抓取 + clip 揭示 + 整块位移 + 拖图', () => {
-    for (const tool of ['cross', 'ibeam', 'grab', 'arrow']) {
-      expect(ECODE, `少了 ${tool} 工具 —— 参考站的每种动作都对应一种光标形态`).toContain(`'${tool}'`);
+  it('原多光标搭建已完整归档至 archive/multi-cursor-builder/，且说说页零残留', () => {
+    expect(existsSync(join(ROOT, 'archive/multi-cursor-builder/talks-build.ts'))).toBe(true);
+    expect(existsSync(join(ROOT, 'archive/multi-cursor-builder/talks-build-caret.test.ts'))).toBe(true);
+    expect(existsSync(join(ROOT, 'archive/multi-cursor-builder/README.md'))).toBe(true);
+    expect(existsSync(join(ROOT, 'src/scripts/talks-build.ts'))).toBe(false);
+    expect(ASTRO).not.toContain('talks-build');
+    expect(ASTRO).not.toContain('data-build=');
+    expect(ASTRO).not.toContain('build-note');
+    expect(ACSS).not.toContain('tb-layer');
+    expect(ACSS).not.toContain('html.build-ok');
+    if (hasDist) {
+      expect(TALKS).not.toContain('data-build=');
+      expect(TALKS).not.toContain('build-note');
     }
-    /* rect：**落图那一刻**才显影（自下而上扫出）—— 见下一条门闩的口径 */
-    expect(ECODE).toMatch(/clipPath\s*=\s*u > 0 && u < 0\.999 \? `inset\(\$\{\(1 - u\) \* 100\}% 0 0 0/);
-    /* carry：整块跟着光标位移 */
-    expect(ECODE).toMatch(/translate3d\(\$\{o\.x - ax\}px, \$\{o\.y - ay\}px, 0\)/);
-    /* rect：手里那张被拖的图 —— 就是站主说的"图片一直在原地没动"缺的那一半 */
-    expect(ECODE, '拖图必须真的 drawImage 一张缩略图，只飞光标是不够的').toMatch(/drawImage\(g\.src,/);
   });
 
-  it('文字是逐字打出来的，不是整段淡入', () => {    expect(ECODE, '要有拆字').toContain('function explode(');
-    expect(ECODE, '每个字元单独控制显隐').toMatch(/units\[i\]\.style\.opacity = i < n \? '' : '0'/);
-    /* 字号与 D 的关系：字多的段落打得久（参考站公式） */
-    expect(ECODE).toMatch(/0\.45 \+ 0\.14 \+ len \/ \(len > 60 \? 110 : 46\)/);
-  });
-
-  it('速度取参考站默认档：倍率 1，carry 1.04s、rect 2.08s', () => {
-    expect(ECODE, '说说搭建使用加快后的时钟').toContain('const SPEED = 1.4;');
-    expect(ECODE, 'carry 走 .32 + .72').toContain(': 1.04;');
-    expect(ECODE, 'rect 走 .6 + .38 + .8 + .3').toContain('2.08');
-    /* 撤回比搭建快（参考站 2.2×） */
-    expect(ECODE).toMatch(/g\.dir === 1 \? 1 : 2\.2/);
-  });
-
-  it('★ 坐标只在无变换的元素上读（否则 carry 的位移会正反馈把元素推走）', () => {
-    expect(ECODE, 'path 只吃缓存的方块，不再随手读 rect').toContain('function path(g: Seg, t: number)');
-    const applyBody = /function apply\(g: Seg\): void \{([\s\S]*?)\n  \}\n/.exec(ECODE)?.[1] ?? '';
-    expect(applyBody, 'apply 里读 rect 会把 transform 后的框当基准').not.toContain('getBoundingClientRect');
-    /* 基准矩形必须由 read() 统一写入 */
-    expect(ECODE, '基准矩形必须由 read() 统一写入').toContain('const read = (g: Seg) => {');
-  });
-
-  it('★ 落定必须显式写 opacity 1（写空串会交还给 CSS 的 opacity:0 ⇒ 永久不可见）', () => {
-    const settleBody = /function settle\(g: Seg, why: [^)]+\) \{([\s\S]*?)\n  \}\n/.exec(ECODE)?.[1] ?? '';
-    expect(settleBody.length, 'settle 没找到，判据会空转').toBeGreaterThan(100);
-    expect(settleBody, '落定必须写 1 —— 第一版就是在这里把正文整段弄没了').toContain("el.style.opacity = '1'");
-  });
-
-  it('落定的三种来由都留了痕迹，且排队兜底不轻易触发', () => {
-    for (const why of ['out', 'queue', 'net']) {
-      expect(ECODE, `缺 ${why} 这条痕迹，站上报"直接浮现"时无从定位`).toContain(`settle(g, '${why}')`);
+  it('月相行波：27 枚固定月亮沿 ∞ 闭环排布、互不重叠，写实 3D 坑洼图集仅随滚动缓慢波动、平时静止', async () => {
+    const { MOON_RING } = await import('../src/scripts/talks-moons');
+    expect(MOON_RING.length).toBe(27);
+    for (let i = 0; i < MOON_RING.length; i++) {
+      for (let j = i + 1; j < MOON_RING.length; j++) {
+        const [x1, y1, r1] = MOON_RING[i];
+        const [x2, y2, r2] = MOON_RING[j];
+        const gap = Math.hypot(x1 - x2, y1 - y2) - r1 - r2;
+        expect(gap, `月亮 ${i} 与 ${j} 重叠（gap=${gap.toFixed(1)}）`).toBeGreaterThan(0);
+      }
     }
-    /* 参考站没有排队兜底；这一页块多，留一个只兜"跳转后整屏空白"的宽限 */
-    expect(ECODE).toMatch(/const QUEUE_DEADLINE = \d{4};/);
-    expect(ECODE, '排队宽限太短就等于直接浮现').not.toMatch(/const QUEUE_DEADLINE = (?:[0-9]{1,3}|1[0-9]{3});/);
+    expect(MCODE).toMatch(/const IDLE_OMEGA = 0;/);
+    expect(MCODE).toMatch(/const SCROLL_PHASE_PER_PX = 0\.000\d+;/);
+    expect(MCODE).toContain('function buildMoonField(');
+    expect(MCODE).toContain('function buildMoonAtlas(');
+    expect(MCODE).toContain("matchMedia('(prefers-reduced-motion: reduce)')");
   });
 
-  it('★ 图片/视频要等"被拖过来"才显影（站主 2026-11-13 报障）', () => {
-    /* ⚠ 必须**先框到 apply() 里**再找 rect 分支：`path()` 里也有一个 `g.k === 'rect'`，
-       直接全文正则抓到的是路径函数（实测就是这样空转通过的）。 */
-    const applyBody = /function apply\(g: Seg\): void \{([\s\S]*?)\n  \}\n/.exec(ECODE)?.[1] ?? '';
-    expect(applyBody.length, 'apply 没找到，判据会空转').toBeGreaterThan(200);
-    const body = /if \(g\.k === 'rect'\) \{([\s\S]*?)\n      return;/.exec(applyBody)?.[1] ?? '';
-    expect(body.length, 'apply 里的 rect 分支没找到').toBeGreaterThan(60);
-    /* 显影时刻 = 缩略图落进框里的那一段（1.78s 起，正好是 path() 里 grab 走完），
-       不是"一开始"——原实现 `t > 0 ? '1' : ''` 就是站主截图里那张"光标还没到、图已经在了"。 */
-    expect(body, '显影必须等到 1.78s（缩略图落框）').toMatch(/clamp\(\(t - 1\.78\) \/ 0\.24\)/);
-    expect(body, '没落图之前要交还给 CSS 的 opacity:0，不能自己写 1').toMatch(/u > 0 \? '1' : ''/);
-    expect(body, '不许再有"拉框第一帧就放出来"的判据').not.toMatch(/t > 0 \?/);
-  });
-
-  it('★ 往回滚是"撤走"：撤回方向也派手，且不许把块钉在完成态', () => {
-    /* 派活门槛不再只认 want === 1（那正是"光标不知道在干嘛"的成因：撤的块永远没有手） */
-    expect(ECODE, '还留着"只给搭派活"的老门槛').not.toMatch(/if \(g\.want !== 1 \|\| g\.s >= g\.D\)/);
-    expect(ECODE).toMatch(/g\.want === 0 \|\| \(g\.want === 1 \? g\.s >= g\.D : g\.s <= 0\)/);
-    /* 兜底落定只给"搭"：撤不动只是没撤干净，落定等于钉住 */
-    expect(ECODE).toMatch(/if \(g\.want === 1\) \{\s*const w = \(waited\.get\(g\) \?\? 0\)/);
-  });
-
-  it('★ 空闲不停机：静止页面上光标仍在漂移（站主 2026-11-13）', () => {
-    /* ⚠ 不要写成"某一行恰好是 raf = 0;"——变异体写成 `{ raf = 0; return; }` 就漏了（实测漏过）。
-       只数**出现次数**：除了 `let raf = 0;` 那一处声明，任何地方再把 raf 置 0 都是停机。 */
-    const stops = ECODE.match(/\braf\s*=\s*0\b/g) ?? [];
-    expect(stops.length, '空闲又把 raf 置 0 了 ⇒ 光标定住，"看着像卡住了"').toBe(1);
-    /* 循环末尾无条件排下一帧 */
-    expect(ECODE).toMatch(/\n    raf = requestAnimationFrame\(tick\);\n  \}/);
-    /* 但空闲档必须降频：不能拿续航/风扇换这点漂移 */
-    expect(ECODE).toMatch(/\(frames & 1\) === 0/);
-  });
-
-  it('CSS 不再用 data-built 过渡抢同一批属性，且无 JS / 减少动效仍然可见', () => {
-    expect(ACSS, '`data-built` 那套已经被脚本逐帧写样式取代').not.toContain('data-built');
-    expect(ACSS).toMatch(/html\.build-ok \[data-build\] \{\s*opacity: 0;/);
-    expect(ACSS, '减少动效下必须原样可见').toMatch(/prefers-reduced-motion: reduce\)[\s\S]{0,160}opacity: 1/);
-    expect(ENGINE).toContain("matchMedia('(prefers-reduced-motion: reduce)')");
-  });
-
-  it('★ 搭建中评论开关点不动，搭完自然恢复（站主 2026-11-13 定方向）', () => {
-    /* 成因：展开评论会把这一条以下**整体下推**，而搭建用的是缓存矩形 ⇒
-       正在飞的框与缩略图按旧基准走，正好压在新展开的表单上（站主截图）。
-
-       站主先给了两个方向，我实现了「点一下就收工」，随即被否：
-       「改成搭建中不能点击评论吧，要不然一下搭完太突兀了」——
-       一按就全落定不是防乱，是把表演掐断。
-       ⇒ 现在是**搭建期间开关不可点**，搭完自然恢复；光标照旧禁入展开的评论盒。 */
-    expect(ACSS, 'CSS 没锁评论开关').toMatch(
-      /:global\(html\.is-building\)\s+\.acts\s+\[data-toggle\][^{]*\{[^}]*pointer-events:\s*none/,
-    );
-    expect(ECODE, '没把"搭建中"状态挂到 <html> 上').toMatch(
-      /classList\.toggle\('is-building', on\)/,
-    );
-    /* 判据只认正向、视口内、没冻结的块：撤回方向也要锁死的话，
-       往上一滚整页评论就都按不动了。 */
-    const sync = /function syncBuilding\(\) \{([\s\S]*?)\n  \}/.exec(ECODE)?.[1] ?? '';
-    expect(sync.length, 'syncBuilding 没找到，判据空转').toBeGreaterThan(80);
-    expect(sync, '撤回方向不该算"搭建中"').toMatch(/g\.want !== 1/);
-    expect(sync, '冻结的块已经是完成态').toMatch(/g\.frozen/);
-    expect(sync, '视口外的不该锁住手边的按钮').toMatch(/vh \* 0\.92/);
-
-    /* 第二道闸：pointer-events 只挡指针，Enter / 空格产生的 click 照样走得通。 */
-    expect(ECODE, '没在捕获阶段拦键盘触发的 click').toMatch(
-      /if \(!building\) return;[\s\S]{0,220}e\.stopPropagation\(\)/,
-    );
-    expect(ECODE, '拦截不许顺手把这一轮落定（那正是被否掉的"一下搭完"）').not.toMatch(
-      /settle\(g, 'pause'\)/,
-    );
-    expect(ECODE, 'SPA 换页要摘掉 is-building，否则下一页评论被锁').toMatch(
-      /classList\.remove\('is-building'\)/,
-    );
-
-    /* 光标仍要避开已经展开的评论盒（早前就修好的一条，别在改这轮时弄丢）。 */
-    expect(ECODE, 'measure 里没收集展开的评论盒').toMatch(/avoid\.length = 0;/);
-    expect(ECODE, '光标漂移没避让评论区').toMatch(/for \(const r of avoid\) \{/);
-  });
-
-  it('产物里三种 mark 都落地了', () => {
-    if (!hasDist) return;
-    for (const k of ['text', 'carry', 'rect']) {
-      expect(TALKS, `产物里没有 data-build="${k}"`).toContain(`data-build="${k}"`);
+  it('滚动缓亮、保持高亮平台、停滚缓暗：通过 --moon-bright 乘在连续主题浓度上', () => {
+    expect(ACSS).toMatch(/\.float-plate\s*\{[\s\S]*?var\(--moon-bright,\s*1\)/);
+    expect(ASTRO).toContain('data-moon-canvas');
+    expect(MCODE).toMatch(/const SCROLL_HOLD_MS = \d+;/);
+    expect(MCODE).toMatch(/const BRIGHT_TAU_UP = 0\.\d+;/);
+    expect(MCODE).toMatch(/const BRIGHT_TAU_DOWN = 0\.\d+;/);
+    expect(MCODE).toContain("'--moon-bright'");
+    if (hasDist) {
+      expect(TALKS).toContain('data-moon-canvas');
     }
-    /* 画布是 JS 创建的，HTML 里本来就没有它 —— 要在**样式**里证明 :global 挂上了 */
-    expect(ACSS, '`.tb-layer` 必须走 :global（JS 节点没有 Astro 作用域）').toContain(':global(.tb-layer)');
+  });
+
+  it('雨势随滚与点水生澜：dt 按毫秒折算秒、亮色灰/暗色橙走 --talks-ripple-ink 并响应主题切换', () => {
+    expect(CODE).toContain('dt / 1000');
+    expect(CODE).toContain('--talks-ripple-ink');
+    expect(TOKENS).toContain('--talks-ripple-ink:');
+    expect(CODE).toContain('windTarget');
+    expect(CODE).toContain('pointerdown');
+    expect(CODE).toContain('[data-like]');
+    expect(CODE).toContain("'themechange'");
+    expect(CODE).toContain("'themepreview'");
+    expect(CODE).not.toMatch(/rgba\(/);
+  });
+
+  it('轻量流墨时间轨：挂载 data-talks-rail，随滚动填充 --ink-progress 且正文无隐藏等待', () => {
+    expect(ASTRO).toContain('data-talks-rail');
+    expect(ACSS).toContain('.talks[data-rail-ready]::before');
+    expect(ACSS).toContain('scaleY(var(--ink-progress, 0))');
+    expect(ACSS).toContain('.talk[data-current]::before');
+    expect(MCODE).toContain("'--ink-progress'");
+    expect(MCODE).toContain("'data-current'");
+    if (hasDist) {
+      expect(TALKS).toContain('data-talks-rail');
+    }
   });
 });

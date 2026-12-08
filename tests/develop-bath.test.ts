@@ -562,4 +562,10 @@ describe('相册页显影板：纯色底、搅动显影与降级', () => {
     expect(core && brush, '软边不是 smoothstep(0.45, 1.2) ⇒ 与参考站的笔触边缘不一致').toBe(true);
     expect(noSquare, '还留着平方用的渐变 stop ⇒ 与"线性衰减的 Float32 场"这套口径冲突').toBe(true);
   });
+
+  it('SPA 换页样式晚一帧生效时，ResizeObserver 与指针坐标同步重算画布尺寸', () => {
+    expect(CODE).toContain('ResizeObserver');
+    expect(CODE).toMatch(/ro\.observe\(host\)/);
+    expect(CODE).toMatch(/syncSize\(\)/);
+  });
 });

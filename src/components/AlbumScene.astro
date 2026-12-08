@@ -42,6 +42,9 @@ const placements = scatterLayout(album.id, album.frames.map((frame) => frame.src
       </div>
     }
   </div>
+  {(layout === 'scatter' || layout === 'slices') && (
+    <noscript><style>body{overflow:auto!important}body>:is(.topbar,footer){display:flex!important}.album-scene{position:relative!important;inset:auto!important;max-width:var(--wrap)!important;margin:0 auto!important;padding:var(--sp-7) var(--gutter) var(--sp-8)!important}.album-scene .scene-bar{position:static!important}.album-scene :is(.scene-title,.wf){visibility:visible!important;opacity:1!important;pointer-events:auto!important}</style></noscript>
+  )}
 </section>
 
 <style>
@@ -87,9 +90,51 @@ const placements = scatterLayout(album.id, album.frames.map((frame) => frame.src
     border: 0; border-radius: 999px; background: var(--accent);
   }
   @media (prefers-reduced-motion: no-preference) {
+    /* 散片/切片默认直接等陈列就绪，不先闪出“查看全部”砖墙；仅在切到索引、失败兜底或减少动效时显示砖墙。 */
+    :global(body:has(.album-scene:is([data-layout='scatter'], [data-layout='slices']):not([data-scene-index]):not([data-scene-fallback]))) { overflow: hidden; }
+    :global(body:has(.album-scene:is([data-layout='scatter'], [data-layout='slices']):not([data-scene-index]):not([data-scene-fallback])) > :is(.topbar, footer)) { display: none; }
+    .album-scene:is([data-layout='scatter'], [data-layout='slices']):not(.scene-on):not([data-scene-index]):not([data-scene-fallback]) {
+      position: fixed; inset: 0; max-width: none; margin: 0; padding: 0; z-index: 2;
+    }
+    .album-scene:is([data-layout='scatter'], [data-layout='slices']):not(.scene-on):not([data-scene-index]):not([data-scene-fallback]) .scene-bar {
+      position: absolute; top: var(--sp-4); left: var(--sp-5); right: var(--sp-5); z-index: 4; align-items: center; gap: var(--sp-2);
+    }
+    .album-scene:is([data-layout='scatter'], [data-layout='slices']):not(.scene-on):not([data-scene-index]):not([data-scene-fallback]) :global(:is(.scene-title, .wf)) {
+      visibility: hidden; opacity: 0; pointer-events: none;
+    }
+    /* 散落相片入场：先聚在画布中心，再带错峰与轻旋散落到各自位置。 */
+    :global(.album-scene.scene-on[data-layout='scatter'][data-scatter-enter='hold'] .wf .plate-body > figure) {
+      opacity: 0;
+      transform: translate(0px, 0px) translate(-50%, -50%) rotate(calc(var(--scene-angle) * 0.35 + var(--scene-stack-tilt, 0deg))) scale(0.68);
+    }
+    :global(.album-scene.scene-on[data-layout='scatter'][data-scatter-enter='play'] .wf .plate-body > figure) {
+      animation: scatter-deal 920ms cubic-bezier(0.16, 1, 0.3, 1) var(--scene-enter-delay, 0ms) both;
+    }
+    :global(.album-scene.scene-on[data-layout='scatter'][data-scatter-enter='hold'] .scene-title) {
+      opacity: 0;
+    }
+    :global(.album-scene.scene-on[data-layout='scatter'][data-scatter-enter='play'] .scene-title) {
+      animation: scatter-title-in 620ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+    }
     .scene-view-changed.scene-on .scene-viewport { animation: scene-exhibit-in 360ms var(--ease-glass) both; }
     .scene-view-changed:not(.scene-on) :global(.scene-title),
-    .scene-view-changed:not(.scene-on) :global(.wf) { animation: scene-index-in 390ms var(--ease-glass) both; }
+    .scene-view-changed:not(.scene-on) :global(.wf),
+    .album-scene[data-scene-fallback] :global(:is(.scene-title, .wf)) { animation: scene-index-in 390ms var(--ease-glass) both; }
+  }
+  @keyframes scatter-deal {
+    0% {
+      opacity: 0;
+      transform: translate(0px, 0px) translate(-50%, -50%) rotate(calc(var(--scene-angle) * 0.35 + var(--scene-stack-tilt, 0deg))) scale(0.68);
+    }
+    18% { opacity: 1; }
+    100% {
+      opacity: 1;
+      transform: translate(calc(var(--scene-x) + var(--scene-drift-x, 0px) * var(--scene-depth)), calc(var(--scene-y) + var(--scene-drift-y, 0px) * var(--scene-depth))) translate(-50%, -50%) rotate(var(--scene-angle)) scale(1);
+    }
+  }
+  @keyframes scatter-title-in {
+    from { opacity: 0; transform: translate(-50%, -50%) scale(0.96); }
+    to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
   }
   @keyframes scene-exhibit-in { from { opacity: 0.2; } }
   @keyframes scene-index-in { from { opacity: 0.18; translate: 0 var(--sp-2); } }
