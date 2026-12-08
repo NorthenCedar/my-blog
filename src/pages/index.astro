@@ -1920,5 +1920,12 @@ onPage(({document, addEventListener}) => {
         transform: translate(-50%, 50%);
       }
     }
+    @supports (height: 100lvh) {
+      .bg {
+        top: auto;
+        bottom: 0;
+        height: 100lvh;
+      }
+    }
   }
 </style>

@@ -410,6 +410,17 @@ const shareCover = !entry.data.draft && entry.data.cover ? `/post-covers/${meta.
     display: none;
   }
 
+  /* 移动端锁死底边与大视口高度，避免地址栏伸缩带动方格底纹与侧边刻度轨上下位移。 */
+  @media (max-width: 767px) {
+    @supports (height: 100lvh) {
+      .plate-grid {
+        top: auto;
+        bottom: 0;
+        height: 100lvh;
+      }
+    }
+  }
+
   /* 约1100px的内容组：正文适度加宽，侧栏固定上限；容纳不下时优先单栏阅读。 */
   @media (min-width: 1120px) {
     .post-layout {

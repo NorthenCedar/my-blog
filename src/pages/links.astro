@@ -422,6 +422,14 @@ const linkAttrs = (h: string) => (isExternal(h) ? { target: '_blank', rel: 'noop
         transform: translate(-50%, 50%);
       }
     }
+    @supports (height: 100lvh) {
+      /* 保持 top: 0 与卡片 getBoundingClientRect().top 同原点，只锁定画布高度防止地址栏伸缩重建星图。 */
+      .const-bg {
+        top: 0;
+        bottom: auto;
+        height: 100lvh;
+      }
+    }
   }
 
   .lede {

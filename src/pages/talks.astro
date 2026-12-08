@@ -844,6 +844,13 @@ const plate = PLATES['/src/assets/talks/plates/drift-main.webp']?.default;
         transform: translate(-50%, 50%);
       }
     }
+    @supports (height: 100lvh) {
+      .float-bg {
+        top: auto;
+        bottom: 0;
+        height: 100lvh;
+      }
+    }
   }
 </style>
 

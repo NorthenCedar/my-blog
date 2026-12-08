@@ -44,5 +44,13 @@ import fallback from '../assets/about/plates/pleated-infinity.webp';
   .pleated-infinity canvas[hidden] { display: none; }
   @media (max-width: 767px) {
     .pleated-infinity { width: min(96vw, 800px, 150vh); }
+    @supports (height: 100svh) {
+      .pleated-infinity {
+        top: auto;
+        bottom: 50svh;
+        width: min(96vw, 800px, 150svh);
+        transform: translate(-50%, 50%);
+      }
+    }
   }
 </style>

@@ -69,4 +69,14 @@ const fallback = Array.from({ length: 48 }, (_, row) =>
     50% { transform: translate(66px, 0); }
     75% { transform: translate(0, 40px); }
   }
+  /* 移动端锁死底边与大视口高度，避免地址栏伸缩引起词阵画布重算闪跳。 */
+  @media (max-width: 767px) {
+    @supports (height: 100lvh) {
+      .guestbook-words {
+        top: auto;
+        bottom: 0;
+        height: 100lvh;
+      }
+    }
+  }
 </style>

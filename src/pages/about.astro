@@ -231,6 +231,9 @@ const groupNotes: Record<string,string> = {构建:'如何写成',服务:'如何�
 
 @media (max-width: 767px) {
   :global(body.about-plate [data-fin-infinity]) { display: none; }
+  @supports (height: 100lvh) {
+    .about-dots { top: auto; bottom: 0; height: 100lvh; }
+  }
   .scene:not(.social-scene) { padding-block: 64px; }
   .scene:not(.social-scene) .scene-space { display: none; }
   .profile-art { position: relative; min-height: clamp(10rem, 48vw, 16rem); margin-top: var(--sp-4); }
