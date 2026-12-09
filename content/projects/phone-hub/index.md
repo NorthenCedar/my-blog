@@ -11,7 +11,7 @@ tags:
   - 跨设备
   - 轻量工具
 visual: image
-effect: lift
+effect: tilt
 images:
   - src: ./phonehub-ui.jpg
     alt: 手机互通（PhoneHub）Windows 桌面端相册与文件浏览界面

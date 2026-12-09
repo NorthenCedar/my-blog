@@ -11,7 +11,7 @@ tags:
   - IPv6
   - 软路由
 visual: image
-effect: stack
+effect: lift
 images:
   - src: ./cover.jpg
     alt: 远程 SSH 登录树莓派 4B 查看 uap0 热点在线设备与收发流量的终端实拍
