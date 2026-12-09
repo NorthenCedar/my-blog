@@ -1,55 +1,81 @@
 ---
 title: 如何让 Google Gemini 网页版通过自定义 MCP 安全操控 Windows 电脑（全流程教程）
 date: 2026-12-05
-summary: 用 Cloudflare Tunnel 接通 Gemini 与 Windows，实测 AGY 租约、文件审批和 OAuth 排错。
+updated: 2026-12-09
+summary: 用 Cloudflare Tunnel 接通 Gemini 与 Windows，手把手搭好文件读写与 AGY 远程控机并避坑。
 tags: [AI, 教程]
 draft: false
 slug: gemini-windows-mcp
+cover: ./cover.jpg
+coverAlt: Gemini 网页版调用自定义文件 MCP（Windows File Desk）在桌面创建文本文件的对话界面
 ---
 
-我最早想做的事很简单：离开电脑以后，还能在 Gemini 里看看本机 Antigravity 跑到哪了。等两边接通，我又想顺手改个桌面文件。为了这点小事再派一次 IDE 任务，有点绕，于是又在 Windows 上单开了一个文件 MCP。
+我最早的想法很简单：人离开电脑以后，想在网页版 Gemini 里随手看看本机 Antigravity 的任务跑到哪了。等两边接通，我又顺手想让它帮我改个桌面文档——为了这点小事再派一次 IDE 任务有点大动干戈，于是干脆在 Windows 上又单开了一个只管文件的 MCP（我给它起名叫 `Windows File Desk`）。
 
-这两条路最后共用一条 Cloudflare Tunnel。一个管 Antigravity 会话，一个管白名单里的文件。中间踩过几个很有迷惑性的坑：浏览器打不开连接器、Google 带来的 `state` 长得出乎意料，还有明明口令输对了，本机审批页照样回一句 `Invalid origin`。下面把配置和排查顺序都记下来。
+两条路最后共用一条 Cloudflare Tunnel：一条管 Antigravity 会话，一条管白名单里的本地文件。因为不用自己手敲整套后端代码，下面我会把**可直接复制给本地 AI Agent 的提示词**、**Cloudflare 隧道配置**以及**实测踩过的坑**按顺序整理好，照着做一遍就能跑通。
 
-## 一、网页里的 Gemini 是怎么碰到本机的
+## 一、先搞懂原理：网页里的 Gemini 怎么碰到本机？
 
-Gemini 的对话和工具调用由 Google 的服务处理。就算你在 Windows 上打开网页、把网页装成桌面应用，Gemini 也不会因此获得本机磁盘和 IDE 的权限。它需要一个可以调用的工具服务，由你决定工具能看什么、能做什么。
+Gemini 的对话和工具调用都跑在 Google 云端，就算你把 Gemini 网页装成桌面应用，它也没法直接碰你电脑上的硬盘和 IDE。想让它安全地替你办事，只需要把三样东西串起来：
 
-这套连接的顺序是：Gemini → 公网 HTTPS 地址 → Cloudflare Tunnel → Windows 上的 `cloudflared` → 监听回环地址的 MCP 服务。**Streamable HTTP** 是 MCP 的 HTTP 传输方式，客户端在 `/mcp` 上发 JSON-RPC 请求，服务端按协议返回 JSON 或 SSE。浏览器只是发起连接和授权的地方。远端 Gemini 访问的是公网 HTTPS 地址，你自己在电脑上点审批时访问的是 `127.0.0.1`。[MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk)
+1. **电脑上的「办事员」（本地 MCP 服务）**：只监听本机 `127.0.0.1`，由你规定它只能看哪些目录、改动文件前必须等你本人点批准。
+2. **一条加密专线（Cloudflare Tunnel）**：把你电脑上那个本地端口映射成一个公网 `https://` 地址，不用开路由器端口，也不用公网 IP。
+3. **Gemini 的自定义连接器（Custom Apps）**：在 Gemini 网页版里填上这个 `https://` 地址并完成授权，之后在聊天框里 `@` 它就能直接干活。
 
-| 路线 | 本机服务 | 适合做什么 | Antigravity 额度 |
+整个链路一句话概括就是：
+
+`Gemini 云端` → `你的公网 HTTPS 地址` → `Cloudflare 隧道` → `电脑上的 cloudflared` → `本机 MCP 服务（127.0.0.1）`
+
+> 补充一个小细节：远端 Gemini 访问的是你的公网 HTTPS 地址，而你自己在电脑上点「批准/拒绝」时打开的是本机 `127.0.0.1`，审批页永远不会暴露到公网上。
+
+### 选哪条路线？按需求挑就行
+
+| 路线 | 本机服务与端口 | 适合做什么 | 是否消耗 Antigravity 额度 |
 | --- | --- | --- | --- |
-| A · `agy-nexus-mcp` | `127.0.0.1:8765`，Antigravity IDE/CLI 与 Overwatch Studio | 查代码、看会话和 Diff、审批租约后派发任务 | 直接读取已有代码和会话记录不触发 AGY 推理。委派到 IDE 执行会按实际模型和账号计入额度 |
-| B · Windows 原生文件 MCP | `127.0.0.1:8766`，Python 和 OAuth 授权码 | 列目录、读文件、搜索，审批后新建、编辑或删除白名单内文件 | 没有 AGY 依赖，也不消耗 AGY 额度 |
+| **路线 A · `agy-nexus-mcp`** | `127.0.0.1:8765`（对接 Antigravity IDE/CLI 与 Overwatch Studio） | 远程查代码、看会话进度与 Diff，批准租约后派发编程任务 | 只读代码与会话不消耗额度；派发给 IDE 执行时按实际模型计费 |
+| **路线 B · Windows 文件 MCP** | `127.0.0.1:8766`（原生 Python + OAuth + 本机审批页） | 列目录、读文件、搜内容，审批后在白名单目录内新建/修改/删除文件 | 完全独立，不依赖也不消耗 Antigravity 额度 |
 
-> 只想让 Gemini 整理桌面上的几个文档，可以直接看路线 B。已经在 Antigravity 里跑项目，想远程看进度或继续派活，就先做路线 A。
+> **新手建议**：如果你只是想让 Gemini 帮你整理桌面或指定文件夹里的文档，**直接只做路线 B 就够了**，最轻量也最直观；如果本来就在用 Antigravity 跑项目，再顺手把路线 A 一起接上。
 
-## 二、开工前先准备什么
+## 二、开工前的准备清单
 
-### 账号、语言和入口
+动手前把下面三件事确认好，后面基本不会卡壳。
 
-Google 的帮助页列出的条件是 **年满 18 岁、在美国、使用个人 Google 账号、开启 Gemini History**，目前自定义连接器只提供英文。可以用个人 `@gmail.com` 验证，学校和公司账号不在这次开放范围内。自定义应用要先在网页版添加，连接后才可在受支持的客户端里使用。[Gemini 自定义应用帮助](https://support.google.com/gemini/answer/17209137?hl=en)
+### 1. Google 账号与 Gemini 入口
 
-1. 在浏览器中打开 [Gemini 网页版](https://gemini.google.com/)，用符合条件的个人账号登录。把 Google 账号和 Gemini 界面设成 **English**。如果单独用了浏览器环境，也把该环境的首选语言设成英文。Windows 界面语言可以按需统一，Google 的帮助页没有把它列为硬性条件。
-2. 从左下角打开 **Settings**，确认 **Gemini History** 已开启。
-3. 在 **Settings → Connected Apps** 里找 **Custom apps → Add a custom app**。设置里没直接列出 Connected Apps 时，先进入 **Personal Intelligence**。也可以直接打开 [Connected Apps](https://gemini.google.com/apps)。第一次添加可能直接显示输入框，已有连接时才会看到添加按钮。
+目前 Gemini 的自定义连接器（Custom Apps）对账号有硬性要求（见 [Gemini 自定义应用官方文档](https://support.google.com/gemini/answer/17209137?hl=en)）：
 
-### 浏览器环境和网络
+- **个人 `@gmail.com` 账号**（学校 / 公司 Workspace 账号暂不支持）且年满 18 岁；
+- 账号地区 / 出口为**美国**；
+- 界面语言为 **English**；
+- 已开启 **Gemini History**。
 
-我用独立浏览器环境隔离 Cookie 和账号。新建环境可以从 [本站资源页](/resources/) 打开 AdsPower 的下载或注册入口：下载安装后，在 AdsPower 里给 Gemini 建一个独立的浏览器配置，设好英文首选语言，只在这个环境里登录用于测试的 Google 账号。它的作用是防止测试时串用 Cookie；平时用普通 Chrome 的独立个人资料也能做隔离。
+具体检查步骤：
 
-- **已有可用的美国出口**：在 AdsPower 对应环境的代理设置里填入服务提供的 HTTP 或 SOCKS5 地址、端口和账号信息，先在该环境里检查出口，再登录 Gemini。机房 IP 的归属地显示美国，也不能据此判断账号和连接器是否会被 Google 接受。
-- **需要测试不同的网络出口**：从 [Proton VPN 的 Windows 安装指南](https://protonvpn.com/support/protonvpn-windows-vpn-application) 下载并登录，选免费套餐后点 **Connect**。在 **Countries** 中查看当前出口，必要时用 **Change server**。美国在免费节点覆盖范围内，服务器由 Proton 随机分配，切换有冷却时间，免费版不能保证选到美国。Windows 客户端建立的是系统 VPN 连接，AdsPower 里不用把 VPN 服务器地址填成 SOCKS5 代理。开着 VPN 时，也检查一次 `cloudflared` 的出站连通性。[Proton 免费节点切换规则](https://protonvpn.com/support/change-server-free-plan)
+1. 打开 [Gemini 网页版](https://gemini.google.com/) 登录你的个人 Google 账号，把 Google 账号与 Gemini 界面语言都切到 **English**。
+2. 点左下角 **Settings**，确认 **Gemini History** 处于开启状态。
+3. 在 **Settings → Connected Apps**（如果设置里没直接看到，先点进 **Personal Intelligence**）里找到 **Custom apps → Add a custom app**，也可以直接访问 [Connected Apps 入口](https://gemini.google.com/apps)。第一次添加时可能直接弹出输入框，已有连接后才会显示添加按钮。
 
-出口检测只用于排查代理、分流和线路。是否有资格，以 Google 的地区、账号要求和实际界面为准。
+### 2. 网络出口与浏览器隔离
 
-### 本机工具
+> **先说重点：如果你自己已经有能正常用的美国节点（比如你自己的订阅或自建节点），完全不需要下载 Proton，直接用你自己的美国节点就行！**
 
-- **Windows、PowerShell 7、Python 3、Git**。路线 B 在 Windows 原生 Python 虚拟环境里跑。路线 A 先装好 Antigravity IDE/CLI，打开一个能识别的测试工作区。需要 Linux 运行时的版本另备 WSL 2 或上游支持的容器环境。
-- **一个本地编程 Agent**，例如 Codex、Antigravity 或 Claude Code。下面的部署提示词可以整段复制过去。
-- **Cloudflare 账号、DNS 托管在 Cloudflare 的域名和 `cloudflared`**。准备一个专门给 MCP 的子域名，例如 `mcp.example.com`。如果域名上已经有博客，给新子域名单独建记录。[Cloudflare Tunnel 安装与前置条件](https://developers.cloudflare.com/tunnel/get-started/)
+下面只给**手里没有现成美国节点**、或者想单独隔离一个测试环境的朋友参考：
 
-PowerShell 里先确认这些命令存在：
+- **浏览器环境隔离（可选）**：为了不和日常主力浏览器串 Cookie，可以从 [本站资源页](/resources/) 下载 AdsPower，专门给 Gemini 建一个独立浏览器环境，把语言设为英文并配置好代理；嫌装软件麻烦，直接用 Chrome 新建一个干净的独立个人资料（Profile）也一样好用。
+- **没有美国节点时，怎么用 Proton 免费节点**：
+  - **推荐做法（直接导入 Clash）**：登录 [Proton VPN 网页后台](https://account.protonvpn.com/) → 进入 **Downloads → WireGuard configuration**，选择免费的美国节点（Free US）生成并下载 `.conf` 配置文件，把里面的 WireGuard 节点参数导入到你常用的 Clash 客户端（如 Clash Verge Rev、FlClash 等支持 WireGuard 的内核）里即可直接用，和现有分流规则无缝配合，不用再额外挂一个系统 VPN 客户端。
+  - **备选做法（官方客户端）**：也可以直接装 [Proton VPN Windows 客户端](https://protonvpn.com/support/protonvpn-windows-vpn-application)，登录免费套餐后点 **Connect**；免费版默认随机分配国家，若没分到美国可以点 **Change server** 换线（有冷却时间，见 [免费节点切换说明](https://protonvpn.com/support/change-server-free-plan)）。注意官方客户端走的是系统级 VPN，不需要再把节点地址填进 AdsPower 的 SOCKS5 代理里；开着系统 VPN 时记得顺手测一下后面的 `cloudflared` 能不能正常连通。
+
+出口检测只用于排查代理和分流是否生效，账号能不能看到 Custom Apps 入口，最终以 Google 实际页面为准。
+
+### 3. 本机环境与 Cloudflare 域名
+
+- **基础工具**：Windows 电脑，已安装 **PowerShell 7、Python 3、Git** 和 **`cloudflared`**（安装方式见 [Cloudflare Tunnel 文档](https://developers.cloudflare.com/tunnel/get-started/)）。如果走路线 A，先装好 Antigravity IDE/CLI（若所用版本依赖 Unix 模块，另备 WSL 2）。
+- **一个本地 AI 编程助手**：比如 Codex、Antigravity 或 Claude Code，下面两条路线的服务端都可以直接把提示词丢给它帮你生成并测通。
+- **一个托管在 Cloudflare 的域名**：给 MCP 单独留一个二级域名，比如 `mcp.example.com`（不影响你主站或博客）。
+
+在 PowerShell 7 里跑一下这四行，确认都能输出版本号：
 
 ```powershell
 $PSVersionTable.PSVersion
@@ -58,59 +84,17 @@ git --version
 cloudflared --version
 ```
 
-## 三、部署两条 MCP 路线
+## 三、手把手部署（共 4 步）
 
-### 先划好共享边界
+> **安全底线先说在前头**：公网 HTTPS 只是把通道打通了，**绝对不要开放无鉴权的全盘读写，也不要挂「任意执行 PowerShell」这种危险工具**。路线 B 的安全防线有五道：**OAuth 登录鉴权 + 目录白名单 + 每次写删都在本机网页点批准 + 删除只进回收站 + 本机审计日志**。第一次跑建议先建一个空的测试文件夹放进白名单，等全流程跑通了再按需加入桌面等常用目录。
 
-公网 HTTPS 解决的是传输和访问路径。拿到公网地址的人仍然可以尝试请求 MCP 地址，所以**不要开放无鉴权的全盘读写，也不要挂任意 PowerShell 执行工具**。路径里即使带一段随机值，也很容易经由浏览器历史、日志或截图流出。
+### 第 1 步：搭好本机 MCP 服务（路线 A / B 二选一或全做）
 
-路线 B 把权限收在五个地方：**OAuth 身份认证、目录白名单、每次变更在本机审批、删除走回收站、本机审计**。第一次建议只共享一个空的测试目录，流程通了再加要用的子目录。像桌面和文档这种地方，里面的文件有可能在读操作时直接进入 Gemini 上下文，选白名单的时候就要把这件事考虑进去。
+#### 路线 B · Windows 原生文件 MCP（推荐先做这个）
 
-### 路线 A · 连接 Antigravity 与 Overwatch Studio
+这条路线直接跑在 Windows 原生 Python 虚拟环境里，基于官方 [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk)（FastMCP）提供 Streamable HTTP 接口。配置、口令和日志会放在 `%LOCALAPPDATA%\WinFileMcp` 这类仅当前用户可读写的目录里，不会暴露给文件工具。
 
-先克隆源码并看正在使用版本的文档。下面的仓库目录按需要改：
-
-```powershell
-Set-Location $env:USERPROFILE
-git clone https://github.com/FrankXLT/agy-nexus-mcp.git
-Set-Location agy-nexus-mcp
-git describe --tags --always
-```
-
-`scripts/setup.ps1` 是 PowerShell 配置向导，能生成密钥，并不代表运行时的 Python 依赖都支持 Windows。在我核对的 `v4.9.6` 部署里，服务端导入了 Unix 专用的 `fcntl`，所以在 WSL 里运行服务，让它读取 Windows 上 Antigravity 的数据和项目。留意你所用版本的认证方式：较旧的版本会用 `PATH_SECRET` 加口令锁 `PASS_HASH`，当前我核对的版本以 **Overwatch Studio Passkey 和逐会话租约**为主。按版本文档配置，旧版的解锁口令和新版的 Studio 恢复口令不能混用。[上游项目](https://github.com/FrankXLT/agy-nexus-mcp) · [部署指南](https://github.com/FrankXLT/agy-nexus-mcp/blob/main/docs/DEPLOYMENT.md)
-
-把这一段交给本地 Agent，尖括号内填自己的环境。桌面浏览器登录、Passkey 注册和租约审批留给你亲自点。
-
-```text
-在这台 Windows 电脑部署开源的 agy-nexus-mcp。
-源码 https://github.com/FrankXLT/agy-nexus-mcp
-目标端口 8765，域名 mcp.example.com，测试工作区 <我的测试项目目录>。
-
-1. 检查 Git、PowerShell 7、Antigravity IDE/CLI、Python 和 WSL 2。读当前版本的 README、
-   docs/QUICKSTART.md、docs/DEPLOYMENT.md 和 scripts/setup.ps1。确定 Streamable HTTP
-   的真实启动命令、鉴权模式和最低依赖，记录 Git 版本。如果 Unix 专用依赖无法在
-   Windows Python 运行，按文档用 WSL 2 或受支持的容器部署。
-2. 使用对应版本的官方向导生成 PATH_SECRET 等凭据，写入仓库外受限目录；保留现有凭据，
-   除非我明确要求轮换。旧版维持 PASS_HASH 口令锁；租约版按文档设置 Passkey、
-   read_only 与 read_handoff。限制服务监听和防火墙，核对 Windows 本机 cloudflared
-   能访问 127.0.0.1:8765。若需要 Host Companion，把它留在本地。
-3. 给服务进程配置实际的 AGY_DATA_DIR、AGY_CONFIG_DIR 和必要的数据库路径。用该进程的
-   身份检查所选会话的项目 ID 与工作区；如使用 WSL，按版本支持设置 Windows 盘符映射。
-   对测试会话申请 read_only 租约；在 Overwatch Studio 需要批准时交给我。
-4. 生成 start-agy-nexus.ps1 和 stop-agy-nexus.ps1。只启停这个实例，启动后检查就绪状态，
-   停止前核对进程归属。完成后提供本机 Studio URL 和 HTTPS MCP URL 的本地查看方式。
-5. 配合下文的 tunnel.yml，仅发布 MCP 路径；Studio 默认保留在本机。
-   公开前本机用 initialize 和 tools/list 检查，拿到租约后再验证一次只读工具。
-   若需要登录、同意权限或启动公网连接器，停在该步交给我，不在输出里打印任何凭据。
-```
-
-以后在 Gemini 添加 `https://mcp.example.com/<AGY密钥路径>/mcp`，路线 A 按上游的连接方式操作，别把路线 B 的 OAuth 凭据填过来。先打开 Windows 上的 Overwatch Studio（示例 `http://127.0.0.1:8765/web`），再在 Gemini 请求某个具体会话的 `read_only` 租约，在 Studio 的待批准提示里对上四字符匹配码，核对项目和权限后点 **Approve**。如果你的版本或浏览器需要 HTTPS 才能完成 Passkey 注册，走上游有保护的 Studio 配置，先核对 Passkey 设置和对应的 origin，再开放 Studio 路由。控制台与 Host Companion 都不需要通过本文的 MCP 公共规则直接暴露。[上游租约操作说明](https://github.com/FrankXLT/agy-nexus-mcp/blob/main/docs/QUICKSTART.md)
-
-### 路线 B · 搭建 Windows 原生 OAuth 文件 MCP
-
-这条路线用官方 MCP Python SDK 的 FastMCP 提供 Streamable HTTP，用本机浏览器审批。参考我实际跑过的分工，服务代码放在专用安装目录，`config.json`、运行日志和本机口令放在 `%LOCALAPPDATA%\WinFileMcp` 一类受当前用户保护的目录。凭据、代码、启停脚本和审计目录都要排除在文件工具的共享范围之外。
-
-下面这段提示词让本地 Agent 生成服务、初始化脚本、启停脚本和测试。先跑本机测试，再进入公网配置。
+把下面整段提示词复制给你的本地 AI Agent（把 `mcp.example.com` 和 `<专门建立的测试目录>` 换成你自己的）：
 
 ```text
 用 Windows 原生 Python + 官方 mcp Python SDK（FastMCP）部署单用户文件 MCP。
@@ -149,13 +133,53 @@ git describe --tags --always
    拒绝写入、审批后只改指定文件。本机通过后再验证公网 HTTPS 发现端点。
 ```
 
-这里的 OAuth 客户端凭据由你自己的服务生成。Google 是连接 MCP 的那个客户端。实际对接用到的回调由 Gemini 提供，没必要另外去 Google Cloud Console 创建一个用于「用 Google 登录」的应用。[Google Connected Apps OAuth 指南](https://developers.google.com/connected-apps/mcp/oauth)
+> **常见误区提醒**：这里的 `Client ID` 和 `Client Secret` 是你本机服务自己生成的，**不需要**去 Google Cloud Console 创建任何 OAuth 应用。在这个流程里，Google 是来连你服务的客户端，详情见 [Google Connected Apps OAuth 指南](https://developers.google.com/connected-apps/mcp/oauth)。
 
-### 一条 Cloudflare Tunnel 分流两个服务
+#### 路线 A · 连接 Antigravity 与 Overwatch Studio（按需选做）
 
-下面用**本地管理的命名隧道**演示，规则放在本地 `tunnel.yml`。如果你现有那条是用 Dashboard token 启动的远程管理隧道，要在 Dashboard 配置对应路由，或者新建一条本地管理隧道。改本地 YAML 不会覆盖云端配置。
+如果你还想让 Gemini 远程查看或操控本机 Antigravity，先克隆开源项目 [agy-nexus-mcp](https://github.com/FrankXLT/agy-nexus-mcp) 并核对版本号：
 
-第一次使用时在 PowerShell 里执行下面三条。已有本地管理隧道就沿用现有名称和凭据，只为示例子域名新增记录。
+```powershell
+Set-Location $env:USERPROFILE
+git clone https://github.com/FrankXLT/agy-nexus-mcp.git
+Set-Location agy-nexus-mcp
+git describe --tags --always
+```
+
+注意一个小坑：仓库里的 `scripts/setup.ps1` 虽然能生成密钥，但我实测的 `v4.9.6` 服务端代码用到了 Linux 专用的 `fcntl`，因此在 Windows 上建议直接放进 **WSL 2** 里跑，再去读取 Windows 上的 Antigravity 数据目录。另外不同版本的认证方式略有区别（新版以 **Overwatch Studio Passkey + 逐会话租约**为主，旧版用 `PATH_SECRET` + `PASS_HASH`），按你检出版本的 [部署指南](https://github.com/FrankXLT/agy-nexus-mcp/blob/main/docs/DEPLOYMENT.md) 来就行。
+
+把下面这段提示词交给本地 AI Agent，尖括号里换成你的实际目录：
+
+```text
+在这台 Windows 电脑部署开源的 agy-nexus-mcp。
+源码 https://github.com/FrankXLT/agy-nexus-mcp
+目标端口 8765，域名 mcp.example.com，测试工作区 <我的测试项目目录>。
+
+1. 检查 Git、PowerShell 7、Antigravity IDE/CLI、Python 和 WSL 2。读当前版本的 README、
+   docs/QUICKSTART.md、docs/DEPLOYMENT.md 和 scripts/setup.ps1。确定 Streamable HTTP
+   的真实启动命令、鉴权模式和最低依赖，记录 Git 版本。如果 Unix 专用依赖无法在
+   Windows Python 运行，按文档用 WSL 2 或受支持的容器部署。
+2. 使用对应版本的官方向导生成 PATH_SECRET 等凭据，写入仓库外受限目录；保留现有凭据，
+   除非我明确要求轮换。旧版维持 PASS_HASH 口令锁；租约版按文档设置 Passkey、
+   read_only 与 read_handoff。限制服务监听和防火墙，核对 Windows 本机 cloudflared
+   能访问 127.0.0.1:8765。若需要 Host Companion，把它留在本地。
+3. 给服务进程配置实际的 AGY_DATA_DIR、AGY_CONFIG_DIR 和必要的数据库路径。用该进程的
+   身份检查所选会话的项目 ID 与工作区；如使用 WSL，按版本支持设置 Windows 盘符映射。
+   对测试会话申请 read_only 租约；在 Overwatch Studio 需要批准时交给我。
+4. 生成 start-agy-nexus.ps1 和 stop-agy-nexus.ps1。只启停这个实例，启动后检查就绪状态，
+   停止前核对进程归属。完成后提供本机 Studio URL 和 HTTPS MCP URL 的本地查看方式。
+5. 配合下文的 tunnel.yml，仅发布 MCP 路径；Studio 默认保留在本机。
+   公开前本机用 initialize 和 tools/list 检查，拿到租约后再验证一次只读工具。
+   若需要登录、同意权限或启动公网连接器，停在该步交给我，不在输出里打印任何凭据。
+```
+
+部署好后，路线 A 在 Gemini 里添加 `https://mcp.example.com/<AGY密钥路径>/mcp` 即可（不要把路线 B 的 OAuth 凭据填进去）。使用时先在电脑上打开本机 Overwatch Studio（如 `http://127.0.0.1:8765/web`），在 Gemini 里向具体会话申请 `read_only` 租约，核对四位匹配码后在 Studio 点 **Approve**（详见 [上游快速上手](https://github.com/FrankXLT/agy-nexus-mcp/blob/main/docs/QUICKSTART.md)）。
+
+### 第 2 步：用 Cloudflare Tunnel 给本机服务配公网网址
+
+这里用**本地管理的命名隧道**（规则写在本地 `tunnel.yml` 里，一眼就能看清对外暴露了哪些路径）。如果你已经有一条在 Cloudflare 网页后台管理的远程隧道，就去后台配对应的路由，不要混用。
+
+第一次创建隧道时，在 PowerShell 7 里依次运行：
 
 ```powershell
 cloudflared tunnel login
@@ -163,7 +187,9 @@ cloudflared tunnel create windows-mcp
 cloudflared tunnel route dns windows-mcp mcp.example.com
 ```
 
-登录时在浏览器选择自己的域名。把隧道 UUID 和凭据文件路径填入配置，替换 YAML 里的示例域名和两个密钥路径。建议把文件保存在 `$env:USERPROFILE\.cloudflared\tunnel.yml`。如果用现有隧道，把具体的路径规则插在同主机的兜底规则之前，保留别的主机原有路由。
+第一条会弹出浏览器让你选要绑定的域名；第二条会返回一个 `<TUNNEL_UUID>` 并在 `~/.cloudflared/` 下生成对应的 `.json` 凭据文件；第三条会自动给 `mcp.example.com` 加上 DNS 解析。
+
+接着新建 `$env:USERPROFILE\.cloudflared\tunnel.yml`，把尖括号里的占位符替换成你自己的 UUID、用户名、域名和随机路径（只做其中一条路线的话，删掉另一条规则即可，**最后一行 `http_status:404` 必须保留**）：
 
 ```yaml
 tunnel: "<TUNNEL_UUID>"
@@ -179,7 +205,18 @@ ingress:
   - service: http_status:404
 ```
 
-路线 B 的发现端点也要转发。Gemini 常用 `/.well-known/oauth-authorization-server` 读取授权、换令牌端点，也可能先走 `/.well-known/oauth-protected-resource/<文件MCP的64位密钥路径>/mcp`。本机审批 `/local` 则不在公网分流里。若只上其中一条路线，删掉另一条对应的 ingress 条目，最后那条 404 要保留。[Cloudflare 配置文件与规则匹配](https://developers.cloudflare.com/tunnel/features/locally-managed-tunnels/configuration-file/)
+为什么第一条规则里多了 `.well-known/...`？因为 Gemini 连接 OAuth 服务时，会自动访问这两个发现端点来读取授权页和换令牌的地址；而本机审批页 `/local` 故意不写进规则里，公网访问会直接撞到最后的 `404`。更多语法见 [Cloudflare 隧道配置文档](https://developers.cloudflare.com/tunnel/features/locally-managed-tunnels/configuration-file/)。
+
+先启动你的本机 MCP 服务（在另一个 PowerShell 窗口执行 Agent 生成的启动脚本）：
+
+```powershell
+$scriptDir = [Environment]::GetFolderPath('Desktop')
+# 按你部署的路线执行对应启动脚本
+& (Join-Path $scriptDir 'start-win-pc-mcp.ps1')
+& (Join-Path $scriptDir 'start-agy-nexus.ps1')
+```
+
+再回到隧道窗口，校验规则并前台启动隧道（按 `Ctrl+C` 停止）：
 
 ```powershell
 $cfg = Join-Path $env:USERPROFILE '.cloudflared\tunnel.yml'
@@ -190,82 +227,93 @@ cloudflared tunnel --config $cfg ingress rule 'https://mcp.example.com/local'
 cloudflared tunnel --config $cfg --protocol http2 run windows-mcp
 ```
 
-规则命令的最后一项应该匹配 404，第一项应去 8766（部署路线 B 时），第二项替换路径后应去 8765（部署路线 A 时）。最后一行是前台启动命令，等本机服务就绪后再运行。连接失败可直接看终端日志，停的时候按 `Ctrl+C`。
+看一眼校验输出：第一条应命中 `8766`，第二条应命中 `8765`，`/local` 必须命中 `404`。
 
-在单独的 PowerShell 窗口，用脚本启动或停止本机服务。下面按所选路线执行对应命令，脚本路径以实际存放位置为准：
+### 第 3 步：跑 5 行自检命令，确认内外网都通
 
-```powershell
-$scriptDir = [Environment]::GetFolderPath('Desktop')
-& (Join-Path $scriptDir 'start-agy-nexus.ps1')
-& (Join-Path $scriptDir 'start-win-pc-mcp.ps1')
-
-# 不用时先停专用隧道，再停止所选本机服务。
-& (Join-Path $scriptDir 'stop-win-pc-mcp.ps1')
-& (Join-Path $scriptDir 'stop-agy-nexus.ps1')
-```
-
-要把穿透也并进一键启停，让 Agent 给这四个脚本加一个可选开关，仅管理**脚本自己启动的专用连接器**。共用隧道时单独管理 `cloudflared`，否则停一个 MCP 可能连带把另一条服务停掉。改了 ingress 才要重启该连接器加载 YAML；只改 MCP 的 `config.json`，重启相应的 MCP 服务即可。
-
-### 先自检，再回 Gemini 绑定 OAuth
-
-下面命令以路线 B 为例。先检查本机审批页、HTTPS 发现文档、未认证的 MCP 响应和公网审批隔离。`curl.exe` 避免与 PowerShell 的别名混淆。
+先别急着切回 Gemini，用 `curl.exe` 把路线 B 的关键端点验一遍（注意写 `curl.exe` 避免命中 PowerShell 自带的旧别名）：
 
 ```powershell
 $origin = 'https://mcp.example.com'
 $key = '<文件MCP的64位密钥路径>'
 $rpc = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"smoke-test","version":"1"}}}'
+
+# 1. 本机审批页：应返回 200
 curl.exe -fsS --noproxy '*' 'http://127.0.0.1:8766/local'
+# 2. 公网 OAuth 发现文档：应返回 200 JSON
 curl.exe -fsS "$origin/.well-known/oauth-authorization-server"
 curl.exe -fsS "$origin/.well-known/oauth-protected-resource/$key/mcp"
+# 3. 公网未授权访问 MCP：应返回 401 且带 WWW-Authenticate 头
 $rpc | curl.exe -i "$origin/$key/mcp" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' --data-binary '@-'
+# 4. 公网访问本机审批页：应返回 404（确认隔离生效）
 curl.exe -i "$origin/local"
 ```
 
-预期是本机审批页和发现文档返回 `200`，未授权的 MCP 请求带 `WWW-Authenticate` 返回 `401`，公网 `/local` 返回 `404`。另外用测试客户端拿到测试令牌后跑一次 `initialize` 和 `tools/list`，核对只有计划中的文件工具。如果响应返回 `Mcp-Session-Id`，后续请求按规范带上它。自检时别把包含密钥路径的响应头贴出去。
+四项预期全部对上，说明你的本机服务、OAuth 发现文档和 Cloudflare 隧道都已经就绪。
 
-1. 在 Gemini 打开 **Add a custom app**，把 `https://mcp.example.com/<文件MCP的64位密钥路径>/mcp` 粘到 **MCP Server URL**。填好后展开 **Additional settings** 或 **Advanced features → Show more**，点 **Copy redirect URI**。有些界面会等端点可达才显示。
-2. 打开本机 `config.json`，把复制到的完整 URI 原样写入 `redirect_uri`，保存后从同一配置文件取出 `client_id` 和 `client_secret`。不要删回调的路径、改末尾斜杠，也别拿示例地址代填。
-3. 重启 8766 服务读入新配置。如果这次同时新增了入口规则，重启 `cloudflared` 读入 `tunnel.yml`，然后再检查发现地址。沿用已经生效的规则时，保持隧道运行即可。
-4. 回到 Gemini，填 **Client ID** 与 **Client Secret**，点 **Next**。浏览器打开等待页后，按链接进入 `127.0.0.1:8766` 上的本机 **Authorize Gemini** 页。输入本机审批口令，点 **Approve**，回到原来的等待页完成回调。Client Secret 只填在 Gemini 的凭据栏。
-5. 回到聊天框，输入 `@` 并选择刚绑定的应用。先试「列出桌面测试目录」，再试「在桌面测试目录创建 `成功.txt`，写入 `MCP 已连通`」。浏览器里打开 `http://127.0.0.1:8766/local`，点进待审批单，确认目标路径和内容后点 **Approve**。回到资源管理器确认文件确实出现。顺手再试一次 **Deny**，确认内容没有变化。[Gemini 连接与工具调用说明](https://support.google.com/gemini/answer/17209137?hl=en)
+### 第 4 步：回到 Gemini 网页版绑定并实测写文件
 
-## 四、实操避坑
+下面按步骤把路线 B 接进 Gemini：
 
-### 没看到 Connected Apps，或者没有 Copy redirect URI
+1. **填地址拿回调**：在 Gemini 打开 **Connected Apps → Add a custom app**，把 `https://mcp.example.com/<文件MCP的64位密钥路径>/mcp` 粘到 **MCP Server URL**；展开下方的 **Additional settings**（或 **Advanced features → Show more**），点击 **Copy redirect URI**。
+2. **回填回调并重启服务**：打开本机 `config.json`，把刚复制的完整回调地址原样填进 `redirect_uri`（别改路径也别多删斜杠），顺手记下同一文件里的 `client_id` 和 `client_secret`。保存后重启 `8766` 服务让新配置生效（隧道不用重启）。
+3. **完成 OAuth 授权**：回到 Gemini，填入 **Client ID** 与 **Client Secret**，点 **Next**。浏览器会打开授权等待页并引导你跳到本机 `127.0.0.1:8766` 的 **Authorize Gemini** 页面，输入你的本机审批口令点 **Approve**，页面自动回跳完成绑定。
+4. **发第一条指令并点批准**：回到 Gemini 聊天框，输入 `@` 选中刚绑定的应用（比如封面里的 `Windows File Desk`），先试一句「列出桌面测试目录」，再试一句「帮我在桌面写一个 txt」。此时电脑上打开 `http://127.0.0.1:8766/local`，核对目标路径和写入内容无误后点 **Approve**，文件就会立刻落盘到桌面；顺手也可以点一次 **Deny**，验证拒绝后本地文件纹丝不动。
 
-先看 **Personal Intelligence** 里是否有 **Connected Apps**。再核对个人账号、英文、美国地区和 **History**。浏览器走代理时，可以顺手检查这个环境的出口 IP，避免在另一只浏览器里测速后误以为当前环境也走了同一条线路。**Copy redirect URI** 要先填完整 MCP Server URL 再找，部分界面把它收在附加设置里。
+![Gemini 网页版通过 Windows File Desk 审批后在桌面写入的文本文件](./win-file-desk-result.png)
 
-### 隧道连不上，或者 Gemini 说 The MCP server could not be reached
+看到记事本里稳稳躺着 Gemini 写进去的文字，整条链路就彻底跑通了。
 
-先从 Windows 上测对应的回环端口，再测 HTTPS。隧道显示连接正常但返回 `502`，优先检查服务是否仍在监听、WSL 端口是否能从 Windows 回环访问、对应主机和路径有没有匹配错。公网跳到 HTML 验证页时，去 Cloudflare 查 **Security Events**，核对 WAF、Bot Fight Mode 或 Access 有没有把 Google 的服务端请求拦下来。用专用子域和可控的规则排查，尤其别为了排错把需要保留的 OAuth 或本机审批去掉。
+## 四、实操踩坑与速查表
 
-默认传输遇到 UDP/QUIC 阻断时，试上文的 `--protocol http2`。它切的是 `cloudflared` 到 Cloudflare 边缘的链路，仍需要能出站到 TCP `7844`。如果同一台电脑也在用 VPN，切换前后分别看一眼这个链路，能省掉不少猜测。[cloudflared 运行参数](https://developers.cloudflare.com/tunnel/reference/run-parameters/)
+下面都是我在实测过程中真实撞上的坑，遇到报错直接按症状对号入座：
 
-### OAuth state is required，或者 OAuth state is too long
+### 1. 找不到 Connected Apps，或者看不到 Copy redirect URI
 
-前一个错误是服务硬要客户端传 `state`。服务端可以把该参数视为可选，存在时按解码后的原值存储并回传；客户端提供的非空值不能裁剪、重写或拿来当本机表单的 CSRF 令牌。继续校验精确回调、授权码、客户端、资源和有绑定的 PKCE。
+- **症状**：设置里翻不到入口，或者填完网址没看到回调地址按钮。
+- **排查**：先点进 **Personal Intelligence** 找 **Connected Apps**；再逐项确认是否是个人 `@gmail.com`、英文界面、美国出口、已开 **Gemini History**。如果用了代理隔离环境，直接在当前浏览器里查一下出口 IP，别在另一个浏览器测完以为这边也生效了。**Copy redirect URI** 通常要先填完完整 URL 且端点可达后才会显示。
 
-后一个错误要同时检查**服务端的单字段长度、整个 HTTP 查询/表单的字节上限和 Web 服务器缓冲区**。我把应用层单字段调到 **16,384 字符**，用带 URL-safe/Base64 符号的长 `state` 做了回调往返测试。Cloudflare 对编码后的整个 URL 另有 **16 KB** 限制，可能在请求到本机之前就拒绝。如果本机完全没有收到这次请求，继续调 Python 的长度上限也影响不到 Cloudflare 边缘。
+### 2. 隧道连不上，或 Gemini 报错 `The MCP server could not be reached`
 
-`/token` 要兼容 `Authorization: Basic …` 和表单中的 `client_id` / `client_secret`，同一次请求只用一种。成功时返回 `token_type: "Bearer"`、`access_token` 和 `expires_in`，有刷新令牌时返回 `refresh_token`。放宽传输长度时，S256 的挑战值和 verifier 仍按 PKCE 规范校验。[Cloudflare URL 限制](https://developers.cloudflare.com/fundamentals/reference/connection-limits/) · [PKCE 规范](https://www.rfc-editor.org/rfc/rfc7636.html)
+- **症状**：公网打不开、返回 `502`，或者跳转到验证页。
+- **排查**：
+  1. 先测本机 `127.0.0.1:8766/local` 通不通，再测公网 HTTPS。隧道在线但报 `502`，多半是本机服务没启动、WSL 端口没映射通，或者 `tunnel.yml` 里的路径写错了。
+  2. 如果公网被拦到人机验证页，去 Cloudflare 后台查 **Security Events**，看看 WAF / Bot Fight Mode / Access 是否误拦了 Google 服务器的请求。
+  3. 如果本地网络阻断了默认 UDP/QUIC，启动命令加上上文的 `--protocol http2` 改走 TCP `7844` 出站（详见 [cloudflared 运行参数](https://developers.cloudflare.com/tunnel/reference/run-parameters/)）。
 
-### 本机口令正确，点 Approve 却显示 Invalid origin
+### 3. 授权时报错 `OAuth state is required` 或 `OAuth state is too long`
 
-我也以为输错口令了，结果审批页是在校验口令之前就拒了请求。旧表单的 `Referrer-Policy: no-referrer` 让 Chrome 给同源 POST 带上 `Origin: null`。把**本机审批表单**的响应策略改为 `same-origin`，浏览器就会带上 `http://127.0.0.1:8766`。继续拒绝 `null` 和外部来源，CSRF 与口令照常验证。重启后从 Gemini 重新发起授权，先前的待审批单可能已经失效。[Fetch 标准中的 Origin 规则](https://fetch.spec.whatwg.org/#origin-header)
+- **症状**：点完 Next 跳授权时直接被本机服务拒绝。
+- **原因与修法**：
+  - 前者是因为服务把 `state` 设成了必填，实际上应把它当成**可选的不透明字符串**原样回传，不要拿它兼作本机 CSRF 令牌。
+  - 后者是因为 Google 传过来的 `state` 非常长。除了把本机服务的单字段上限放宽到 **16,384 字符**、调大请求缓冲外，还要留意 Cloudflare 边缘本身对整条编码后 URL 有 **16 KB** 限制（见 [Cloudflare 连接限制](https://developers.cloudflare.com/fundamentals/reference/connection-limits/)）。同时 `/token` 端点要兼容 `Authorization: Basic` 与表单传参两种客户端认证，PKCE 仍严格按 [RFC 7636](https://www.rfc-editor.org/rfc/rfc7636.html) 做 S256 校验。
 
-### WSL 上的 agy-nexus-mcp 返回 LEASE_PROJECT_UNRESOLVED
+### 4. 本机口令明明输对了，点 Approve 却提示 `Invalid origin`
 
-这个错误说明服务没能把会话绑定到一个存在的、具体的项目目录。先看当前服务进程读取的是不是 Windows IDE 真正使用的数据和会话数据库。再看项目记录里的路径格式。比如 `file:///d%3A/Projects/DemoApp` 要先解码盘符，再转换成 WSL 的 `/mnt/d/Projects/DemoApp`。
+- **症状**：在 `127.0.0.1:8766/local` 输对口令点批准，页面直接报错 `Invalid origin`。
+- **原因与修法**：这根本不是口令错，而是审批页在验口令前就拦下了请求——旧页面响应头里的 `Referrer-Policy: no-referrer` 会让 Chrome 在同源 POST 时把 `Origin` 标成 `null`（见 [Fetch Origin 规范](https://fetch.spec.whatwg.org/#origin-header)）。把**本机审批页**的 `Referrer-Policy` 改成 `same-origin` 后重启服务，浏览器就会正常带上 `http://127.0.0.1:8766`；原有的 CSRF 和外部来源拦截照常保留。
+
+### 5. WSL 跑 `agy-nexus-mcp` 报错 `LEASE_PROJECT_UNRESOLVED`
+
+- **症状**：路线 A 申请租约时提示找不到项目目录。
+- **原因与修法**：说明 WSL 里的服务没能把 Windows 的项目路径对应上（比如 `file:///d%3A/Projects/DemoApp` 需要映射到 `/mnt/d/Projects/DemoApp`）。先在 WSL 里用下面两行验证路径可达：
 
 ```bash
 wslpath -u 'D:\Projects\DemoApp'
 test -d /mnt/d/Projects/DemoApp && realpath /mnt/d/Projects/DemoApp
 ```
 
-在有对应映射功能的版本中，把 `AGY_WINDOWS_DRIVE_D=/mnt/d` 写进 **WSL 里实际启动 MCP 的进程环境**，按需给其他盘符补映射。若当前上游版本没有这个配置，先用它提供的工作区注册办法，或在本地适配文件 URI 的规范化；校验结果还要落在明确挂载的盘符内。之后用运行服务的同一用户检查目录可访问性，重启 8765，再对同一个真实会话申请 `read_only`。挂整盘根不是有效的租约项目，别把 `/mnt/d` 当作最终工作区。[Microsoft WSL 路径互操作](https://learn.microsoft.com/en-us/windows/dev-environment/wsl-interop)
+然后把 `AGY_WINDOWS_DRIVE_D=/mnt/d` 写入 WSL 启动 MCP 进程的环境变量（其他盘符同理，参考 [WSL 路径互操作文档](https://learn.microsoft.com/en-us/windows/dev-environment/wsl-interop)），重启 `8765` 后再重新申请 `read_only` 租约。注意不要把整个盘根 `/mnt/d` 当作租约工作区。
 
 ## 五、用完怎么收尾
 
-- 临时用完就停止专用隧道和对应 MCP，确认监听端口关闭。共享隧道优先停自己的本机服务，其他业务仍可用。
-- 定期翻一下本机审计日志，对照哪些请求只是排队、哪些批准执行、实际改了哪些文件。不再需要某个目录时，从白名单里移除。
-- 完整密钥路径、OAuth Client Secret、审批口令和隧道凭据都只在自己的机器和需要它的界面里使用。分享截图前检查地址栏、终端和请求头。如果已经泄露，轮换对应凭据，撤销旧令牌或租约，再重新绑定。
+- **不用就关**：临时用完直接停掉隧道（`Ctrl+C`）并运行对应的停止脚本：
+
+```powershell
+$scriptDir = [Environment]::GetFolderPath('Desktop')
+& (Join-Path $scriptDir 'stop-win-pc-mcp.ps1')
+& (Join-Path $scriptDir 'stop-agy-nexus.ps1')
+```
+
+- **定期检查白名单和审计日志**：不再需要让 Gemini 碰某个目录时，直接从 `config.json` 的白名单里删掉。
+- **截图前遮敏感信息**：64 位随机密钥路径、`client_secret`、审批口令和隧道 `.json` 凭据都只留在自己电脑里；发截图前扫一眼地址栏和终端，若不慎泄露立刻轮换凭据并重新绑定。
