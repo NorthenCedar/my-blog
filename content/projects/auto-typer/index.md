@@ -18,6 +18,10 @@ images:
   - src: ./cover-typing.jpg
     alt: 模拟打字台置顶窗口向记事本实时逐字录入英文长文的运行演示
 links:
+  - label: 看看实现过程与细节
+    href: /posts/auto-typer/
+  - label: 查看 GitHub 仓库
+    href: https://github.com/NorthenCedar/auto-typer
   - label: 下载桌面版 (.exe · 17.1 MB)
     href: https://pub-3fbbf469ae374bcab05008f594ec09bd.r2.dev/tools/auto-typer.exe
   - label: 下载纯脚本备选包 (.zip · 含 ps1 与 vbs)
@@ -29,7 +33,7 @@ preview: {}
 
 ## 桌面版（推荐 · 独立 exe）
 
-直接下载上方的 **桌面版（`模拟打字台.exe`，约 17.1 MB）**，无需安装 Python 环境，双击即可运行（依赖 Windows 10/11 系统自带的 WebView2）：
+直接下载下方的 **桌面版（`模拟打字台.exe`，约 17.1 MB）**，无需安装 Python 环境，双击即可运行（依赖 Windows 10/11 系统自带的 WebView2）：
 
 - **四种打字节奏**：内置「自然打字（28ms）」「极速录入（8ms）」「拟真思考（55ms）」与「自定义参数」，支持开启随机微抖动与标点/换行微停顿，模拟真实敲击节奏。
 - **窗口置顶与剪贴板一键导入**：点右上角「置顶」可让窗口悬浮在目标网页或编辑器旁边，方便随时盯着进度条与字数统计。
@@ -44,7 +48,7 @@ preview: {}
 
 ## 纯脚本备选包（零编译 · ps1 + vbs）
 
-如果所在电脑不方便运行 `.exe`（例如杀软拦截或学校机房限制），可以下载上方的 **纯脚本备选包（`auto-typer-scripts.zip`）**，解压后包含两个纯文本脚本，完全基于 Windows 系统自带的 PowerShell 与 WinForms 运行：
+如果所在电脑不方便运行 `.exe`（例如杀软拦截或学校机房限制），可以下载下方的 **纯脚本备选包（`auto-typer-scripts.zip`）**，解压后包含两个纯文本脚本，完全基于 Windows 系统自带的 PowerShell 与 WinForms 运行：
 
 - `启动模拟打字.vbs`：双击即可无黑框启动图形界面，最省事。
 - `AutoTyper.ps1`：脚本本体，支持倒计时、字间隔调节、置顶与停止；若系统禁止双击 `.vbs`，也可以右键该 `.ps1` 选择「使用 PowerShell 运行」。
