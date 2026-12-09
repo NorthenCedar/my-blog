@@ -901,6 +901,8 @@ void add(Node **pHead, int number)  // 因为我们要在函数里面修改*pHea
 
 我们还可以定义一个结构来存链表的头和尾，这样就不用从头找到尾找最后一个节点了
 
+下面加了一些列表常用的写法：遍历让他输出出来，查找有无输入的数，将输入的数所在的节点删除，把整个链表free掉
+
 ```c
 #include "node.h"
 #include <stdio.h>
@@ -917,6 +919,7 @@ typedef struct _list {
 } List;
 
 void add(List *pList, int number);
+void print(List *pList);
 
 int main(int argc, char *argv[]) 
 {
@@ -930,6 +933,42 @@ int main(int argc, char *argv[])
            add(&list, number);
         }
     } while ( number != -1);
+    print(&list);   // 定义一个遍历输出的函数
+    scanf("%d", &number);
+
+    // 下面的部分是检测链表中存的值是否存在输入的值
+    Node *p;
+    int isFound = 0;
+    for(p = list.head; p; p = p->next) {
+        if(p->value == number) {
+            printf("找到了\n");
+            isFound = 1;
+            break;
+        }
+    }
+    if(!isFound) {
+        printf("没找到\n");
+    }
+
+    // 下面是如果存在输入的值如何把那个节点删除
+    Node *q;
+    for(q = NULL, p = list.head; p; q = p, p = p->next) {
+        if(p->value == number) {
+            if(q) {  // 当p是head的时候q是NULL
+                q->next = p->next;
+            } else {
+                list.head = p->next;
+            }
+            free(p);
+            break;
+        }
+    }
+
+    // 下面是整个程序结束如何把链表都free掉
+    for(p = list.head; p; p = q) {
+        q = p->next;
+        free(p);
+    }
 
     return 0;
 }
@@ -947,5 +986,14 @@ void add(List *pList, int number)
         pList->head = p;
         pList->tail = p;
     }
+}
+
+void print(List *pList)
+{
+    Node *p;
+    for (p = pList->head; p; p = p->next) {
+        printf("%d\t", p->value);
+    }
+    printf("\n");
 }
 ```
