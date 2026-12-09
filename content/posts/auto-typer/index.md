@@ -1,12 +1,12 @@
 ---
-title: 做了一款 Windows 模拟打字台：原生 SendInput 逐字录入与断点续打
+title: Windows 模拟打字台
 date: 2026-12-09
 summary: 用 Win32 原生 SendInput 做了一款无边框亚克力模拟打字小工具，绕开网页禁粘贴与输入法干扰，支持全局 Esc 急停续打并附纯脚本备选。
 tags: [工具, 项目]
 draft: false
-slug: auto-typer
 cover: ./cover.jpg
 coverAlt: 模拟打字台桌面端主界面：左侧深色亚克力节奏预设栏与右侧待录入正文编辑区
+slug: auto-typer
 ---
 
 写作业或者填一些在线表单时，经常会撞上「禁止粘贴」的输入框——明明本地已经把几千字写好了，网页非要拦着 `Ctrl+V`，硬敲一遍既费时间又容易敲错。之前先随手写过一版纯 PowerShell 脚本凑合用，后来干脆沿着「写作台」和「手机互通」同一套北杉风无边框亚克力桌面壳，重新搓了一款更趁手的 **模拟打字台（AutoTyper）**。

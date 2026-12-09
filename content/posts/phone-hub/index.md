@@ -1,5 +1,5 @@
 ---
-title: 做了一套轻量Windows × Android手机互通
+title: 轻量Windows × Android手机互通
 date: 2026-12-02
 summary: 为解决 OPPO 互联强开 IPv4 转发与 Clash TUN 的底层冲突，写了一套纯用户态轻量手机互通：双无线模式、相册互传、验证码弹窗与截图一体。
 tags: [工具, 项目]

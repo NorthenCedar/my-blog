@@ -1,13 +1,13 @@
 ---
-title: 如何让 Google Gemini 网页版通过自定义 MCP 安全操控 Windows 电脑（全流程教程）
+title: Gemini 网页版通过自定义 MCP 安全操控 Windows
 date: 2026-12-05
 updated: 2026-12-09
 summary: 用 Cloudflare Tunnel 接通 Gemini 与 Windows，手把手搭好文件读写与 AGY 远程控机并避坑。
 tags: [AI, 教程]
 draft: false
-slug: gemini-windows-mcp
 cover: ./cover.jpg
 coverAlt: Gemini 网页版调用自定义文件 MCP（Windows File Desk）在桌面创建文本文件的对话界面
+slug: gemini-windows-mcp
 ---
 
 我最早的想法很简单：人离开电脑以后，想在网页版 Gemini 里随手看看本机 Antigravity 的任务跑到哪了。等两边接通，我又顺手想让它帮我改个桌面文档——为了这点小事再派一次 IDE 任务有点大动干戈，于是干脆在 Windows 上又单开了一个只管文件的 MCP（我给它起名叫 `Windows File Desk`）。
