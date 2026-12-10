@@ -51,6 +51,14 @@ groups:
         href: https://vpnnew.net/blog/
         avatar: https://vpnnew.net/youyou.png
         desc: 学无止境
+      - name: Starlitn'blog
+        href: https://blog.starlitn.top/
+        avatar: https://r2.starlitn.top/images/2026/08/37e62a98367c_head_portrait.jpg
+        desc: 躺在星夜的草地上，做一个安静的梦。
+      - name: Lunaris
+        href: https://blog.xuezhi.icu/
+        avatar: /avatars/friends/friend-74256742578a.jpg
+        desc: 一个用于记录技术、项目与生活的个人博客。
   - title: 本站入口
     note: 我自己的几个门
     items:
