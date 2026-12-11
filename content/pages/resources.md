@@ -46,6 +46,7 @@ groups:
         detail: 与传统单公司机房 VPN 不同，URnetwork 采用开源的分布式社区节点与多跳隐私架构，默认隐藏真实出口 IP 并内置广告与追踪拦截。免费套餐即提供每日可用流量（适合日常备选与轻量隐私访问），付费 Pro 档另提供 HTTPS / SOCKS5 代理与 WireGuard 配置导出。
         badge: 跨平台 · 开源
         cta: 前往官网
+        images: [/resources/covers/urnetwork.webp]
         tags: [代理, 隐私网络, 开源]
       - name: v2rayN
         href: https://github.com/2dust/v2rayN/releases
@@ -343,6 +344,7 @@ groups:
         detail: 与上面的虚拟地址生成器不同，Tiptrans 提供的是真实可收件的海外转运仓地址（附带个人专属编号），适合海淘拼箱转寄或代收海外实体信件与银行卡；下单填写时记得保留分配的公司名与个人编号，方便仓库准确入库。
         badge: 海外转运 · 真实地址
         cta: 前往官网
+        images: [/resources/covers/tiptrans.webp]
         tags: [海外转运, 真实地址, 海淘]
   - title: 懂得都懂
     note: 懂的人自然懂，请在合规网络环境下按需自取。
