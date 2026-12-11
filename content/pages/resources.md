@@ -40,6 +40,13 @@ groups:
         cta: 前往领免费节点
         images: [/resources/covers/res-7a163ad7db21.jpg]
         tags: [加速节点, 免费鸡蛋]
+      - name: URnetwork（ur.io）
+        href: https://ur.io/zh
+        summary: 去中心化、开源的社区隐私代理网络，免费版自带每日大额流量，支持多平台客户端。
+        detail: 与传统单公司机房 VPN 不同，URnetwork 采用开源的分布式社区节点与多跳隐私架构，默认隐藏真实出口 IP 并内置广告与追踪拦截。免费套餐即提供每日可用流量（适合日常备选与轻量隐私访问），付费 Pro 档另提供 HTTPS / SOCKS5 代理与 WireGuard 配置导出。
+        badge: 跨平台 · 开源
+        cta: 前往官网
+        tags: [代理, 隐私网络, 开源]
       - name: v2rayN
         href: https://github.com/2dust/v2rayN/releases
         summary: 经典老牌桌面端代理客户端，兼容 Xray / sing-box 等多协议，需自备节点。
@@ -305,8 +312,8 @@ groups:
         cta: 前往仓库
         images: [/resources/covers/blockhelm-launcher.webp]
         tags: [Minecraft, 启动器, 开源]
-  - title: 接码平台与地址生成
-    note: 注册海外网站、外区账号或填写测试账单地址时的顺手工具。
+  - title: 接码、地址与转运
+    note: 注册海外网站、填写测试账单地址，或需要真实海外收件仓海淘转运与代收信件时的顺手工具。
     items:
       - name: HeroSMS
         href: https://hero-sms.com/cn
@@ -330,6 +337,13 @@ groups:
         badge: 全球地址生成
         cta: 打开网站
         tags: [全球地址, 资料生成]
+      - name: Tiptrans（海外真实转运地址）
+        href: https://www.tiptrans.com/zh/
+        summary: 免费注册即可获取德国、英国、捷克、香港等地个人专属真实收件仓，支持海淘合并转运与信件代收。
+        detail: 与上面的虚拟地址生成器不同，Tiptrans 提供的是真实可收件的海外转运仓地址（附带个人专属编号），适合海淘拼箱转寄或代收海外实体信件与银行卡；下单填写时记得保留分配的公司名与个人编号，方便仓库准确入库。
+        badge: 海外转运 · 真实地址
+        cta: 前往官网
+        tags: [海外转运, 真实地址, 海淘]
   - title: 懂得都懂
     note: 懂的人自然懂，请在合规网络环境下按需自取。
     items:
