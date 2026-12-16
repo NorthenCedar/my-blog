@@ -26,6 +26,10 @@ images:
     alt: 电影结尾
   - src: ./moss_image_t2i_00004_.jpg
     alt: 黄昏
+  - src: ./dorthy.jpg
+    alt: Dorthy
+  - src: ./GPTdorthy.jpg
+    alt: 眸
 layout: willow
 cover: ./file_0000000025308230acd46c556e3e185f.jpg
 presentation:

@@ -178,6 +178,13 @@ groups:
         badge: 跨平台 · 编辑器
         cta: Cursor 官网
         tags: [编辑器, AI编程, 开发工具]
+      - name: Obsidian
+        href: https://obsidian.md/download
+        summary: 用本地 Markdown 文件管理笔记和资料，支持双向链接、关系图谱与社区插件。
+        detail: 可以用双链把读书笔记、文章草稿和技术资料串起来，再用反向链接找到哪些笔记提到了当前主题。笔记以普通 Markdown 文件保存在本地，也能用其他编辑器打开。
+        badge: 跨平台 · Markdown 笔记
+        cta: 官网下载
+        tags: [笔记, Markdown, 双向链接]
   - title: 修图与摄影
     note: 桌面端与手机端常用调色、修图和视频剪辑工具。
     items:
@@ -212,8 +219,15 @@ groups:
         cta: 打开官网
         tags: [AI修图, 人像后期]
   - title: AI 工具与应用
-    note: 编程 Agent 模型切换、大模型客户端、手机端 Agent 与学术写作工具。
+    note: AI 搜索、编程 Agent 模型切换、大模型客户端、手机端 Agent 与学术写作工具。
     items:
+      - name: Perplexity
+        href: https://www.perplexity.ai/
+        summary: 带来源引用的 AI 搜索工具，适合快速查资料、了解新主题和追踪原始出处。
+        detail: 输入自然语言问题，它会搜索网页、整理回答并附上引用。做技术调研或想核对某条说法时，可以先看摘要，再点开原始来源确认细节。
+        badge: AI 搜索 · 带引用
+        cta: 打开 Perplexity
+        tags: [AI搜索, 资料检索, 引用]
       - name: CC Switch
         href: https://github.com/farion1231/cc-switch
         summary: 让 Codex / Claude Code 等编程 Agent 通过 API 自由接入任意大模型的切换工具。
@@ -331,12 +345,13 @@ groups:
         badge: 免税州地址
         cta: 打开网站
         tags: [免税州, 地址生成, 外区注册]
-      - name: 美国地址生成器（全球地址）
-        href: https://www.meiguodizhi.com/
-        summary: 全球多国地址与资料生成器，邮编、街道、邮箱、姓名、住址一应俱全。
-        detail: 支持美国及全球多个国家和地区的规范虚拟地址一键生成，街道门牌、邮编、随机姓名与辅助资料一步配齐，开箱即用。
+      - name: 多国地址生成器
+        href: https://duoguodizhi.com/
+        summary: 全球多国地址与资料生成器，邮编、街道、邮箱、姓名、税号一应俱全。
+        detail: 支持全球多个国家和地区的规范地址一键生成，街道、邮编、随机姓名、辅助资料与税号一步配齐，界面干净简洁，ui真心不错
         badge: 全球地址生成
         cta: 打开网站
+        images: [/resources/covers/res-c8edf3fe0048.jpg]
         tags: [全球地址, 资料生成]
       - name: Tiptrans（海外真实转运地址）
         href: https://www.tiptrans.com/zh/
@@ -346,6 +361,13 @@ groups:
         cta: 前往官网
         images: [/resources/covers/tiptrans.webp]
         tags: [海外转运, 真实地址, 海淘]
+      - name: 美国地址生成器（全球地址）
+        href: https://www.meiguodizhi.com/
+        summary: 全球多国地址与资料生成器，邮编、街道、邮箱、姓名、住址一应俱全。
+        detail: 支持美国及全球多个国家和地区的规范虚拟地址一键生成，街道门牌、邮编、随机姓名与辅助资料一步配齐，开箱即用。
+        badge: 全球地址生成
+        cta: 打开网站
+        tags: [全球地址, 资料生成]
   - title: 懂得都懂
     note: 懂的人自然懂，请在合规网络环境下按需自取。
     items:

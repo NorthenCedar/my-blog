@@ -997,3 +997,169 @@ void print(List *pList)
     printf("\n");
 }
 ```
+
+## 全局变量
+
+### 定义
+
+- 定义在函数外面的变量是全局变量
+
+- 全局变量具有全局的生存期和作用域
+
+  - 它们与任何函数都无关
+
+  - 在任何函数内部都可以使用它们
+
+```c
+#include <stdio.h>
+
+int f(void);
+
+int gAll = 12;
+
+int main(int argc, char const *argv[])
+{
+    printf("in %s gAll=%d\n", __func__, gAll);  // __func__是显示当前函数的名字
+    f();
+    printf("agn in %s gALL=%d\n", __func__, gAll);
+
+    return 0;
+}   // 最后的结果是12，12，14，14，代表在所有函数中都可以使用它们
+
+int f(void)
+{
+    printf("in %s gAll=%d\n", __func__, gAll);
+    gAll += 2;
+    printf("agn in %s gAll=%d\n", __func__, gAll);
+
+    return gAll;
+}
+```
+
+### 全局变量初始化
+
+- 没有做初始化的全局变量会得到0值
+
+  - 指针会得到NULL值
+
+- 只能用编译时刻已知的值来初始化全局变量，不能以变量来给全局变量赋值
+
+  - 比如int gAll = 12;  int g2 = gAll; 这样是不行的，因为gAll是一个变量
+
+  - 但如果const int gAll  = 12;  int g2 = gAll; 是可以的，但非常不建议用一个全局变量给另一个全局变量进行赋值，别这么做
+
+- 他们的初始化发生在main函数之前
+
+### 被隐藏的全局变量
+
+- 如果函数内部存在与全局变量同名的变量，则全局变量会被隐藏
+
+  - 比如已经有一个全局变量gAll = 12; 但在f函数里面又定义了一个gAll = 2; 这时gAll在f函数里面的值就是2，但回到main函数中，gAll的值还是12
+
+  - 我们之前提过，{}大括号内部也是一块“小空间”，比如在f里面写一个{ gAll = 1; }，这时gAll在这个大括号里面就是1，但出了大括号在f里面依然是2
+
+### 静态本地变量
+
+- 在本地变量定义时加上static修饰符就成为静态本地变量
+
+- 当函数离开的时候，静态本地变量会继续存在并保持其值
+
+- 静态变量的初始化只会在第一次进入这个函数时做，以后进人函数时会保持上次离开时的值
+
+我们来做一个小实验
+
+```c
+#include <stdio.h>
+
+int f(void);
+
+int gAll = 12;
+
+int main(int argc, char const *argv[])
+{
+    f();
+
+    return 0;
+}
+
+int f(void)
+{
+    int k = 0;
+    static int all = 1; // 静态本地变量实际上是特殊的全局变量
+    printf("&gAll=%p\n", &gAll);   // 看看全局变量、静态本地变量和普通变量的地址有什么区别
+    printf("&all =%p\n", &all);
+    printf("&k   =%p\n", &k);
+    printf("in %s all=%d\n", __func__, all);
+    all += 2;
+    printf("agn in %s all=%d\n", __func__, all);
+
+    return all;
+}
+```
+
+输出结果我们会看到gAll和all地址只差了4，也就是紧挨在一起的
+
+所以静态本地变量实际上就是全局变量，他有全局的生存期，但是**作用域还是只在当前函数里面**
+
+全局变量是全局作用域、全局生存期；本地变量是本地作用域、本地生存期
+
+### 返回指针的函数
+
+- 返回本地变量的地址是危险的
+
+- 返回全局变量或静态本地变量的地址是安全的
+
+- 返回在函数内malloc的内存是安全的，但容易造成问题
+
+- 最好的做法是返回传入的指针
+
+```c
+#include <stdio.h>
+
+int *f(void);
+// void g(void);
+
+int main(int argc, char const **argv)
+{
+    int *p = f();
+    printf("*p=%d\n", *p);
+    // g();
+    printf("*p=%d\n", *p);    // 会看到两次的结果并不一样
+
+    return 0;
+}
+
+int *f(void)
+{
+    int i = 12;
+    int *p = &i;
+    /* gcc 16 会把 return &i 改成 return NULL。
+       这句空汇编让真实地址留在 p 里，演示才能继续。 */
+    __asm__ __volatile__("" : "+r"(p)); // 空汇编，不让 gcc 把 p 改成 NULL，才能返回 &i
+    return p;
+}
+
+// void g(void)
+// {
+//     int k = 24;
+//     printf("k=%d\n", k);
+// }
+```
+
+### Tips
+
+- 不要使用全局变量来在函数间传递参数和结果
+
+- 尽量避免使用全局变量
+
+- \*使用全局变量和静态本地变量的函数是线程不安全的，尽量避免使用
+
+## 编译预处理和宏
+
+### 编译预处理指令
+
+- #开头的是编译预处理指令
+
+- 它们不是c语言的成分，但是c语言程序离不开它们
+
+- #define用来定义一个宏

@@ -15,6 +15,12 @@
 title: 说说
 intro: 短的、没成为文章的东西。碎碎念、随手拍的、看到的一句话，都放这儿。
 items:
+  - date: 2026-12-16
+    id: talk-8f3f6235-b869-4dea-8289-6c11d0244c43
+    text: 合肥这几年终于下一场大雪了，前几年都没怎么下雪，图片是我发给苏苏看，她自己给我了个惊喜拼在一起发过来了嘿嘿
+    images:
+      - src: snow.jpg
+        alt: snow
   - date: 2026-12-07
     id: talk-a667649e-7da9-449e-9663-36a8e29ee94f
     text: "如果你也有甲骨文云的账号，记得去启用IPv6\n图文指南：https://www.sitetalk.net/t/topic/220"
