@@ -10,6 +10,8 @@ images:
     alt: 烟火
   - src: ./file_00000000b99481f49e09289b89f8a137.jpg
     alt: 放学的路
+  - src: ./Dorothy.jpg
+    alt: Dorothy
   - src: ./file_00000000bd1081fdad1d1e60c7c31c99.jpg
     alt: 迎着阳光逃亡
   - src: ./file_00000000ec5c81f4bac1fb0a3aa386b5.jpg
@@ -18,6 +20,8 @@ images:
     alt: 窗边
   - src: ./file_000000005f288243884cd06a1b005a34.jpg
     alt: 田野
+  - src: ./GPTDorothy.jpg
+    alt: 眸
   - src: ./file_0000000018fc81f4bad2b6084177aac8.jpg
     alt: 海边列车
   - src: ./file_00000000374081f4a15a6e88c4a5e4fd.jpg
@@ -26,10 +30,6 @@ images:
     alt: 电影结尾
   - src: ./moss_image_t2i_00004_.jpg
     alt: 黄昏
-  - src: ./dorthy.jpg
-    alt: Dorthy
-  - src: ./GPTdorthy.jpg
-    alt: 眸
 layout: willow
 cover: ./file_0000000025308230acd46c556e3e185f.jpg
 presentation:

@@ -180,10 +180,11 @@ groups:
         tags: [编辑器, AI编程, 开发工具]
       - name: Obsidian
         href: https://obsidian.md/download
-        summary: 用本地 Markdown 文件管理笔记和资料，支持双向链接、关系图谱与社区插件。
-        detail: 可以用双链把读书笔记、文章草稿和技术资料串起来，再用反向链接找到哪些笔记提到了当前主题。笔记以普通 Markdown 文件保存在本地，也能用其他编辑器打开。
+        summary: 用本地纯 Markdown 文件搭建个人知识库的跨平台笔记软件，支持双向链接、关系图谱与海量社区插件。
+        detail: 最大的优势是所有笔记都以最纯粹的 .md 文本保存在自己电脑本地，不绑定云端封闭格式——哪怕哪天不用 Obsidian 了，随便拿 Typora、VS Code 或记事本也能直接打开继续写，彻底告别数据焦虑。核心玩法是用双向链接把读书笔记、课堂错题、博客草稿和技术文档连成网，配合反向链接与全局关系图谱，随时能顺藤摸瓜找回相关上下文；再加上官方白板（Canvas）、LaTeX 数学公式、代码块渲染以及上千款社区插件（日程、看板、Git / WebDAV 多端同步等），从轻量随手记到重度学习与写作都能顺手接住，个人使用永久免费。
         badge: 跨平台 · Markdown 笔记
         cta: 官网下载
+        images: [/resources/covers/obsidian.webp]
         tags: [笔记, Markdown, 双向链接]
   - title: 修图与摄影
     note: 桌面端与手机端常用调色、修图和视频剪辑工具。
@@ -223,10 +224,11 @@ groups:
     items:
       - name: Perplexity
         href: https://www.perplexity.ai/
-        summary: 带来源引用的 AI 搜索工具，适合快速查资料、了解新主题和追踪原始出处。
-        detail: 输入自然语言问题，它会搜索网页、整理回答并附上引用。做技术调研或想核对某条说法时，可以先看摘要，再点开原始来源确认细节。
+        summary: 主打“联网检索 + 逐句附带原始来源引用”的 AI 搜索引擎，查资料、做调研和核对事实极快。
+        detail: 和普通大模型纯靠记忆“自由发挥”不同，Perplexity 在你输入自然语言问题后会实时抓取多篇网页与官方文档，把零散信息提炼成结构化答案，并在每条关键结论后面附上可点击的原始出处角标，省去在传统搜索引擎里翻广告和营销号的功夫。日常做技术调研、查软件配置、比对方案差异或核对某条说法时，可以先快速扫一眼结论，再顺着引用链接直达原文确认细节，还支持在同一会话里连续追问、查看关联网页与图片；免费版就足以应付日常高频检索，网页端与手机 App 都很顺手。
         badge: AI 搜索 · 带引用
         cta: 打开 Perplexity
+        images: [/resources/covers/perplexity.webp]
         tags: [AI搜索, 资料检索, 引用]
       - name: CC Switch
         href: https://github.com/farion1231/cc-switch
