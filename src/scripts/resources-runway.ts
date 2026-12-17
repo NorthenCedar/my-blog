@@ -129,7 +129,7 @@ export function initResourcesRunway(doc: Document): () => void {
   let wireRgb: [number, number, number] = [10, 38, 23];
   let accentRgb: [number, number, number] = [16, 163, 74];
   let voidBgHex = '#ffffff';
-  let isDarkTheme = false;
+  let themeProgress = 0;
   let docTotalHeight = 2400;
   let contentEndDocY = 2000;
   let groupMarks: RulerGroupMark[] = [];
@@ -373,7 +373,7 @@ export function initResourcesRunway(doc: Document): () => void {
       Math.round(pal.railInk[1] * 255),
       Math.round(pal.railInk[2] * 255),
     ];
-    isDarkTheme = preview ? preview.progress >= 0.5 : doc.documentElement.classList.contains('dark');
+    themeProgress = preview?.progress ?? Number(doc.documentElement.classList.contains('dark'));
     voidBgHex = `rgb(${Math.round(pal.voidBg[0] * 255)},${Math.round(pal.voidBg[1] * 255)},${Math.round(pal.voidBg[2] * 255)})`;
     accentRgb = [
       Math.round(pal.runwayBg[0] * 255),
@@ -1053,12 +1053,12 @@ export function initResourcesRunway(doc: Document): () => void {
       inkRgb: wireRgb,
       voidBgHex,
       accentRgb,
-      isDark: isDarkTheme,
+      isDark: themeProgress >= 0.5,
     }, occluders);
 
     if (wireVis <= 0.004 || !railWireStart) {
       if (wireVis <= 0.004) wireHeads.clear();
-      game.render(ctx, frame, scrollY, paperEndDocY, wireRgb, accentRgb, voidBgHex, isDarkTheme, occluders);
+      game.render(ctx, frame, scrollY, paperEndDocY, wireRgb, accentRgb, voidBgHex, themeProgress, occluders);
       return false;
     }
 
@@ -1084,7 +1084,7 @@ export function initResourcesRunway(doc: Document): () => void {
     if (raisedId >= 0) candidateIds.add(raisedId);
 
     const [wr, wg, wb] = wireRgb;
-    const baseAlpha = (isDarkTheme ? 0.44 : 0.42) * wireVis;
+    const baseAlpha = lerp(0.42, 0.44, themeProgress) * wireVis;
     let animating = false;
 
     for (const c of cardLayouts) {
@@ -1201,7 +1201,7 @@ export function initResourcesRunway(doc: Document): () => void {
     }
 
     // 3) 3D Runway Runner Mini-Game: start console & spider OUTSIDE paper bottom edge (`paperEndDocY`), ambient spiders, course & finish board
-    game.render(ctx, frame, scrollY, paperEndDocY, wireRgb, accentRgb, voidBgHex, isDarkTheme, occluders);
+    game.render(ctx, frame, scrollY, paperEndDocY, wireRgb, accentRgb, voidBgHex, themeProgress, occluders);
 
     return animating;
   }

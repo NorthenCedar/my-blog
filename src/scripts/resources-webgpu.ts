@@ -19,6 +19,7 @@ import {
   emitRoundedSlabWalls,
   emitStandingTitleChars,
   emitStandingTitleWalls,
+  bannerTint,
   paintBannerCanvas,
   pruneCardTextures,
   type GlyphRun,
@@ -887,19 +888,6 @@ export class ResourcesWebGPURenderer implements Resources3DRenderer {
 
     // C) Floor banners (pixel-aligned with 2D DOM; dark ink on bright lime alt-band in light mode, crisp white elsewhere)
     const bannerDraws: { start: number; count: number; tex: TextureRecord }[] = [];
-    const isLightAltBright = (pal.runwayAlt[0] * 0.299 + pal.runwayAlt[1] * 0.587 + pal.runwayAlt[2] * 0.114) > 0.62;
-    const bannerTintLight: RGBA = [
-      lerp(pal.mutedRgb[0], 1, frame.fade) * bgDim,
-      lerp(pal.mutedRgb[1], 1, frame.fade) * bgDim,
-      lerp(pal.mutedRgb[2], 1, frame.fade) * bgDim,
-      1,
-    ];
-    const bannerTintOnBright: RGBA = [
-      lerp(pal.mutedRgb[0], pal.railInk[0], frame.fade) * bgDim,
-      lerp(pal.mutedRgb[1], pal.railInk[1], frame.fade) * bgDim,
-      lerp(pal.mutedRgb[2], pal.railInk[2], frame.fade) * bgDim,
-      1,
-    ];
     for (const b of banners) {
       const r0 = docToRow(b.docTop);
       const r1 = docToRow(b.docBottom);
@@ -916,7 +904,7 @@ export class ResourcesWebGPURenderer implements Resources3DRenderer {
         rec = this.uploadMipmappedCanvas(this.scratchCanvas, bKey, bVer);
       }
       const start = this.surfaceCount;
-      const bTint = b.onAltBand && isLightAltBright ? bannerTintOnBright : bannerTintLight;
+      const bTint = bannerTint(pal, b.onAltBand, frame.fade, bgDim);
       emitCardTopFace(sink, frame, b.x0, b.x1, cr0, cr1, 1.6, 0, bTint, 1);
       bannerDraws.push({ start, count: this.surfaceCount - start, tex: rec });
     }

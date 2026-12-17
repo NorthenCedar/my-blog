@@ -116,6 +116,14 @@ const SPIDER_GRAPH_PHYS = {
 /** Exact Shopify spider neutral color (`rt.colour = [208/255, 208/255, 208/255]`) — never turns red/orange mid-run. */
 const SPIDER_COLOR: [number, number, number] = [224, 224, 224];
 
+/** 亮色端是深绿，暗色端是黑色。投影浓度和入场淡入分别计算。 */
+export function spiderShadow(kind: 'web' | 'orb', progress: number, visibility = 1) {
+  const web = kind === 'web';
+  const light = 1 - progress;
+  const alpha = web ? lerp(0.24, 0.45, progress) : lerp(0.28, 0.52, progress);
+  return `rgba(${(web ? 8 : 7) * light},${(web ? 38 : 35) * light},${(web ? 22 : 20) * light},${(alpha * visibility).toFixed(3)})`;
+}
+
 /** Exact Shopify hero finish spider multi-colored inner spoke inks (luminous cyan/mint/sky/lavender -> white tips, 图三!). */
 const HERO_FINISH_INKS: readonly [number, number, number][] = [
   [112, 255, 212],
@@ -2873,7 +2881,7 @@ export class RunwayGameController {
     ctx: CanvasRenderingContext2D,
     frame: CurveFrame,
     scrollY: number,
-    isDark: boolean,
+    themeProgress: number,
     occluders?: OccluderSet,
   ) {
     const alpha = frame.rise * frame.fade * 0.92;
@@ -2884,7 +2892,7 @@ export class RunwayGameController {
 
     const w = frame.W;
     const badgeBg = 'rgba(26,64,214,0.92)';
-    const shadowCol = isDark ? `rgba(0,0,0,${(alpha * 0.45).toFixed(3)})` : `rgba(8,38,22,${(alpha * 0.24).toFixed(3)})`;
+    const shadowCol = spiderShadow('web', themeProgress, alpha);
     const tagFont = '600 12px "IBM Plex Mono", system-ui, sans-serif';
 
     for (let cIdx = 0; cIdx < allClusters.length; cIdx++) {
@@ -3965,7 +3973,7 @@ export class RunwayGameController {
     inkRgb: [number, number, number],
     _accentRgb: [number, number, number],
     voidBgHex: string,
-    isDark: boolean,
+    themeProgress: number,
     occluders?: OccluderSet,
   ) {
     this.lastFrame = frame;
@@ -4027,7 +4035,8 @@ export class RunwayGameController {
     }
 
     // 2) Large 3D ambient page spiders + 2 colored finish-line hero spiders (WITH exact standing-card 3D depth occlusion!)
-    this.renderAmbientSpiders(ctx, frame, scrollY, isDark, occluders);
+    this.renderAmbientSpiders(ctx, frame, scrollY, themeProgress, occluders);
+    const isDark = themeProgress >= 0.5;
 
     // 3) Active course obstacles: slow sideways conveyor belts, circular + rectangular wormholes, curved ramps
     if (this.isPlayingOrFinished()) {
@@ -4111,7 +4120,7 @@ export class RunwayGameController {
         if (occluders?.titleCovers) {
           for (const tc of occluders.titleCovers) ctx.clip(tc.path, 'evenodd');
         }
-        ctx.fillStyle = isDark ? 'rgba(0,0,0,0.52)' : 'rgba(7,35,20,0.28)';
+        ctx.fillStyle = spiderShadow('orb', themeProgress);
         ctx.beginPath();
         ctx.ellipse(shadowP.x, shadowP.y, orbR * 0.95 * shScale, orbR * 0.34 * shScale, 0, 0, TWO_PI);
         ctx.fill();

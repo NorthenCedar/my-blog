@@ -922,6 +922,16 @@ export function paintCardCanvas(
   }
 }
 
+// 交替色带的小字跟随已混合的刻度墨色，避免拖动时按底色亮度突然翻白。
+export function bannerTint(pal: ResourcePalette, onAltBand: boolean | undefined, fade: number, dim = 1): RGBA {
+  return [
+    lerp(pal.mutedRgb[0], onAltBand ? pal.railInk[0] : 1, fade) * dim,
+    lerp(pal.mutedRgb[1], onAltBand ? pal.railInk[1] : 1, fade) * dim,
+    lerp(pal.mutedRgb[2], onAltBand ? pal.railInk[2] : 1, fade) * dim,
+    1,
+  ];
+}
+
 export function paintBannerCanvas(
   canvas: HTMLCanvasElement,
   b: ResourceBannerLayout,

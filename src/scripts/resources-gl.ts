@@ -19,6 +19,7 @@ import {
   emitStandingTitleChars,
   emitStandingTitleShadowQuads,
   emitStandingTitleWalls,
+  bannerTint,
   paintBannerCanvas,
   pruneCardTextures,
   type GlyphRun,
@@ -642,19 +643,6 @@ export class ResourcesGLRenderer implements Resources3DRenderer {
 
     // Depth-tested (read-only depth) floor banners
     gl.depthMask(false);
-    const isLightAltBright = (pal.runwayAlt[0] * 0.299 + pal.runwayAlt[1] * 0.587 + pal.runwayAlt[2] * 0.114) > 0.62;
-    const bannerTintLight: RGBA = [
-      lerp(pal.mutedRgb[0], 1, frame.fade),
-      lerp(pal.mutedRgb[1], 1, frame.fade),
-      lerp(pal.mutedRgb[2], 1, frame.fade),
-      1,
-    ];
-    const bannerTintOnBright: RGBA = [
-      lerp(pal.mutedRgb[0], pal.railInk[0], frame.fade),
-      lerp(pal.mutedRgb[1], pal.railInk[1], frame.fade),
-      lerp(pal.mutedRgb[2], pal.railInk[2], frame.fade),
-      1,
-    ];
     for (const b of banners) {
       const r0 = docToRow(b.docTop);
       const r1 = docToRow(b.docBottom);
@@ -669,7 +657,7 @@ export class ResourcesGLRenderer implements Resources3DRenderer {
         paintBannerCanvas(this.scratchCanvas, b, pal, dpr);
         this.uploadTexture(this.scratchCanvas, bKey, bVer);
       }
-      const bTint = b.onAltBand && isLightAltBright ? bannerTintOnBright : bannerTintLight;
+      const bTint = bannerTint(pal, b.onAltBand, frame.fade);
       emitCardTopFace(sink, frame, b.x0, b.x1, cr0, cr1, 1.6, 0, bTint, 1);
       this.flushSurface(this.textures.get(bKey)!.tex);
     }

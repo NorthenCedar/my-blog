@@ -29,10 +29,10 @@ import {
   type ResourceCardLayout,
 } from '../src/scripts/resources-curve';
 import {
-  cardTextures, computeCardHotspots, extractGlyphOutlineSegments, pruneCardTextures, readResourcePalette,
+  bannerTint, cardTextures, computeCardHotspots, extractGlyphOutlineSegments, pruneCardTextures, readResourcePalette,
 } from '../src/scripts/resources-scene-data';
 import { FLOAT_SHAPES, MATH_FORMULAS, SidePropsController, getPolyhedronEdges } from '../src/scripts/resources-props';
-import { GAME_CONFIG, RunwayGameController, gradeForScore } from '../src/scripts/resources-game';
+import { GAME_CONFIG, RunwayGameController, gradeForScore, spiderShadow } from '../src/scripts/resources-game';
 
 vi.mock('../src/scripts/page-lifecycle', () => ({
   onPage: () => () => {},
@@ -222,6 +222,25 @@ async function setupRunwayFixture() {
 }
 
 describe('资源页 /resources/ 曲面投影、3D 字效与交互', () => {
+  it('交替色带的小字始终沿用当前刻度色，普通色带仍用白色', () => {
+    const pal = readResourcePalette({} as HTMLElement);
+    pal.railInk = [0.3, 0.4, 0.5, 1];
+    for (const value of [0.61, 0.63]) {
+      pal.runwayAlt = [value, value, value, 1];
+      expect(bannerTint(pal, true, 1)).toEqual(pal.railInk);
+      expect(bannerTint(pal, false, 1)).toEqual([1, 1, 1, 1]);
+      expect(bannerTint(pal, true, 0)).toEqual([...pal.mutedRgb, 1]);
+    }
+  });
+
+  it('蜘蛛球投影在软条中点仍连续，入场淡入独立生效', () => {
+    expect(spiderShadow('web', 0)).toBe('rgba(8,38,22,0.240)');
+    expect(spiderShadow('web', 0.5)).toBe('rgba(4,19,11,0.345)');
+    expect(spiderShadow('web', 1)).toBe('rgba(0,0,0,0.450)');
+    expect(spiderShadow('web', 1, 0.5)).toBe('rgba(0,0,0,0.225)');
+    expect(spiderShadow('orb', 0.5)).toBe('rgba(3.5,17.5,10,0.400)');
+  });
+
   it('拖动只混合已上传的两端，预览用低分辨率，松手恢复高清并释放远处的卡片', () => {
     const card = {
       id: 7, width: 600, height: 480, name: 'Demo', summary: 'Summary',
@@ -703,7 +722,7 @@ describe('资源页 /resources/ 曲面投影、3D 字效与交互', () => {
     // 验证立起卡片 3D 遮挡封面及纸面截断边界 `paperEndDocY` 传给 game.render（纸面在初始球与起点栏之前自然收口）
     expect(runwaySrc).toContain('const occluders = { covers, coverPaths };');
     expect(runwaySrc).toContain('const paperEndDocY = contentEndDocY + 48;');
-    expect(runwaySrc).toContain('game.render(ctx, frame, scrollY, paperEndDocY, wireRgb, accentRgb, voidBgHex, isDarkTheme, occluders);');
+    expect(runwaySrc).toContain('game.render(ctx, frame, scrollY, paperEndDocY, wireRgb, accentRgb, voidBgHex, themeProgress, occluders);');
     expect(gameSrc).toContain('const orbHomeDocY = paperEndDocY + 118;');
     expect(gameSrc).toContain('let barFaceDocY = orbHomeDocY + 215;');
     expect(gameSrc).toContain('stepAmbientSpiderPhysics');
