@@ -10,7 +10,7 @@ import {
   type Resources3DRenderer,
 } from './resources-curve';
 import {
-  applyMixedOverridesToPalette,
+  cardTextures,
   buildTitleGlyphRun,
   cardElevAt,
   emitCardTopFace,
@@ -20,11 +20,9 @@ import {
   emitStandingTitleChars,
   emitStandingTitleWalls,
   paintBannerCanvas,
-  paintCardCanvas,
-  readResourcePalette,
+  pruneCardTextures,
   type GlyphRun,
   type RGBA,
-  type ResourcePalette,
   type VertexSink,
 } from './resources-scene-data';
 
@@ -202,6 +200,7 @@ struct SurfOut {
 @group(1) @binding(1) var shadowSampler: sampler_comparison;
 @group(2) @binding(0) var uTex: texture_2d<f32>;
 @group(2) @binding(1) var uSampler: sampler;
+@group(2) @binding(2) var uAlternate: texture_2d<f32>;
 
 @vertex fn casterVertex(v: SurfIn) -> @builtin(position) vec4f {
   return lightClip(v.pos);
@@ -245,7 +244,11 @@ fn keyLight(pos: vec3f) -> f32 {
 }
 
 @fragment fn meshFragment(in: SurfOut) -> @location(0) vec4f {
-  let tx = textureSample(uTex, uSampler, in.uv);
+  var tx = textureSample(uTex, uSampler, in.uv);
+  let weight = frame.profile[1].w;
+  if (weight > 0.0) {
+    tx = mix(tx, textureSample(uAlternate, uSampler, in.uv), weight);
+  }
   let k = keyLight(in.stripPos);
   if (in.mode > 4.5) {
     if (in.color.a < 0.004) { discard; }
@@ -299,6 +302,7 @@ interface TextureRecord {
   tex: GPUTexture;
   view: GPUTextureView;
   bindGroup: GPUBindGroup;
+  blend?: { view: GPUTextureView; group: GPUBindGroup };
   version: string;
   w: number;
   h: number;
@@ -358,9 +362,6 @@ export class ResourcesWebGPURenderer implements Resources3DRenderer {
   private targetW = 0;
   private targetH = 0;
 
-  private palette: ResourcePalette;
-  private themeFastPreview = false;
-  private lastCardThemeRepaintMs = 0;
   private scratchCanvas: HTMLCanvasElement;
   private mipCanvas: HTMLCanvasElement;
   private mipCanvasB: HTMLCanvasElement;
@@ -368,7 +369,6 @@ export class ResourcesWebGPURenderer implements Resources3DRenderer {
 
   static async create(
     canvas: HTMLCanvasElement,
-    styleHost: HTMLElement,
     onAssetLoad: () => void,
   ): Promise<ResourcesWebGPURenderer | null> {
     if (typeof navigator === 'undefined' || !navigator.gpu) return null;
@@ -383,7 +383,7 @@ export class ResourcesWebGPURenderer implements Resources3DRenderer {
       }
       const format = navigator.gpu.getPreferredCanvasFormat();
       context.configure({ device, format, alphaMode: 'opaque' });
-      return await ResourcesWebGPURenderer.buildPipelines(canvas, styleHost, device, context, format, onAssetLoad);
+      return await ResourcesWebGPURenderer.buildPipelines(canvas, device, context, format, onAssetLoad);
     } catch {
       return null;
     }
@@ -391,7 +391,6 @@ export class ResourcesWebGPURenderer implements Resources3DRenderer {
 
   private static async buildPipelines(
     canvas: HTMLCanvasElement,
-    styleHost: HTMLElement,
     device: GPUDevice,
     context: GPUCanvasContext,
     format: GPUTextureFormat,
@@ -414,6 +413,7 @@ export class ResourcesWebGPURenderer implements Resources3DRenderer {
       entries: [
         { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
         { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } },
+        { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
       ],
     });
 
@@ -522,7 +522,6 @@ export class ResourcesWebGPURenderer implements Resources3DRenderer {
 
     return new ResourcesWebGPURenderer(
       canvas,
-      styleHost,
       device,
       context,
       format,
@@ -542,7 +541,6 @@ export class ResourcesWebGPURenderer implements Resources3DRenderer {
 
   private constructor(
     private canvas: HTMLCanvasElement,
-    private styleHost: HTMLElement,
     device: GPUDevice,
     context: GPUCanvasContext,
     format: GPUTextureFormat,
@@ -623,7 +621,17 @@ export class ResourcesWebGPURenderer implements Resources3DRenderer {
     this.mipCanvas = document.createElement('canvas');
     this.mipCanvasB = document.createElement('canvas');
     this.whiteTex = this.createSolidWhiteTexture();
-    this.palette = readResourcePalette(this.styleHost);
+  }
+
+  private textureGroup(view: GPUTextureView, alternate = view) {
+    return this.device.createBindGroup({
+      layout: this.texLayout,
+      entries: [
+        { binding: 0, resource: view },
+        { binding: 1, resource: this.texSampler },
+        { binding: 2, resource: alternate },
+      ],
+    });
   }
 
   private createSolidWhiteTexture(): TextureRecord {
@@ -635,13 +643,7 @@ export class ResourcesWebGPURenderer implements Resources3DRenderer {
     });
     this.device.queue.writeTexture({ texture: tex }, new Uint8Array([255, 255, 255, 255]), { bytesPerRow: 4 }, { width: 1, height: 1 });
     const view = tex.createView();
-    const bindGroup = this.device.createBindGroup({
-      layout: this.texLayout,
-      entries: [
-        { binding: 0, resource: view },
-        { binding: 1, resource: this.texSampler },
-      ],
-    });
+    const bindGroup = this.textureGroup(view);
     return { tex, view, bindGroup, version: '1', w: 1, h: 1, levels: 1 };
   }
 
@@ -716,13 +718,7 @@ export class ResourcesWebGPURenderer implements Resources3DRenderer {
     }
 
     const view = tex.createView();
-    const bindGroup = this.device.createBindGroup({
-      layout: this.texLayout,
-      entries: [
-        { binding: 0, resource: view },
-        { binding: 1, resource: this.texSampler },
-      ],
-    });
+    const bindGroup = this.textureGroup(view);
     const rec: TextureRecord = { tex, view, bindGroup, version, w, h, levels };
     this.textures.set(key, rec);
     return rec;
@@ -741,14 +737,6 @@ export class ResourcesWebGPURenderer implements Resources3DRenderer {
       this.images.set(url, img);
     }
     return img;
-  }
-
-  refreshTheme(fastPreview = false, mixedOverrides?: Record<string, string>) {
-    this.palette = mixedOverrides
-      ? applyMixedOverridesToPalette(this.palette, mixedOverrides)
-      : readResourcePalette(this.styleHost);
-    this.themeFastPreview = fastPreview;
-    if (!fastPreview) this.lastCardThemeRepaintMs = 0;
   }
 
   resize(pxW: number, pxH: number) {
@@ -783,7 +771,7 @@ export class ResourcesWebGPURenderer implements Resources3DRenderer {
     if (!this.msaaColorView || !this.depthView) return;
 
     const { frame, scrollY, cards, banners, titles, bands, hoveredCardId, raisedCardId, tiltByCard, titleAngles } = state;
-    const pal = this.palette;
+    const pal = state.palette;
     const docToRow = (y: number) => y - scrollY + frame.lead;
     const bgDim = 1;
     const [lx, ly] = keyLightSlope();
@@ -833,6 +821,8 @@ export class ResourcesWebGPURenderer implements Resources3DRenderer {
       d[o + 2] = frame.ang[i];
       d[o + 3] = i === 0 ? state.timeSec : 0;
     }
+    // profile 的 w 为帧级参数，首项是时间，第二项是卡片另一端的混合权重。
+    d[47] = state.cardPreview?.weight ?? 0;
     this.device.queue.writeBuffer(this.frameBuf, 0, d);
 
     // Populate Grid Vertices
@@ -965,33 +955,23 @@ export class ResourcesWebGPURenderer implements Resources3DRenderer {
     }
     const wallCount = this.surfaceCount - wallStart;
 
-    const cardDraws: { start: number; count: number; tex: TextureRecord }[] = [];
-    const fast = this.themeFastPreview;
-    const cardDpr = fast ? 0.6 : dpr;
-    const nowPerf = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    // During theme slider drag (`fast === true`), paint lightweight 0.6x single-mip textures at ~35fps so colors track the slider crisply without choking the jelly toggle!
-    const allowFastRepaint = !fast || (nowPerf - this.lastCardThemeRepaintMs >= 28);
-    let didFastRepaint = false;
+    const cardDraws: { start: number; count: number; group: GPUBindGroup }[] = [];
+    pruneCardTextures(this.textures, visibleCards, record => record.tex.destroy());
     for (const vc of visibleCards) {
       const c = vc.card;
-      const isCopied = c.id === state.copiedCardId;
-      const coverImg = this.getCoverImage(c.coverUrl);
-      const coverReady = !!(coverImg && coverImg.complete && coverImg.naturalWidth > 0);
-      const contentImgs = (c.images ?? []).map((u) => this.getCoverImage(u));
-      const contentReadyKey = contentImgs.map((im) => (im && im.complete && im.naturalWidth > 0 ? '1' : '0')).join('');
-      const cKey = `card:${c.id}`;
-      const cVer = `${pal.themeKey}|${Math.round(c.width)}x${Math.round(c.height)}|${cardDpr.toFixed(2)}|${fast ? 'F' : 'H'}|${vc.isRaised ? 'R' : 'N'}|${isCopied ? 'C' : ''}|${coverReady ? '1' : '0'}|${contentReadyKey}`;
-      let rec = this.textures.get(cKey);
-      if (!rec || (rec.version !== cVer && allowFastRepaint)) {
-        paintCardCanvas(this.scratchCanvas, c, pal, vc.isRaised, cardDpr, coverImg, isCopied, contentImgs);
-        rec = this.uploadMipmappedCanvas(this.scratchCanvas, cKey, cVer, c.el, fast);
-        if (fast) didFastRepaint = true;
+      const { base, alternate } = cardTextures(
+        state, c, vc.isRaised, dpr, this.scratchCanvas, this.textures,
+        url => this.getCoverImage(url),
+        (key, version, preview) => this.uploadMipmappedCanvas(this.scratchCanvas, key, version, c.el, preview),
+      );
+      if (alternate !== base && base.blend?.view !== alternate.view) {
+        base.blend = { view: alternate.view, group: this.textureGroup(base.view, alternate.view) };
       }
+      const group = alternate === base ? base.bindGroup : base.blend!.group;
       const start = this.surfaceCount;
       emitCardTopFace(sink, frame, c.x0, c.x1, vc.r0, vc.r1, vc.elev, vc.tiltRad, [1, 1, 1, 1], 1);
-      cardDraws.push({ start, count: this.surfaceCount - start, tex: rec });
+      cardDraws.push({ start, count: this.surfaceCount - start, group });
     }
-    if (didFastRepaint) this.lastCardThemeRepaintMs = nowPerf;
     const solidCasterCount = this.surfaceCount - solidCasterStart;
 
     // E) Standing 3D glyph front & back faces (smoothly scale 1x in 2D -> titleScale3D in 3D)
@@ -1098,7 +1078,7 @@ export class ResourcesWebGPURenderer implements Resources3DRenderer {
       mainPass.setBindGroup(0, this.frameBindGroup);
       mainPass.setBindGroup(1, this.shadowBindGroup);
       for (const c of cardDraws) {
-        mainPass.setBindGroup(2, c.tex.bindGroup);
+        mainPass.setBindGroup(2, c.group);
         mainPass.draw(c.count, 1, c.start);
       }
       for (const t of titleDraws) {

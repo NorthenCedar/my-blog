@@ -9,7 +9,7 @@ import {
   type Resources3DRenderer,
 } from './resources-curve';
 import {
-  applyMixedOverridesToPalette,
+  cardTextures,
   buildTitleGlyphRun,
   cardElevAt,
   emitCardTopFace,
@@ -20,11 +20,9 @@ import {
   emitStandingTitleShadowQuads,
   emitStandingTitleWalls,
   paintBannerCanvas,
-  paintCardCanvas,
-  readResourcePalette,
+  pruneCardTextures,
   type GlyphRun,
   type RGBA,
-  type ResourcePalette,
   type VertexSink,
 } from './resources-scene-data';
 
@@ -214,6 +212,8 @@ in float vMode;
 in float vLight;
 
 uniform sampler2D uTex;
+uniform sampler2D uAlternate;
+uniform float uCardWeight;
 
 out vec4 fragColor;
 
@@ -244,6 +244,7 @@ void main() {
   }
   if (vMode > 0.5 && vMode < 1.5) {
     vec4 texel = texture(uTex, vUv);
+    if (uCardWeight > 0.0) texel = mix(texel, texture(uAlternate, vUv), uCardWeight);
     if (texel.a < 0.04) discard;
     fragColor = vec4(texel.rgb * vColor.rgb * vLight, texel.a * vColor.a);
     return;
@@ -301,12 +302,9 @@ export class ResourcesGLRenderer implements Resources3DRenderer {
   private images = new Map<string, HTMLImageElement>();
   private glyphRuns = new Map<string, { version: string; chars: GlyphRun['chars']; tex: WebGLTexture }>();
   private scratchCanvas: HTMLCanvasElement;
-  private palette: ResourcePalette;
-  private themeFastPreview = false;
-  private lastCardThemeRepaintMs = 0;
   private disposed = false;
 
-  static create(canvas: HTMLCanvasElement, styleHost: HTMLElement, onAssetLoad: () => void): ResourcesGLRenderer | null {
+  static create(canvas: HTMLCanvasElement, onAssetLoad: () => void): ResourcesGLRenderer | null {
     const gl = canvas.getContext('webgl2', {
       alpha: false,
       antialias: true,
@@ -315,13 +313,13 @@ export class ResourcesGLRenderer implements Resources3DRenderer {
     });
     if (!gl) return null;
     try {
-      return new ResourcesGLRenderer(gl, styleHost, onAssetLoad);
+      return new ResourcesGLRenderer(gl, onAssetLoad);
     } catch {
       return null;
     }
   }
 
-  private constructor(gl: WebGL2RenderingContext, private styleHost: HTMLElement, private onAssetLoad: () => void) {
+  private constructor(gl: WebGL2RenderingContext, private onAssetLoad: () => void) {
     this.gl = gl;
     this.gridProg = createProgram(gl, GRID_VS, GRID_FS);
     this.surfaceProg = createProgram(gl, SURFACE_VS, SURFACE_FS);
@@ -341,15 +339,6 @@ export class ResourcesGLRenderer implements Resources3DRenderer {
       this.maxAniso = Math.min(8, gl.getParameter(this.anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 4);
     }
     this.scratchCanvas = document.createElement('canvas');
-    this.palette = readResourcePalette(this.styleHost);
-  }
-
-  refreshTheme(fastPreview = false, mixedOverrides?: Record<string, string>) {
-    this.palette = mixedOverrides
-      ? applyMixedOverridesToPalette(this.palette, mixedOverrides)
-      : readResourcePalette(this.styleHost);
-    this.themeFastPreview = fastPreview;
-    if (!fastPreview) this.lastCardThemeRepaintMs = 0;
   }
 
   resize() {
@@ -394,12 +383,14 @@ export class ResourcesGLRenderer implements Resources3DRenderer {
     return img;
   }
 
-  private flushSurface(texture: WebGLTexture | null = null) {
+  private flushSurface(texture: WebGLTexture | null = null, alternate = texture) {
     if (!this.surfaceCount) return;
     const gl = this.gl;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.surfaceVbo);
     gl.bufferData(gl.ARRAY_BUFFER, this.surfaceVerts.subarray(0, this.surfaceCount * 10), gl.DYNAMIC_DRAW);
     if (texture) {
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, alternate);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, texture);
     }
@@ -411,7 +402,7 @@ export class ResourcesGLRenderer implements Resources3DRenderer {
     if (this.disposed) return;
     const gl = this.gl;
     const { frame, scrollY, cards, banners, titles, bands, hoveredCardId, raisedCardId, tiltByCard, titleAngles } = state;
-    const pal = this.palette;
+    const pal = state.palette;
 
     const clearR = lerp(pal.pageBgRgb[0], pal.voidBg[0], frame.fade);
     const clearG = lerp(pal.pageBgRgb[1], pal.voidBg[1], frame.fade);
@@ -495,6 +486,8 @@ export class ResourcesGLRenderer implements Resources3DRenderer {
     gl.uniform2f(gl.getUniformLocation(this.surfaceProg, 'uCam'), frame.camY, frame.camZ);
     gl.uniform4fv(gl.getUniformLocation(this.surfaceProg, 'uProfile[0]'), this.profileBuf);
     gl.uniform1i(gl.getUniformLocation(this.surfaceProg, 'uTex'), 0);
+    gl.uniform1i(gl.getUniformLocation(this.surfaceProg, 'uAlternate'), 1);
+    gl.uniform1f(gl.getUniformLocation(this.surfaceProg, 'uCardWeight'), state.cardPreview?.weight ?? 0);
 
     gl.bindBuffer(gl.ARRAY_BUFFER, this.surfaceVbo);
     gl.enableVertexAttribArray(0);
@@ -618,30 +611,18 @@ export class ResourcesGLRenderer implements Resources3DRenderer {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(true);
-    const fast = this.themeFastPreview;
-    const cardDpr = fast ? 0.6 : dpr;
-    const nowPerf = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    const allowFastRepaint = !fast || (nowPerf - this.lastCardThemeRepaintMs >= 28);
-    let didFastRepaint = false;
+    pruneCardTextures(this.textures, visibleCards, record => gl.deleteTexture(record.tex));
     for (const vc of visibleCards) {
       const c = vc.card;
-      const isCopied = c.id === state.copiedCardId;
-      const coverImg = this.getCoverImage(c.coverUrl);
-      const coverReady = !!(coverImg && coverImg.complete && coverImg.naturalWidth > 0);
-      const contentImgs = (c.images ?? []).map((u) => this.getCoverImage(u));
-      const contentReadyKey = contentImgs.map((im) => (im && im.complete && im.naturalWidth > 0 ? '1' : '0')).join('');
-      const cKey = `card:${c.id}`;
-      const cVer = `${pal.themeKey}|${Math.round(c.width)}x${Math.round(c.height)}|${cardDpr.toFixed(2)}|${fast ? 'F' : 'H'}|${vc.isRaised ? 'R' : 'N'}|${isCopied ? 'C' : ''}|${coverReady ? '1' : '0'}|${contentReadyKey}`;
-      const existing = this.textures.get(cKey);
-      if (!existing || (existing.version !== cVer && allowFastRepaint)) {
-        paintCardCanvas(this.scratchCanvas, c, pal, vc.isRaised, cardDpr, coverImg, isCopied, contentImgs);
-        this.uploadTexture(this.scratchCanvas, cKey, cVer, fast);
-        if (fast) didFastRepaint = true;
-      }
+      const { base, alternate } = cardTextures(
+        state, c, vc.isRaised, dpr, this.scratchCanvas, this.textures,
+        url => this.getCoverImage(url),
+        (key, version, preview) => this.uploadTexture(this.scratchCanvas, key, version, preview),
+      );
+
       emitCardTopFace(sink, frame, c.x0, c.x1, vc.r0, vc.r1, vc.elev, vc.tiltRad, [1, 1, 1, 1], 1);
-      this.flushSurface(this.textures.get(cKey)!.tex);
+      this.flushSurface(base.tex, alternate.tex);
     }
-    if (didFastRepaint) this.lastCardThemeRepaintMs = nowPerf;
 
     const titleFace: [number, number, number] = [
       lerp(pal.inkRgb[0], 1, frame.fade),

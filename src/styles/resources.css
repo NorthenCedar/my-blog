@@ -89,6 +89,18 @@ body.chrome-page.resources-plate .page-inf {
 }
 
 /* 搜索栏：2D 原位淡出 -> 过中点后在 3D 右上角淡入，绝不跳闪 */
+/* 软条把色标改成 color-mix 时，玻璃描边沿用静态色标的 sRGB 插值。 */
+@supports (background: conic-gradient(from 135deg in srgb, black, white)) {
+  body.resources-plate { --liquid-gradient-start: 135deg in srgb; }
+}
+
+/* 仅在整张跑道由 GPU 接管且软条预览时跳过网格，保留实测高度和滚动位置。 */
+@supports (contain-intrinsic-block-size: 1px) {
+  html.theme-previewing .res-stage[data-dom-hidden="true"][data-skip-grids] .res-grid {
+    content-visibility: hidden;
+  }
+}
+
 .res-controls {
   display: flex;
   flex-wrap: wrap;

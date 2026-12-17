@@ -1,3 +1,4 @@
+import type { ThemeColorPair, ThemePreviewFrame } from './theme-preview';
 import { onPage } from './page-lifecycle';
 import {
   CURVE_CONFIG,
@@ -29,6 +30,7 @@ import {
   type ResourceBandSpan,
   type ResourceBannerLayout,
   type ResourceCardLayout,
+  type ResourceRenderState,
   type ResourceTitleLayout,
   type Resources3DRenderer,
 } from './resources-curve';
@@ -91,6 +93,7 @@ export function initResourcesRunway(doc: Document): () => void {
   const hero = root.querySelector<HTMLElement>('[data-res-hero]');
   const cards = [...root.querySelectorAll<HTMLElement>('[data-res-card]')];
   const groups = [...root.querySelectorAll<HTMLElement>('[data-res-group]')];
+  const grids = [...runway.querySelectorAll<HTMLElement>('.res-grid')];
   const titleEls = [...root.querySelectorAll<HTMLElement>('[data-res-title3d]')];
   const railEl = root.querySelector<HTMLElement>('[data-res-rail]');
   const railArcsCanvas = root.querySelector<HTMLCanvasElement>('[data-res-rail-arcs]');
@@ -131,10 +134,10 @@ export function initResourcesRunway(doc: Document): () => void {
   let contentEndDocY = 2000;
   let groupMarks: RulerGroupMark[] = [];
   let themeDirty = false;
-  let themeSettleTimer = 0;
-  let lastPalette: ResourcePalette | null = null;
-  let pendingMixedTheme: Record<string, string> | null = null;
-  let previewDarkOverride: boolean | null = null;
+  let lastPalette = readResourcePalette(stage);
+  let preview: ThemePreviewFrame | null = null;
+  let cardPreview: ResourceRenderState['cardPreview'] = null;
+  let cardBatch: ResourceRenderState['cardBatch'];
   const bootMs = typeof win.performance?.now === 'function' ? win.performance.now() : Date.now();
 
   // 800ms Shopify time-driven transition timeline (`t`: 0 = flat 2D, 1 = curved 3D)
@@ -370,7 +373,7 @@ export function initResourcesRunway(doc: Document): () => void {
       Math.round(pal.railInk[1] * 255),
       Math.round(pal.railInk[2] * 255),
     ];
-    isDarkTheme = previewDarkOverride !== null ? previewDarkOverride : doc.documentElement.classList.contains('dark');
+    isDarkTheme = preview ? preview.progress >= 0.5 : doc.documentElement.classList.contains('dark');
     voidBgHex = `rgb(${Math.round(pal.voidBg[0] * 255)},${Math.round(pal.voidBg[1] * 255)},${Math.round(pal.voidBg[2] * 255)})`;
     accentRgb = [
       Math.round(pal.runwayBg[0] * 255),
@@ -379,13 +382,29 @@ export function initResourcesRunway(doc: Document): () => void {
     ];
   }
 
-  function flushTheme(fastPreview: boolean, mixedOverrides?: Record<string, string>) {
+  function prepareCardPreview(colors: ThemeColorPair) {
+    const dark = doc.documentElement.classList.contains('dark');
+    const opposite = dark ? colors.light : colors.dark;
+    return {
+      base: lastPalette,
+      alternate: applyMixedOverridesToPalette(lastPalette, opposite),
+      weight: 0,
+    };
+  }
+
+  function flushTheme() {
     themeDirty = false;
-    const pal = mixedOverrides && lastPalette
-      ? applyMixedOverridesToPalette(lastPalette, mixedOverrides)
-      : readResourcePalette(stage);
-    syncPaletteColors(pal);
-    renderer?.refreshTheme(fastPreview, mixedOverrides);
+    if (preview) {
+      // 保留已画好的高清端点。只有另一端需要在本次拖动中补画。
+      const dark = doc.documentElement.classList.contains('dark');
+      cardPreview ??= prepareCardPreview(preview.colors);
+      cardBatch = undefined;
+      cardPreview.weight = dark ? 1 - preview.progress : preview.progress;
+      syncPaletteColors(applyMixedOverridesToPalette(cardPreview.base, preview.mixed));
+    } else {
+      cardPreview = null;
+      syncPaletteColors(readResourcePalette(stage));
+    }
     glDirty = true;
   }
 
@@ -400,6 +419,8 @@ export function initResourcesRunway(doc: Document): () => void {
   }
 
   function syncLayoutCache() {
+    // 真实测量时恢复网格子树，避免缩放或筛选时读到占位尺寸。
+    delete stage.dataset.skipGrids;
     const curScrollY = win.scrollY || 0;
     const stageW = win.innerWidth || 1280;
     const stageH = win.innerHeight || 800;
@@ -409,7 +430,7 @@ export function initResourcesRunway(doc: Document): () => void {
       cachedLead = computeLead(stageH);
     }
 
-    syncPaletteColors(readResourcePalette(stage));
+    if (!preview) syncPaletteColors(readResourcePalette(stage));
     const runwayH = runway.scrollHeight || 0;
     docTotalHeight = Math.max(1600, runwayH);
     maxScroll = Math.max(getBottomScroll(), runwayH - stageH * 0.12);
@@ -586,6 +607,12 @@ export function initResourcesRunway(doc: Document): () => void {
       });
       if (cr.bottom > lastContentBottom) lastContentBottom = cr.bottom;
     });
+
+    const heights = grids.map(grid => grid.getBoundingClientRect().height);
+    grids.forEach((grid, index) => {
+      grid.style.containIntrinsicBlockSize = heights[index] + 'px';
+    });
+    stage.dataset.skipGrids = 'true';
 
     contentEndDocY = lastContentBottom > 0 ? lastContentBottom : Math.max(800, docTotalHeight - 360);
 
@@ -1288,6 +1315,10 @@ export function initResourcesRunway(doc: Document): () => void {
     stage.dataset.glActive = String(useGpu);
     const railWireStart = updateRail(scrollY);
     if (!useGpu) {
+      if (cardBatch) {
+        cardBatch = undefined;
+        cardPreview = null;
+      }
       syncGameDock(t, scrollY, null);
       clearWireOverlay();
       return false;
@@ -1311,6 +1342,9 @@ export function initResourcesRunway(doc: Document): () => void {
         frame,
         scrollY,
         pageColor,
+        palette: lastPalette,
+        cardPreview,
+        cardBatch,
         cards: cardLayouts,
         banners: bannerLayouts,
         titles: titleLayouts,
@@ -1327,6 +1361,15 @@ export function initResourcesRunway(doc: Document): () => void {
       win.devicePixelRatio || 1,
     );
 
+    // 预热和恢复高清都分帧做，遍历完可见区且无需再上传就停止。
+    if (cardBatch) {
+      if (cardBatch.uploaded) {
+        cardBatch.uploaded = false;
+      } else {
+        cardBatch = undefined;
+        cardPreview = null;
+      }
+    }
     return renderWiresOverlay(frame, scrollY, railWireStart, tiltByCard, dt, timeSec);
   }
 
@@ -1347,11 +1390,7 @@ export function initResourcesRunway(doc: Document): () => void {
     const dt = lastStepMs > 0 ? Math.min(0.05, Math.max(0.001, (now - lastStepMs) / 1000)) : 1 / 60;
     lastStepMs = now;
 
-    if (themeDirty) {
-      const mixed = pendingMixedTheme;
-      pendingMixedTheme = null;
-      flushTheme(true, mixed ?? undefined);
-    }
+    if (themeDirty) flushTheme();
 
     // Update 800ms timeline
     if (animStart >= 0) {
@@ -1407,7 +1446,8 @@ export function initResourcesRunway(doc: Document): () => void {
       railArcMoving ||
       wireMoving ||
       gameMoving ||
-      ambient3D
+      ambient3D ||
+      cardBatch
     ) {
       rafId = win.requestAnimationFrame(step);
     } else {
@@ -2104,58 +2144,33 @@ export function initResourcesRunway(doc: Document): () => void {
     requestFrame();
   }, { passive: false });
 
-  // Fast O(1) theme-slider preview hook: avoids full DOM getComputedStyle reflow on every frame while dragging the jelly toggle!
-  listen(doc, 'themepreview', (event) => {
-    const detail = (event as CustomEvent<{ progress?: number; mixed?: Record<string, string> } | null>).detail;
-    if (detail && detail.mixed) {
-      pendingMixedTheme = { ...detail.mixed };
-      if (typeof detail.progress === 'number') {
-        previewDarkOverride = detail.progress >= 0.5;
-      }
-      themeDirty = true;
-      if (themeSettleTimer) {
-        win.clearTimeout(themeSettleTimer);
-        themeSettleTimer = 0;
-      }
-      requestFrame();
-    } else {
-      pendingMixedTheme = null;
-      previewDarkOverride = null;
-      if (themeSettleTimer) win.clearTimeout(themeSettleTimer);
-      themeSettleTimer = win.setTimeout(() => {
-        themeSettleTimer = 0;
-        if (!live) return;
-        flushTheme(false);
-        requestFrame();
-      }, 60);
-    }
+  listen(doc, 'themeprepare', event => {
+    if (preview || cardBatch || themeDirty || stage.dataset.domHidden !== 'true') return;
+    cardPreview = prepareCardPreview((event as CustomEvent<ThemeColorPair>).detail);
+    cardBatch = { uploaded: false };
+    requestFrame();
   });
 
-  if (typeof win.MutationObserver === 'function') {
-    const mo = new win.MutationObserver(() => {
-      // During active jelly slider drag, `themepreview` already feeds pre-mixed colors with zero style recalc!
-      if (doc.documentElement.classList.contains('theme-previewing')) return;
-      themeDirty = true;
-      if (themeSettleTimer) win.clearTimeout(themeSettleTimer);
-      themeSettleTimer = win.setTimeout(() => {
-        themeSettleTimer = 0;
-        if (!live) return;
-        flushTheme(false);
-        requestFrame();
-      }, 130);
-      requestFrame();
-    });
-    mo.observe(doc.documentElement, { attributes: true, attributeFilter: ['class'] });
-    cleanups.push(() => {
-      mo.disconnect();
-      if (themeSettleTimer) win.clearTimeout(themeSettleTimer);
-    });
-  }
+  // mixed 由软条原地更新，只在下一帧读取最新一份。松手与主题提交合并为一次刷新。
+  listen(doc, 'themepreview', (event) => {
+    preview = (event as CustomEvent<ThemePreviewFrame | null>).detail;
+    if (!preview && cardPreview) {
+      // 两次手势可能落在同一帧，下一次不能拿上一帧的中间色作端点。
+      lastPalette = cardPreview.base;
+      cardPreview = null;
+      cardBatch = { uploaded: false };
+    }
+    themeDirty = true;
+    requestFrame();
+  });
+  listen(doc, 'themechange', () => {
+    themeDirty = true;
+    requestFrame();
+  });
 
   if (doc.fonts?.ready) {
     void doc.fonts.ready.then(() => {
       if (!live) return;
-      renderer?.refreshTheme();
       syncLayoutCache();
       requestFrame();
     });
@@ -2182,7 +2197,7 @@ export function initResourcesRunway(doc: Document): () => void {
     };
     void (async () => {
       try {
-        let nextRenderer: Resources3DRenderer | null = await ResourcesWebGPURenderer.create(canvas!, stage, onAsset);
+        let nextRenderer: Resources3DRenderer | null = await ResourcesWebGPURenderer.create(canvas!, onAsset);
         if (!live) {
           nextRenderer?.dispose();
           return;
@@ -2192,7 +2207,7 @@ export function initResourcesRunway(doc: Document): () => void {
           canvas!.replaceWith(clone);
           canvas = clone;
           wireCanvasHandlers(canvas);
-          nextRenderer = ResourcesGLRenderer.create(canvas, stage, onAsset);
+          nextRenderer = ResourcesGLRenderer.create(canvas, onAsset);
         }
         if (!live) {
           nextRenderer?.dispose();

@@ -1,3 +1,5 @@
+import type { ResourcePalette } from './resources-scene-data';
+
 const DEG = Math.PI / 180;
 
 export const CURVE_CONFIG = {
@@ -148,6 +150,13 @@ export interface ResourceBandSpan {
 }
 
 export interface ResourceRenderState {
+  palette: ResourcePalette;
+  cardPreview: {
+    base: ResourcePalette;
+    alternate: ResourcePalette;
+    weight: number;
+  } | null;
+  cardBatch?: { uploaded: boolean };
   frame: CurveFrame;
   scrollY: number;
   pageColor: [number, number, number];
@@ -167,7 +176,6 @@ export interface ResourceRenderState {
 
 export interface Resources3DRenderer {
   readonly backend: 'webgpu-hic' | 'webgpu' | 'webgl2';
-  refreshTheme(fastPreview?: boolean, mixedOverrides?: Record<string, string>): void;
   resize(pxW: number, pxH: number): void;
   render(state: ResourceRenderState, dpr: number): void;
   dispose(): void;

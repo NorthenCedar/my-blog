@@ -110,6 +110,14 @@ export async function initJellyThemeToggle(
   const events = scene.eventHandler;
   const preview = createThemePreview();
   scope.keep(()=>preview.clear());
+  // 把已采样的两档颜色交给需要预热的页面，预热本身不改变主题进度。
+  if (!reduceMotion) {
+    const prepare = () => root.dispatchEvent(new CustomEvent('themeprepare', {
+      bubbles: true, detail: preview.colors,
+    }));
+    root.addEventListener('pointerenter', prepare, options);
+    if (root.matches?.(':hover')) prepare();
+  }
   let dragPreview = false;
   const paintTip = (progress: number) => {
     const color = mixThemeColor(preview.colors.light['--jelly-tip-light'], preview.colors.dark['--jelly-tip-dark'], progress);

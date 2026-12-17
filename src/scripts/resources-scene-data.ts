@@ -179,7 +179,7 @@ export function readResourcePalette(styleHost: HTMLElement): ResourcePalette {
     pageBgRgb: [paper.rgba[0], paper.rgba[1], paper.rgba[2]],
     inkRgb: [ink.rgba[0], ink.rgba[1], ink.rgba[2]],
     mutedRgb: [muted.rgba[0], muted.rgba[1], muted.rgba[2]],
-    themeKey: [isDark ? '1' : '0', cardBg.css, cardAltBg.css, cardInner.css, runwayBg.css, runwayAlt.css].join('|'),
+    themeKey: [cardBg.css, cardAltBg.css, cardInner.css, runwayBg.css, runwayAlt.css].join('|'),
   };
 }
 
@@ -263,7 +263,7 @@ export function applyMixedOverridesToPalette(
     pageBgRgb: [paper.rgba[0], paper.rgba[1], paper.rgba[2]],
     inkRgb: [ink.rgba[0], ink.rgba[1], ink.rgba[2]],
     mutedRgb: [muted.rgba[0], muted.rgba[1], muted.rgba[2]],
-    themeKey: ['P', cardBg.css, cardAltBg.css, cardInner.css, runwayBg.css, runwayAlt.css].join('|'),
+    themeKey: [cardBg.css, cardAltBg.css, cardInner.css, runwayBg.css, runwayAlt.css].join('|'),
   };
 }
 
@@ -563,11 +563,23 @@ function computeDetailStageMetrics(
   return { inPad, bodyTop, bodyBottom, contentMaxW, coverRect, dLineH, galleryReserve, maxLines };
 }
 
-export function computeCardHotspots(
+// 重新测量、筛选和字体就绪时跑道会重建 card，旧排版随之释放。
+const cardLayouts = new WeakMap<ResourceCardLayout, {
+  font: string;
+  spots: CardHotspots;
+  metrics: ReturnType<typeof computeDetailStageMetrics>;
+  detail: DetailLayoutResult;
+  title: string;
+  summary: string[];
+}>();
+
+function getCardLayout(
   card: ResourceCardLayout,
   fontFamily = 'system-ui, -apple-system, sans-serif',
   measureCtx: CanvasRenderingContext2D | null = null,
-): CardHotspots {
+) {
+  const cached = cardLayouts.get(card);
+  if (cached && cached.font === fontFamily) return cached;
   const cw = Math.max(240, Math.round(card.width));
   const ch = Math.max(220, Math.round(card.height));
   const padX = 35;
@@ -608,7 +620,91 @@ export function computeCardHotspots(
     m.dLineH,
   );
 
-  return { cta, copy, inner, detailLinks: detailLayout.links };
+  const ctx = measureCtx ?? colorProbeCtx;
+  let title = card.name;
+  let summary = [card.summary];
+  if (ctx) {
+    ctx.font = `700 32px ${fontFamily}`;
+    title = wrapLines(ctx, card.name, cw - padX * 2, 1)[0] || card.name;
+    ctx.font = `400 17px ${fontFamily}`;
+    summary = wrapLines(ctx, card.summary, cw - padX * 2, 2);
+  }
+  const spots = { cta, copy, inner, detailLinks: detailLayout.links };
+  const layout = { font: fontFamily, spots, metrics: m, detail: detailLayout, title, summary };
+  if (ctx) cardLayouts.set(card, layout);
+  return layout;
+}
+
+export function computeCardHotspots(
+  card: ResourceCardLayout,
+  fontFamily?: string,
+  measureCtx?: CanvasRenderingContext2D | null,
+): CardHotspots {
+  return getCardLayout(card, fontFamily, measureCtx).spots;
+}
+
+const CARD_PREVIEW_SCALE = 0.6;
+
+/** 两种后端共用同一套失效条件。拖动进度只进着色器，不参与贴图版本。 */
+export function cardTextures<T extends { version: string }>(
+  state: Pick<ResourceRenderState, 'copiedCardId' | 'palette' | 'cardPreview' | 'cardBatch'>,
+  card: ResourceCardLayout,
+  raised: boolean,
+  dpr: number,
+  canvas: HTMLCanvasElement,
+  textures: Map<string, T>,
+  getImage: (url: string) => HTMLImageElement | null,
+  upload: (key: string, version: string, preview: boolean) => void,
+) {
+  const cover = getImage(card.coverUrl);
+  const images = (card.images ?? []).map(getImage);
+  const copied = card.id === state.copiedCardId;
+  const ready = [cover, ...images].map(img => img?.complete && img.naturalWidth ? 1 : 0).join('');
+  const shape = [Math.round(card.width), Math.round(card.height), raised, copied, ready].join('|');
+  const preview = state.cardPreview;
+
+  function ensure(palette: ResourcePalette, primary?: T): T {
+    const secondary = primary !== undefined;
+    const key = (secondary ? 'preview:' : 'card:') + card.id;
+    const scale = secondary ? CARD_PREVIEW_SCALE : clamp(dpr, 1.5, 2.25);
+    const content = [palette.themeKey, shape, palette.sansFont, palette.monoFont].join('|');
+    const version = content + '|' + scale;
+    if (textures.get(key)?.version !== version) {
+      // 悬停先显示原图，松手后只有配色、布局和内容都吻合才可沿用预览图。
+      if (state.cardBatch) {
+        const fallback = primary ?? textures.get('preview:' + card.id);
+        if (fallback && (primary || fallback.version === content + '|' + CARD_PREVIEW_SCALE)) {
+          if (state.cardBatch.uploaded) return fallback;
+          state.cardBatch.uploaded = true;
+        }
+      }
+      paintCardCanvas(canvas, card, palette, raised, scale, cover, copied, images);
+      upload(key, version, secondary);
+    }
+    return textures.get(key)!;
+  }
+
+  const base = ensure(preview?.base ?? state.palette);
+  const alternate = preview ? ensure(preview.alternate, base) : base;
+  return { base, alternate };
+}
+
+/** 保留视野两端各两张作滚动缓冲。筛选跳过的卡片也能及时释放。 */
+export function pruneCardTextures<T>(
+  textures: Map<string, T>,
+  visible: { card: ResourceCardLayout }[],
+  release: (texture: T) => void,
+) {
+  const keep = new Set<number>();
+  for (const { card } of visible) {
+    for (let id = card.id - 2; id <= card.id + 2; id++) keep.add(id);
+  }
+  for (const [key, record] of textures) {
+    if (!key.startsWith('card:') && !key.startsWith('preview:')) continue;
+    if (keep.has(Number(key.slice(key.indexOf(':') + 1)))) continue;
+    release(record);
+    textures.delete(key);
+  }
 }
 
 /** Paint Shopify-style large emerald/orange card matching 2D DOM card 1:1.
@@ -618,12 +714,11 @@ export function paintCardCanvas(
   card: ResourceCardLayout,
   pal: ResourcePalette,
   raised: boolean,
-  dpr: number,
+  scale: number,
   coverImg: HTMLImageElement | null,
   copied = false,
   contentImgs: (HTMLImageElement | null)[] = [],
 ) {
-  const scale = clamp(dpr, 1.5, 2.25);
   const cw = Math.max(240, Math.round(card.width));
   const ch = Math.max(220, Math.round(card.height));
   canvas.width = Math.round(cw * scale);
@@ -649,23 +744,21 @@ export function paintCardCanvas(
 
   const padX = 35;
   const topY = 32;
-  const spots = computeCardHotspots(card, pal.sansFont, ctx);
+  const { spots, metrics: m, detail: detailLayout, title, summary } = getCardLayout(card, pal.sansFont, ctx);
 
   // Title (no 收起 button; outer colored frame around the inner panel lowers the slab)
   ctx.font = `700 32px ${pal.sansFont}`;
   ctx.fillStyle = slabInk;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  const titleLines = wrapLines(ctx, card.name, cw - padX * 2, 1);
-  ctx.fillText(titleLines[0] || card.name, padX, topY);
+  ctx.fillText(title, padX, topY);
 
   let curY = topY + 44;
   ctx.font = `400 17px ${pal.sansFont}`;
   ctx.fillStyle = slabMuted;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  const sumLines = wrapLines(ctx, card.summary, cw - padX * 2, 2);
-  for (const line of sumLines) {
+  for (const line of summary) {
     ctx.fillText(line, padX, curY);
     curY += 26;
   }
@@ -752,26 +845,14 @@ export function paintCardCanvas(
     }
 
     const coverReady = !!(coverImg && coverImg.complete && coverImg.naturalWidth > 0);
-    const parsed = parseResourceDetail(card.detail || card.summary);
     const imgSlotCount = Math.min(4, Math.max(contentImgs.length, card.images?.length ?? 0));
     const hasContentImgs = imgSlotCount > 0;
-    const m = computeDetailStageMetrics(card, spots.inner, Boolean(card.coverUrl), hasContentImgs);
 
     if (coverImg && coverReady && m.coverRect) {
       drawCoverImage(ctx, coverImg, m.coverRect.x, m.coverRect.y, m.coverRect.w, m.coverRect.h, 8);
     }
 
     // Rich detail text with highlighted & underlined clickable links
-    const measure = makeDetailMeasurer(ctx, pal.sansFont);
-    const detailLayout = layoutRichDetailLines(
-      parsed.segments,
-      measure,
-      innerX + m.inPad,
-      m.bodyTop,
-      m.contentMaxW,
-      m.maxLines,
-      m.dLineH,
-    );
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     for (const line of detailLayout.lines) {

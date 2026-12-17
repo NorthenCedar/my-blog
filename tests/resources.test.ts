@@ -26,8 +26,11 @@ import {
   wireBezierPoint,
   wireFadeWeight,
   wireHandle,
+  type ResourceCardLayout,
 } from '../src/scripts/resources-curve';
-import { computeCardHotspots, extractGlyphOutlineSegments } from '../src/scripts/resources-scene-data';
+import {
+  cardTextures, computeCardHotspots, extractGlyphOutlineSegments, pruneCardTextures, readResourcePalette,
+} from '../src/scripts/resources-scene-data';
 import { FLOAT_SHAPES, MATH_FORMULAS, SidePropsController, getPolyhedronEdges } from '../src/scripts/resources-props';
 import { GAME_CONFIG, RunwayGameController, gradeForScore } from '../src/scripts/resources-game';
 
@@ -219,6 +222,48 @@ async function setupRunwayFixture() {
 }
 
 describe('资源页 /resources/ 曲面投影、3D 字效与交互', () => {
+  it('拖动只混合已上传的两端，预览用低分辨率，松手恢复高清并释放远处的卡片', () => {
+    const card = {
+      id: 7, width: 600, height: 480, name: 'Demo', summary: 'Summary',
+      href: '/', cta: '获取', tags: [], coverUrl: '', groupIdx: 0,
+    } as ResourceCardLayout;
+    const noop = () => {};
+    const ctx = {
+      scale: noop, beginPath: noop, moveTo: noop, lineTo: noop, quadraticCurveTo: noop,
+      closePath: noop, fill: noop, stroke: noop, fillText: noop, arc: noop,
+      measureText: (text: string) => ({ width: text.length * 10 }),
+    };
+    const canvas = { getContext: () => ctx } as unknown as HTMLCanvasElement;
+    const base = readResourcePalette({} as HTMLElement);
+    const alternate = { ...base, themeKey: 'other' };
+    const textures = new Map<string, { version: string }>();
+    const widths: number[] = [];
+    const frame = (weight: number | null, cardBatch?: { uploaded: boolean }) => cardTextures(
+      { copiedCardId: -1, cardBatch, palette: weight === null ? alternate : base,
+        cardPreview: weight === null ? null : { base, alternate, weight } },
+      card, false, 1.25, canvas, textures, () => null,
+      (key, version) => {
+        widths.push(canvas.width);
+        textures.set(key, { version });
+      },
+    );
+    const first = frame(0.1);
+    expect(first.base).not.toBe(first.alternate);
+    expect(frame(0.8).alternate).toBe(first.alternate);
+    expect(frame(0.3).base).toBe(first.base);
+    expect(widths).toEqual([900, 360]);
+    expect(frame(null, { uploaded: true }).base).toBe(first.alternate);
+    expect(widths).toEqual([900, 360]);
+    frame(null, { uploaded: false });
+    expect(widths).toEqual([900, 360, 900]);
+    const release = vi.fn();
+    pruneCardTextures(textures, [{ card }], release);
+    expect(release).not.toHaveBeenCalled();
+    pruneCardTextures(textures, [], release);
+    expect(release).toHaveBeenCalledTimes(2);
+    expect(textures.size).toBe(0);
+  });
+
   it('Shopify 弯曲跑道数学：t=0 齐平 2D，t=1 上弯透视收拢，逆投影与铰链旋转精确匹配', () => {
     const W = 1440;
     const H = 900;
