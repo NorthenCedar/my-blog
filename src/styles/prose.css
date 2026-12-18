@@ -407,6 +407,9 @@ html.pt-reveal .prose > :nth-child(n + 9) {
   background: var(--paper);
   gap: 2px;
 }
+.pcb-seg[hidden] {
+  display: none;
+}
 .pcb-seg-btn {
   min-block-size: 32px;
   padding: 0 var(--sp-3);

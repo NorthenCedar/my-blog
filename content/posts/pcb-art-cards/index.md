@@ -19,7 +19,7 @@ coverAlt: 《明日方舟》多萝西 90×60mm 白色阻焊黑色丝印局部沉
 <div class="pcb-photo-grid">
 <figure class="pcb-photo">
 
-![多萝西白油局部沉金 PCB 收藏卡正反面实物实拍，上方为正面 DOROTHY，下方为背面 Crime and Punishment](./dorothy-real-pair.jpg)
+![多萝西白油局部沉金 PCB 收藏卡正反面实物实拍，上方为背面 Crime and Punishment，下方为正面 DOROTHY](./dorothy-real-pair.jpg)
 
 <figcaption>正反面同框实拍：白油底色干净不发黄，细发丝与小号衬线字的黑丝印解析度相当扎实</figcaption>
 </figure>
@@ -69,19 +69,28 @@ coverAlt: 《明日方舟》多萝西 90×60mm 白色阻焊黑色丝印局部沉
 - **直接下单制板文件**：<a href="/downloads/pcb-cards/Taiga-01-Clean-Gerber.zip" download>下载 Taiga-01-Clean-Gerber.zip（587 KB，含双面图层无需镜像）</a>
 - **GitHub 仓库目录**（含 SVG 矢量预览与本地 `Preview.html`）：[Taiga/](https://github.com/NorthenCedar/pcb-art-cards/tree/main/Taiga)
 
-### 3. 《紫罗兰永恒花园》薇尔莉特 · Violet（捧信与白西装）
+### 3. 《紫罗兰永恒花园》薇尔莉特 · Violet（Fine 精细版 / Guard 开窗保护版）
 
-正面是 `C.H. POSTAL COMPANY` 邮戳、机械义手捧着金色火漆信件的 `VIOLET Evergarden`，背面采用白西装侧颜、发间花饰与大写斜体 `DEAREST / Yours, always` 版本。**目前这一款先放出平面设计稿预览，暂未导出 EPRO2 源工程和 Gerber 文件**，等后面做好 PCB 分层并核完生产稿，我会直接同步补进同一个 GitHub 仓库里。
+正面是 `C.H. POSTAL COMPANY` 邮戳、机械义手捧着金色火漆信件的 `VIOLET Evergarden`，背面采用白西装侧颜、发间花饰与大写斜体 `DEAREST / Yours, always` 版本。这一款的 PCB 工程和双面 Gerber 也已经全部画好并导出，预览图为 Gerber 回读的模拟沉金效果，同时准备了两个独立版本按需选用：
+
+- **Fine 精细版**：完整保留正反面四只眼睛的金色点缀，实测丝印到开窗最短距离约 `0.03 mm`（下单前记得核对生产稿是否裁切瞳孔与细线）；
+- **Guard 开窗保护版**：黑色丝印完全一致，将开窗与丝印间距收窄保护到 `≥ 0.155 mm`（正面虹膜金色略收小、背面眼睛取消露金），防止工厂削切丝印更省心。
+
+> **关于薇尔莉特眼睛的配色**：白油黑字沉金方案只有黑、白、金三种色阶，所以默认版把瞳孔做成了沉金点缀；**如果你想还原薇尔莉特标志性的蓝色眼睛，可以下载 `.epro2` 源工程后自行改成彩色丝印工艺！**
 
 <figure class="pcb-card">
 
-![《紫罗兰永恒花园》薇尔莉特捧信主题正面平面设计稿](./violet-front.png)
-![《紫罗兰永恒花园》薇尔莉特白西装 DEAREST 主题背面平面设计稿](./violet-back.png)
+![《紫罗兰永恒花园》薇尔莉特 Fine 精细版 PCB 收藏卡正面模拟沉金效果](./violet-front.png)
+![《紫罗兰永恒花园》薇尔莉特 Fine 精细版 PCB 收藏卡背面模拟沉金效果](./violet-back.png)
 
-<figcaption>《紫罗兰永恒花园》薇尔莉特 · 捧信与白西装（平面设计稿预览 · PCB 工程与 Gerber 制作中）</figcaption>
+<figcaption>《紫罗兰永恒花园》薇尔莉特 · Fine 精细版（90 × 60 mm · 1.6 mm · R2 圆角 · 白色阻焊 / 黑色丝印 / 局部沉金）</figcaption>
 </figure>
 
-- **GitHub 仓库目录**：[Violet/](https://github.com/NorthenCedar/pcb-art-cards/tree/main/Violet)
+- **Fine 精细版源工程**：<a href="/downloads/pcb-cards/Violet-01-Fine.epro2" download>下载 Violet-01-Fine.epro2（570 KB）</a>
+- **Fine 精细版制板文件**：<a href="/downloads/pcb-cards/Violet-01-Fine-Gerber.zip" download>下载 Violet-01-Fine-Gerber.zip（529 KB，含双面图层无需镜像）</a>
+- **Guard 开窗保护版源工程**：<a href="/downloads/pcb-cards/Violet-01-Guard.epro2" download>下载 Violet-01-Guard.epro2（569 KB）</a>
+- **Guard 开窗保护版制板文件**：<a href="/downloads/pcb-cards/Violet-01-Guard-Gerber.zip" download>下载 Violet-01-Guard-Gerber.zip（528 KB，含双面图层无需镜像）</a>
+- **GitHub 仓库目录**（含 SVG、`Preview.html` 及原稿与两版对照 `Compare.html`）：[Violet/](https://github.com/NorthenCedar/pcb-art-cards/tree/main/Violet)
 
 ## 三、嘉立创免费沉金券打样参数参考
 
@@ -97,7 +106,7 @@ coverAlt: 《明日方舟》多萝西 90×60mm 白色阻焊黑色丝印局部沉
 | 表面处理 | **沉金（ENIG）** | 勾选沉金即可抵扣每周免费沉金券 |
 | 客编位置 | **建议选「不加客编」或「指定位置」** | 避免工厂订单号印到人物正面（多萝西背面左下角留了小块空白） |
 
-> **打样前的小提醒**：多萝西精细版里有部分细丝印离沉金开窗比较近，两款板子也都包含不少精细线条，提交审核前记得在嘉立创的下单预览图里再核对一遍生产稿；模拟图里的金色只用来示意开窗位置，实际金属反光和色温以工厂沉金实物为准。
+> **打样前的小提醒**：多萝西精细版与薇尔莉特精细版都有部分细丝印离沉金开窗比较近，三款板子也都包含不少精细线条，提交审核前记得在嘉立创的下单预览图里再核对一遍生产稿（薇尔莉特若担心裁切可直接选用开窗保护版）；模拟图里的金色只用来示意开窗位置，实际金属反光和色温以工厂沉金实物为准。
 
 ## 四、开源地址与版权说明
 
