@@ -583,12 +583,19 @@ onPage(({ document, keep, addEventListener, IntersectionObserver }) => {
     live = false;
     disposeRail();
     disposeSearch?.();
+    disposePcb?.();
     motion?.dispose();
   };
   let disposeSearch: (() => void) | undefined;
+  let disposePcb: (() => void) | undefined;
   const searchBox = document.querySelector<HTMLElement>('[data-post-search]');
   const searchInput = searchBox?.querySelector<HTMLInputElement>('[data-post-search-input]');
   const proseEl = document.querySelector<HTMLElement>('.post-body .prose');
+  if (proseEl && proseEl.querySelector('.pcb-card, .pcb-photo')) {
+    void import('../scripts/pcb-card').then(({ initPcbCards }) => {
+      if (live) disposePcb = initPcbCards(proseEl);
+    }).catch(() => {});
+  }
   if (searchBox && searchInput && proseEl) {
     let booted = false;
     const bootSearch = () => {
