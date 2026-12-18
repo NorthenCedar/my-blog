@@ -220,7 +220,7 @@ groups:
         cta: 打开官网
         tags: [AI修图, 人像后期]
   - title: AI 工具与应用
-    note: AI 搜索、编程 Agent 模型切换、大模型客户端、手机端 Agent 与学术写作工具。
+    note: AI 搜索、AI 浏览器、编程 Agent 模型切换、大模型客户端、手机端 Agent 与学术写作工具。
     items:
       - name: Perplexity
         href: https://www.perplexity.ai/
@@ -258,6 +258,13 @@ groups:
         badge: AI 写论文
         cta: 打开网站
         tags: [论文写作, 科研, AI]
+      - name: Moli & Lexmount 云浏览器
+        href: https://browser.lexmount.com/settings/sessions
+        summary: 专为 AI Agent 打造的 Rust 轻量开源浏览器引擎，其官方云端控制台也可临时当作带海外代理的云浏览器应急。
+        detail: 由 Lexmount 团队出品的开源内核 + 云端浏览器组合：[Moli（GitHub 开源仓库）](https://github.com/lexmount/moli) 采用 Rust 编写，主打“结构优先、按需渲染”，默认不渲染像素因此体积极小、冷启动飞快，支持 CLI / CDP / WebDriver 并可直接输出 Markdown，很适合给 AI Agent 做网页抓取与自动化；配套的 [Lexmount 云浏览器控制台](https://browser.lexmount.com/settings/sessions) 能直接在网页里拉起海外云端 Chrome 会话，偶尔缺海外环境时也能临时当成带代理的云浏览器应急（例如注册部分有地区限制的海外服务）。注意免费版每月仅 10 小时云端时长与 30 MB 代理流量，更适合临时应急而非长期主力，也尽量不要在云端浏览器里输入主力敏感密码或银行卡信息。
+        badge: AI 浏览器 · 开源 / 云端
+        cta: 打开云浏览器
+        tags: [AI浏览器, 开源, 应急代理]
   - title: 动漫与小说
     note: 免费追番站点、高画质追番客户端、免费小说站，以及我私藏强推的全本 TXT 直链。
     items:
