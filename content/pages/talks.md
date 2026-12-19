@@ -15,6 +15,18 @@
 title: 说说
 intro: 短的、没成为文章的东西。碎碎念、随手拍的、看到的一句话，都放这儿。
 items:
+  - date: 2026-12-20
+    id: talk-875dd3f8-26e5-4fb3-8e8b-154c14d35c76
+    text: 又是一年冬，今年似乎比往年都要冷呢
+    images:
+      - src: file_00000000b8848209be200ffbb3d78a9d.jpg
+        alt: 对着雪人念准备好的情话
+      - src: retouch_2026121920175552.jpg
+        alt: snow on
+      - src: pic_20261219161501_0.png
+        alt: Merry Christmas
+      - src: pic_20261219175720_0.jpg
+        alt: 好想失忆再看一遍龙与虎啊
   - date: 2026-12-16
     id: talk-8f3f6235-b869-4dea-8289-6c11d0244c43
     text: 合肥这几年终于下一场大雪了，前几年都没怎么下雪，图片是我发给苏苏看，她自己给我了个惊喜拼在一起发过来了嘿嘿
