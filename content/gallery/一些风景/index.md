@@ -118,4 +118,18 @@ images:
     alt: 梦中明灯
   - src: ./067.jpg
     alt: 钢铁森林
+  - src: ./file_00000000b8848209be200ffbb3d78a9d.jpg
+    alt: 雪玫瑰
+  - src: ./retouch_2026121920175552.jpg
+    alt: snow on
+  - src: ./IMG_20261220_010349.jpg
+    alt: Merry Chrismas
+  - src: ./pic_20261219175720_0.jpg
+    alt: tiger!!
+cover: ./011.jpg
+presentation:
+  arrangement: right
+  transition: slide
+  stroke: arc
+  weight: bold
 ---
