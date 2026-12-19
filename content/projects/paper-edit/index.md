@@ -20,10 +20,8 @@ links:
     href: /posts/paper-edit/
   - label: 查看 GitHub 仓库
     href: https://github.com/NorthenCedar/paper-edit
-  - label: 下载免安装版 (.zip · 375 MB)
-    href: https://github.com/NorthenCedar/paper-edit/releases/latest/download/PaperEdit-v0.8.0-win64.zip
-  - label: 查看发布页 (v0.8.0)
-    href: https://github.com/NorthenCedar/paper-edit/releases/tag/v0.8.0
+  - label: 下载最新免安装版
+    href: https://github.com/NorthenCedar/paper-edit/releases/latest
 preview: {}
 ---
 
@@ -31,6 +29,6 @@ preview: {}
 
 - **原位改字与段落排版**：优先复用同页横排字形，缺字与 OCR 文字按轮廓估计匹配系统字体；支持段内跨行拖选、局部加粗/字色、智能排版与自动续页。
 - **扫描件 / 图中文字 / 转曲字**：内置离线 RapidOCR 与本地 LaMa 修复模型（`lama_fp32.onnx`），提供「智能修复 / AI 精细 / AI 笔画 / AI 整框」等模式与「按住看原稿」对比。
-- **全文查找替换（v0.8）**：`Ctrl+F` / `Ctrl+H` 同时搜普通文字、扫描件、嵌入图片与转曲字，替换前弹出前后对照预览，确认后在副本上整批提交为一次撤销。
+- **全文查找替换**：`Ctrl+F` / `Ctrl+H` 同时搜普通文字、扫描件、嵌入图片与转曲字，替换前弹出前后对照预览，确认后在副本上整批提交为一次撤销。
 - **表格、对象与页面管理**：单击改表格单元格、拖动内部分隔线、增删行列；支持拖动文本块与独立图片、缩略图拖拽排序/插页/合并与透明底插图。
 - **安全离线、解压即用**：`Ctrl+S` 始终另存副本并带本地异常自动恢复；GitHub Release 免安装压缩包已内置全部环境与修复模型，解压双击 `PaperEdit.exe` 即可上手（内置两页练习册，可直接点击体验）。

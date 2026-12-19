@@ -16,8 +16,7 @@ slug: paper-edit
 源码和免安装发行包都已经放到 GitHub 上了：
 
 - **GitHub 仓库**：[NorthenCedar/paper-edit](https://github.com/NorthenCedar/paper-edit)
-- **发布页（v0.8.0）**：[Releases / v0.8.0](https://github.com/NorthenCedar/paper-edit/releases/tag/v0.8.0)
-- **直接下载免安装版（`PaperEdit-v0.8.0-win64.zip`，约 375 MB）**：[下载桌面版](https://github.com/NorthenCedar/paper-edit/releases/latest/download/PaperEdit-v0.8.0-win64.zip)（已内置全部运行环境、RapidOCR 和本地修复模型 `lama_fp32.onnx`，解压后保持 `PaperEdit.exe` 和 `_internal` 在一起，双击即可直接用，无需装 Python、无需联网）
+- **下载最新免安装版**：[前往 Releases 下载最新版](https://github.com/NorthenCedar/paper-edit/releases/latest)（自动跳转至最新发布页，下载其中的 Windows 压缩包即可；已内置全部运行环境、RapidOCR 和本地修复模型 `lama_fp32.onnx`，解压后保持 `PaperEdit.exe` 和 `_internal` 在一起，双击即可直接用，无需装 Python、无需联网）
 
 ![纸上 PDF 编辑器桌面端主界面：左侧深色亚克力工具栏与页面缩略图，中间暖纸色工作区选中插画中的「湖畔漫步」文字，右侧同步显示识别与修复面板](./cover.jpg)
 
@@ -43,9 +42,9 @@ slug: paper-edit
 - 遇到渐变、风景插画或纸纹底图时，「AI 精细」会把长选区拆成重叠窗口（最多 3 次本地推理）并对边缘降权混合，尽量压住接缝痕迹；
 - 右侧还留了一个特别实用的 **「按住看原稿」** 按钮，改完按住就能立刻对比原图字迹和底色有没有违和感。
 
-### 3. 全文查找与替换（v0.8）：连扫描件和图片里的字一起搜
+### 3. 全文查找与替换：连扫描件和图片里的字一起搜
 
-这是 0.8 版最省时间的一项：`Ctrl+F` / `Ctrl+H` 默认同时检索**普通 PDF 文字、扫描件、嵌入图片、单独打开的图片以及转曲矢量轮廓字**。为了不误伤，内部做了几道保护：
+这是我日常最省时间的一项：`Ctrl+F` / `Ctrl+H` 默认同时检索**普通 PDF 文字、扫描件、嵌入图片、单独打开的图片以及转曲矢量轮廓字**。为了不误伤，内部做了几道保护：
 
 - **智能去重**：用 `outside_text()` 把普通文字占用的区域排除掉，同一行里改过一次的字不会再被 OCR 重复匹配到两次；
 - **按笔画间隙缩框**：`boundary()` 会贴着字符边缘找空白列，尽量不把相邻字的笔画生生切开；
@@ -87,6 +86,6 @@ slug: paper-edit
 | `Ctrl+PageUp` / `Ctrl+PageDown` | 上一页 / 下一页 |
 | `Ctrl+滚轮` | 缩放页面 |
 
-打包成免安装版时用 PyInstaller 打进了 `PaperEdit.exe` 与 `_internal` 目录。因为本地修复模型 `models/lama_fp32.onnx` 有约 198 MB，超过了 GitHub 源码仓库单文件 100 MB 的上限，所以**源码仓库里不含这个权重文件**，而 **v0.8.0 的 Release 压缩包里已经完整打进去了**——想直接用就下载 [PaperEdit-v0.8.0-win64.zip](https://github.com/NorthenCedar/paper-edit/releases/latest/download/PaperEdit-v0.8.0-win64.zip) 解压双击；想自己从源码跑或二次开发，按 [仓库 README](https://github.com/NorthenCedar/paper-edit) 配好 Python 3.12 环境，需要 AI 修复时从 Release 包里把 `_internal/models/lama_fp32.onnx` 拷进 `models/` 就行（不放模型也照样能改普通文字、表格、页面和用纯色/快速修补）。
+打包成免安装版时用 PyInstaller 打进了 `PaperEdit.exe` 与 `_internal` 目录。因为本地修复模型 `models/lama_fp32.onnx` 有约 198 MB，超过了 GitHub 源码仓库单文件 100 MB 的上限，所以**源码仓库里不含这个权重文件**，而 **Releases 发行压缩包里已经完整打进去了**——想直接用就前往 [GitHub Releases 最新版](https://github.com/NorthenCedar/paper-edit/releases/latest) 下载压缩包解压双击；想自己从源码跑或二次开发，按 [仓库 README](https://github.com/NorthenCedar/paper-edit) 配好 Python 3.12 环境，需要 AI 修复时从发行包里把 `_internal/models/lama_fp32.onnx` 拷进 `models/` 就行（不放模型也照样能改普通文字、表格、页面和用纯色/快速修补）。
 
 以后手边再有要临时改几个字、修张扫描件或调个表格的 PDF，直接拖进「纸上」在本地几秒钟搞定，既不用上传云端，也不用再跟各种收费弹窗较劲了。
