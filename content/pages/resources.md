@@ -186,6 +186,13 @@ groups:
         cta: 官网下载
         images: [/resources/covers/obsidian.webp]
         tags: [笔记, Markdown, 双向链接]
+      - name: 定位精灵 & 虚拟跑步（Android 模拟定位）
+        href: https://pub-3fbbf469ae374bcab05008f594ec09bd.r2.dev/apps/dingwei-jingling.apk
+        summary: 两款免 Root 的安卓模拟定位与路线跑步工具，配合手机开发者选项即可模拟 GPS 轨迹。
+        detail: 自用拿来模拟跑校园跑的两款安卓定位工具，点击上方主按钮直接下载「定位精灵」（24.0 MB），另一款也放了高速直链：[下载虚拟跑步 APK（15.0 MB）](https://pub-3fbbf469ae374bcab05008f594ec09bd.r2.dev/apps/xuni-paobu.apk)。使用前需先在手机「设置 → 关于手机」连续点击版本号开启**开发者选项**，再进入「开发者选项 → 选择模拟位置信息应用」，把对应软件设为模拟位置应用后即可生效（定位精灵侧重定点与自定义路径模拟，虚拟跑步更偏向配速和连续跑步轨迹，可按自己学校的软件情况挑一个顺手的用）。
+        badge: Android · 需开发者模式
+        cta: 下载定位精灵 APK
+        tags: [Android, 模拟定位, 校园跑]
   - title: 修图与摄影
     note: 桌面端与手机端常用调色、修图和视频剪辑工具。
     items:
@@ -382,10 +389,10 @@ groups:
     items:
       - name: 哔咔漫画（PicACG）
         href: https://pub-3fbbf469ae374bcab05008f594ec09bd.r2.dev/apps/picacg.apk
-        summary: 哔咔漫画 Android 手机版安装包直链，懂得都懂。
-        detail: 纯净标准 APK 安装包（8.58 MB，已核验不含任何个人账号数据），手机端下载安装即用。
-        badge: Android · APK
-        cta: 下载 APK
+        summary: 哔咔漫画 Android 引导旧版 APK 直链与官网入口，懂得都懂。
+        detail: 上方直链为纯净旧版存档引导包（8.58 MB，不含任何个人账号数据），方便没开网络代理时直接下载安装，装完后可按需在应用内更新；如果想直接获取官方最新版，可开启网络代理前往官网：[picacomic.com](https://www.picacomic.com/)。
+        badge: Android · 引导包 + 官网
+        cta: 下载引导 APK
         tags: [漫画, Android]
       - name: 禁漫天堂（JMComic）
         href: https://18comic.vip/
