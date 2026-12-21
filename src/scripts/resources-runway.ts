@@ -161,6 +161,7 @@ export function initResourcesRunway(doc: Document): () => void {
   let hoveredCardId = -1;
   let hoveredRailIdx = -1;
   let activeRailIdx = 0;
+  let pendingRailJump: { idx: number; dest: number; at: number; arrivedAt: number } | null = null;
   let lastPointerX = 0;
   let lastPointerY = 0;
   let railMetrics: { left: number; top: number; width: number; height: number; dotX: number; ys: number[]; hasRealRect: boolean } | null = null;
@@ -416,6 +417,45 @@ export function initResourcesRunway(doc: Document): () => void {
       runway.scrollHeight || 0,
     );
     return Math.max(0, docH - winH);
+  }
+
+  function computeGroupScrollTop(group: HTMLElement): number {
+    const groupTop = group.getBoundingClientRect().top + (win.scrollY || 0);
+    const bottom = getBottomScroll();
+    const limit = bottom > 0 ? bottom : maxScroll;
+    return clamp(groupTop - 160, 0, limit);
+  }
+
+  function clearPendingRailJump() {
+    pendingRailJump = null;
+  }
+
+  // 点击左侧分类跳转期间若因图片/字体加载触发布局增高，自动跟随最新位置补齐，避免落到前一个分组。
+  function retargetPendingRailJump() {
+    if (!pendingRailJump || !isDesktopStage()) {
+      pendingRailJump = null;
+      return;
+    }
+    const now = nowMs();
+    if (
+      now - pendingRailJump.at > 2200 ||
+      (pendingRailJump.arrivedAt > 0 && now - pendingRailJump.arrivedAt > 350)
+    ) {
+      pendingRailJump = null;
+      return;
+    }
+    const g = groups[pendingRailJump.idx];
+    if (!g || g.hidden) {
+      pendingRailJump = null;
+      return;
+    }
+    const nextDest = computeGroupScrollTop(g);
+    if (Math.abs(nextDest - pendingRailJump.dest) > 4) {
+      pendingRailJump.dest = nextDest;
+      pendingRailJump.at = now;
+      pendingRailJump.arrivedAt = 0;
+      win.scrollTo({ top: nextDest, behavior: reducedMotion() ? 'auto' : 'smooth' });
+    }
   }
 
   function syncLayoutCache() {
@@ -1623,6 +1663,7 @@ export function initResourcesRunway(doc: Document): () => void {
   }
 
   function applyFilter() {
+    clearPendingRailJump();
     const q = (searchInput?.value ?? '').trim().toLowerCase();
     let shown = 0;
     for (const card of cards) {
@@ -1994,6 +2035,7 @@ export function initResourcesRunway(doc: Document): () => void {
 
   function launchGame() {
     if (!isDesktopStage()) return;
+    clearPendingRailJump();
     setRaised(null);
     userForceFlat = false;
     userForce3D = true;
@@ -2062,12 +2104,18 @@ export function initResourcesRunway(doc: Document): () => void {
       const g = groups[i];
       if (!g || g.hidden) return;
       setRaised(null);
+      const behavior: ScrollBehavior = reducedMotion() ? 'auto' : 'smooth';
       if (isDesktopStage()) {
-        const groupTop = g.getBoundingClientRect().top + (win.scrollY || 0);
-        const dest = clamp(groupTop - 160, 0, maxScroll);
-        win.scrollTo({ top: dest, behavior: 'smooth' });
+        const dest = computeGroupScrollTop(g);
+        const now = nowMs();
+        pendingRailJump = { idx: i, dest, at: now, arrivedAt: 0 };
+        win.scrollTo({ top: dest, behavior });
+        if (Math.abs((win.scrollY || 0) - dest) <= 4) {
+          pendingRailJump.arrivedAt = now;
+        }
       } else {
-        g.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        clearPendingRailJump();
+        g.scrollIntoView({ behavior, block: 'start' });
       }
     });
   }
@@ -2092,12 +2140,28 @@ export function initResourcesRunway(doc: Document): () => void {
 
   listen(win, 'scroll', () => {
     const sy = win.scrollY || 0;
+    if (pendingRailJump) {
+      const now = nowMs();
+      if (Math.abs(sy - pendingRailJump.dest) <= 4) {
+        if (!pendingRailJump.arrivedAt) pendingRailJump.arrivedAt = now;
+        else if (now - pendingRailJump.arrivedAt > 350) pendingRailJump = null;
+      } else if (now - pendingRailJump.at > 2200) {
+        pendingRailJump = null;
+      }
+    }
     evaluateScrollIntent();
     if (userForce3D && sy >= SCROLL_TRIGGER_PX) userForce3D = false;
     requestFrame();
   }, { passive: true });
 
+  listen(win, 'touchstart', clearPendingRailJump, { passive: true });
+  listen(win, 'pointerdown', (event) => {
+    const target = event.target as Element | null;
+    if (!target?.closest?.('[data-res-rail]')) clearPendingRailJump();
+  }, { passive: true });
+
   listen(win, 'resize', () => {
+    clearPendingRailJump();
     syncStageMode();
     if (isDesktopStage()) {
       currentScroll = clamp(win.scrollY || 0, 0, maxScroll);
@@ -2109,6 +2173,9 @@ export function initResourcesRunway(doc: Document): () => void {
     const ke = event as KeyboardEvent;
     const active = doc.activeElement;
     const typing = !!active && active.matches('input, textarea, select, [contenteditable="true"]');
+    if (!typing && /^(?:ArrowUp|ArrowDown|PageUp|PageDown|Home|End| |Escape)$/.test(ke.key)) {
+      clearPendingRailJump();
+    }
     if (!typing && game.isPlayingOrFinished()) {
       if (game.onKeyDown(ke.key)) {
         ke.preventDefault();
@@ -2136,6 +2203,7 @@ export function initResourcesRunway(doc: Document): () => void {
   });
 
   listen(win, 'wheel', (event) => {
+    clearPendingRailJump();
     if (!game.isActive()) return;
     const we = event as WheelEvent;
     we.preventDefault();
@@ -2172,6 +2240,7 @@ export function initResourcesRunway(doc: Document): () => void {
     void doc.fonts.ready.then(() => {
       if (!live) return;
       syncLayoutCache();
+      retargetPendingRailJump();
       requestFrame();
     });
   }
@@ -2180,6 +2249,7 @@ export function initResourcesRunway(doc: Document): () => void {
     const ro = new win.ResizeObserver(() => {
       if (doc.documentElement.classList.contains('theme-previewing')) return;
       syncStageMode();
+      retargetPendingRailJump();
       if (isDesktopStage()) {
         currentScroll = clamp(win.scrollY || 0, 0, maxScroll);
         applyFrame(currentT, currentScroll);
@@ -2216,6 +2286,7 @@ export function initResourcesRunway(doc: Document): () => void {
         renderer = nextRenderer;
         stage.dataset.gpuBackend = renderer ? renderer.backend : '2d';
         syncLayoutCache();
+        retargetPendingRailJump();
         evaluateScrollIntent();
         applyFrame(currentT, currentScroll);
         if (currentT > 0 || animStart >= 0) requestFrame();
@@ -2234,6 +2305,7 @@ export function initResourcesRunway(doc: Document): () => void {
 
   return () => {
     live = false;
+    clearPendingRailJump();
     doc.body.style.removeProperty('--res-2d-vis');
     if (rafId) win.cancelAnimationFrame(rafId);
     if (copiedTimer) win.clearTimeout(copiedTimer);

@@ -1,4 +1,7 @@
 ---
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import sharp from 'sharp';
 import { getEntry } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import PageTitle from '../components/PageTitle.astro';
@@ -15,6 +18,55 @@ const coverSrc = (raw?: string) => {
   const s = typeof raw === 'string' ? raw.trim() : '';
   return s && !s.startsWith('writer-asset:') ? s : '';
 };
+
+const PUBLIC_ROOT = resolve(process.cwd(), 'public');
+const imageDimCache = new Map<string, { width: number; height: number } | null>();
+
+// 构建期读取 public/ 下配图的真实像素尺寸，给懒加载 <img> 提前占位，避免首次点击分类跳转时因图片撑高而落偏。
+async function resolvePublicImageDims(src: string): Promise<{ width: number; height: number } | null> {
+  if (!src.startsWith('/')) return null;
+  if (imageDimCache.has(src)) return imageDimCache.get(src)!;
+  const rel = src.replace(/^\/+/, '').split(/[?#]/)[0];
+  const abs = resolve(PUBLIC_ROOT, rel);
+  if (!abs.startsWith(PUBLIC_ROOT) || !existsSync(abs)) {
+    imageDimCache.set(src, null);
+    return null;
+  }
+  try {
+    const meta = await sharp(abs).metadata();
+    if (meta.width && meta.height) {
+      const swapped = meta.orientation != null && meta.orientation >= 5 && meta.orientation <= 8;
+      const dims = swapped
+        ? { width: meta.height, height: meta.width }
+        : { width: meta.width, height: meta.height };
+      imageDimCache.set(src, dims);
+      return dims;
+    }
+  } catch {
+    // 非位图或读取失败时跳过尺寸注入
+  }
+  imageDimCache.set(src, null);
+  return null;
+}
+
+const allLocalSrcs = new Set<string>();
+for (const g of groups) {
+  for (const it of g.items) {
+    const c = coverSrc(it.cover);
+    if (c.startsWith('/')) allLocalSrcs.add(c);
+    for (const s of it.images ?? []) {
+      const u = coverSrc(s);
+      if (u.startsWith('/')) allLocalSrcs.add(u);
+    }
+    const detailRaw = it.detail || it.summary;
+    for (const img of parseResourceDetail(detailRaw).inlineImages) {
+      const u = coverSrc(img.src);
+      if (u.startsWith('/')) allLocalSrcs.add(u);
+    }
+  }
+}
+await Promise.all([...allLocalSrcs].map((src) => resolvePublicImageDims(src)));
+const dimsOf = (src: string) => imageDimCache.get(src) ?? null;
 const isExternal = (href: string) => /^https?:/i.test(href);
 const hostOf = (href: string) => {
   try {
@@ -319,15 +371,20 @@ function computeCardLayout(
                               </p>
                               {contentImages.length > 0 && (
                                 <div class="res-stage-gallery" data-count={contentImages.length}>
-                                  {contentImages.map((img) => (
-                                    <img
-                                      class="res-stage-img"
-                                      src={img.src}
-                                      alt={img.alt}
-                                      loading="lazy"
-                                      decoding="async"
-                                    />
-                                  ))}
+                                  {contentImages.map((img) => {
+                                    const dims = dimsOf(img.src);
+                                    return (
+                                      <img
+                                        class="res-stage-img"
+                                        src={img.src}
+                                        alt={img.alt}
+                                        width={dims?.width}
+                                        height={dims?.height}
+                                        loading="lazy"
+                                        decoding="async"
+                                      />
+                                    );
+                                  })}
                                 </div>
                               )}
                               {it.tags && it.tags.length > 0 && (
@@ -338,7 +395,20 @@ function computeCardLayout(
                                 </div>
                               )}
                             </div>
-                            {thumb && <img class="res-cover" src={thumb} alt={it.name} loading="lazy" decoding="async" />}
+                            {thumb && (() => {
+                              const thumbDims = dimsOf(thumb);
+                              return (
+                                <img
+                                  class="res-cover"
+                                  src={thumb}
+                                  alt={it.name}
+                                  width={thumbDims?.width ?? 140}
+                                  height={thumbDims?.height ?? 105}
+                                  loading="lazy"
+                                  decoding="async"
+                                />
+                              );
+                            })()}
                           </div>
                         </div>
                       </div>

@@ -141,6 +141,8 @@ async function setupRunwayFixture() {
   const rafMap = new Map<number, FrameRequestCallback>();
   let scrollY = 0;
   let nowClock = 1000;
+  const scrollCalls: number[] = [];
+  const roCallbacks: (() => void)[] = [];
 
   Object.defineProperty(win, 'innerWidth', { value: 1280, configurable: true });
   Object.defineProperty(win, 'innerHeight', { value: 800, configurable: true });
@@ -154,6 +156,18 @@ async function setupRunwayFixture() {
     configurable: true,
   });
   (win as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  (win as any).ResizeObserver = class MockResizeObserver {
+    cb: () => void;
+    constructor(cb: () => void) {
+      this.cb = cb;
+      roCallbacks.push(cb);
+    }
+    observe() {}
+    disconnect() {
+      const idx = roCallbacks.indexOf(this.cb);
+      if (idx >= 0) roCallbacks.splice(idx, 1);
+    }
+  };
   (win as any).requestAnimationFrame = (cb: FrameRequestCallback) => {
     const id = ++rafSeq;
     rafMap.set(id, cb);
@@ -163,7 +177,9 @@ async function setupRunwayFixture() {
     rafMap.delete(id);
   };
   (win as any).scrollTo = (opts: ScrollToOptions | number) => {
-    scrollY = typeof opts === 'number' ? opts : (opts?.top ?? 0);
+    const next = typeof opts === 'number' ? opts : (opts?.top ?? 0);
+    scrollCalls.push(next);
+    scrollY = next;
   };
 
   const mockRect = (el: HTMLElement, left: number, docTop: number, width: number, height: number) => {
@@ -210,8 +226,17 @@ async function setupRunwayFixture() {
     doc,
     stage,
     track,
+    runway,
     cards,
     groups,
+    scrollCalls,
+    mockRect,
+    triggerResizeObserver() {
+      for (const cb of [...roCallbacks]) cb();
+    },
+    advanceClock(ms: number) {
+      nowClock += ms;
+    },
     setScroll(y: number) {
       scrollY = y;
       win.dispatchEvent(new win.Event('scroll'));
@@ -670,6 +695,31 @@ describe('资源页 /resources/ 曲面投影、3D 字效与交互', () => {
     expect(count.textContent).toBe('共 3 项');
   });
 
+  it('点击左侧分类跳转时若中途布局增高自动补齐落点，用户主动滚轮后立刻让出控制权', async () => {
+    const f = await setupRunwayFixture();
+    const railBtns = [...f.doc.querySelectorAll<HTMLButtonElement>('[data-rail-target]')];
+
+    // 首次点击第 2 个分组（初始 docTop = 1320），目标应落在 1320 - 160 = 1160
+    railBtns[1].click();
+    expect(f.win.scrollY).toBe(1160);
+
+    // 模拟滚过上方分组时图片/字体撑高页面：runway 增高到 3600，第 2 个分组下移到 2120
+    f.advanceClock(120);
+    Object.defineProperty(f.runway, 'scrollHeight', { value: 3600, configurable: true });
+    f.mockRect(f.groups[1], 60, 2120, 1160, 880);
+    f.triggerResizeObserver();
+    expect(f.win.scrollY).toBe(1960);
+
+    // 用户一旦主动触发滚轮，立刻取消跳转跟随；后续高度再变化也不抢滚动位置
+    f.win.dispatchEvent(new f.win.Event('wheel'));
+    f.setScroll(1800);
+    f.advanceClock(120);
+    Object.defineProperty(f.runway, 'scrollHeight', { value: 4200, configurable: true });
+    f.mockRect(f.groups[1], 60, 2600, 1160, 880);
+    f.triggerResizeObserver();
+    expect(f.win.scrollY).toBe(1800);
+  });
+
   it('两侧精简 3D 装饰（8 种可拖转大模型、少量翻滚方块、稀疏动态公式，无杂乱陈列小模型）与底部冲刺小游戏逻辑完备', () => {
     expect(FLOAT_SHAPES).toHaveLength(8);
     for (const shape of FLOAT_SHAPES) {
@@ -924,6 +974,14 @@ describe('资源页 /resources/ 曲面投影、3D 字效与交互', () => {
     expect(forgeIdx).toBeGreaterThan(-1);
     expect(resIdx).toBeGreaterThan(forgeIdx);
     expect(html).toContain('>Vault</span>');
+
+    // 所有卡片内嵌懒加载配图必须带真实 width/height 占位，防止首次点选靠下分类时因图片加载撑高页面而跳偏
+    const stageImgs = [...html.matchAll(/<img\b[^>]*class="res-stage-img"[^>]*>/g)].map((m) => m[0]);
+    expect(stageImgs.length).toBeGreaterThan(0);
+    for (const tag of stageImgs) {
+      expect(tag, `缺少 width 属性：${tag}`).toMatch(/\bwidth="\d+"/);
+      expect(tag, `缺少 height 属性：${tag}`).toMatch(/\bheight="\d+"/);
+    }
   });
 
   it('资源页星尘底纹素材存在于仓库且未被 .gitignore 误伤忽略', () => {
