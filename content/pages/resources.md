@@ -465,6 +465,14 @@ groups:
         cta: 生成诱饵
         images: [/resources/covers/canarytokens.webp]
         tags: [安全, 蜜罐, 黑科技]
+      - name: ADSB.lol（全球开源航班雷达）
+        href: https://adsb.lol/
+        summary: 社区驱动的开源免费实时航空追踪雷达，无广告不删减地查看全球正在飞行的航班。
+        detail: 依托世界各地无线电爱好者架设的 ADS-B 接收站汇总数据，打开 [globe.adsb.lol](https://globe.adsb.lol/) 就能在地图上实时追踪上空每一架飞机的呼号、机型、航线、海拔高度与飞行速度，支持按地区、机型和高度筛选；完全社区运维、不商业屏蔽特殊航班，拿来配合上面的 Broadcastify 听塔台空管非常过瘾。
+        badge: 开源雷达 · 实时航班
+        cta: 打开雷达
+        images: [/resources/covers/adsb-lol.webp]
+        tags: [航班雷达, 开源, 航空]
   - title: 免费领鸡蛋
     note: 免费域名、AI 免费额度、公益 API 中转站与开发者羊毛福利汇总，看到顺手的直接领。
     items:
@@ -518,6 +526,13 @@ groups:
         badge: 朋友作品 · 端到端加密
         cta: 打开聊天
         tags: [端到端加密, 聊天工具, 朋友作品]
+      - name: SimpleX Chat
+        href: https://simplex.chat/
+        summary: 首个完全没有任何用户标识符的开源端到端加密聊天工具，连随机账号 ID 都没有。
+        detail: 区别于需要手机号、邮箱或固定公钥 ID 的传统加密软件，SimpleX Chat 采用单向临时消息队列机制，服务器既不知道你是谁也不知道你在和谁聊；支持扫码或一次性邀请链接建联、阅后即焚、语音视频通话，也支持全平台客户端与自建中继服务器，是极致的隐私通信方案。
+        badge: 无账号 ID · 极致隐私
+        cta: 前往官网
+        tags: [端到端加密, 隐私聊天, 开源]
       - name: roadmap.sh（开发者学习路线图）
         href: https://roadmap.sh/
         summary: 全球高口碑的开源互动式技术学习路线图，覆盖前后端、AI、网络安全、C/Python 等方向。
