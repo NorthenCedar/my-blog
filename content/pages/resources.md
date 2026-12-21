@@ -435,6 +435,36 @@ groups:
         badge: AI 实时试衣
         cta: 去试穿
         tags: [AI试穿, 黑科技, 有趣]
+      - name: Broadcastify
+        href: https://www.broadcastify.com/
+        summary: 全球最大的实时公共安全、航空塔台、铁路与海事无线电音频直播平台。
+        detail: 免费在线收听世界各地数千路实时电台音频流，涵盖警务与消防调度、机场塔台空管（ATC）、铁路通信及海事频道。不用买实体扫描仪，打开网页就能听到大洋彼岸此刻正在发生的真实无线电通话，很有赛博沉浸感。
+        badge: 全球实时电台
+        cta: 打开收听
+        images: [/resources/covers/broadcastify.webp]
+        tags: [无线电, 实时音频, 空管]
+      - name: TinEye
+        href: https://tineye.com/
+        summary: 老牌反向图片搜索引擎，专门用来查一张图的原始出处、最早出现时间与更高清版本。
+        detail: 上传图片或直接粘贴图片链接就能全网反向检索，尤其擅长识别经过裁剪、调色、压缩或二次搬运的配图，支持按最早收录时间或最高分辨率排序。和上面的 Yandex 互补，找原图、查假图或溯源非常实用。
+        badge: 反向搜图
+        cta: 去搜原图
+        tags: [以图搜图, 溯源, 工具]
+      - name: urlscan.io
+        href: https://urlscan.io/
+        summary: 免费网页安全沙箱扫描器，不亲自点开可疑链接就能看网页截图、跳转链与外链请求。
+        detail: 把不放心的网址贴进去，它会用云端浏览器替你访问并生成完整体检报告——包含全页截图、完整重定向链路、DOM 结构、加载的资源与外联 IP/证书以及安全引擎判定，查钓鱼站、短链还原或分析网站技术栈都很好用。
+        badge: 网页沙箱 · 安全扫描
+        cta: 去扫描
+        tags: [网页沙箱, 安全检测, 网址分析]
+      - name: Canarytokens（金丝雀诱饵令牌）
+        href: https://canarytokens.org/generate
+        summary: Thinkst 开源免费的蜜罐诱饵生成器，有人点开你的陷阱链接或文件就会立刻告警。
+        detail: 支持一键生成追踪链接（Web bug）、二维码、伪装文档、DNS、AWS 密钥、MySQL 导出包乃至 MCP 配置等多种“金丝雀”诱饵，塞进简历、网盘、代码库或防盗文档里，一旦有人打开或触发就会把访问时间、来源 IP 与客户端信息第一时间发到你的邮箱或 Webhook。
+        badge: 免费蜜罐 · 触发告警
+        cta: 生成诱饵
+        images: [/resources/covers/canarytokens.webp]
+        tags: [安全, 蜜罐, 黑科技]
   - title: 免费领鸡蛋
     note: 免费域名、AI 免费额度、公益 API 中转站与开发者羊毛福利汇总，看到顺手的直接领。
     items:
