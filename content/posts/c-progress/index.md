@@ -1162,4 +1162,398 @@ int *f(void)
 
 - 它们不是c语言的成分，但是c语言程序离不开它们
 
+  - **结尾不要带分号！！！！！**
+
 - #define用来定义一个宏
+
+### #define
+
+- #define \<名字> \<值>
+
+- 结尾没有分号，因为不是C的语句
+
+- 名字必须是一个单词，值可以是各种东西
+
+- 在C语言的编译器开始编译之前，编译预处理程序（cpp）会把程序中的名字换成值
+
+  - 完全的文本替换，换成printf("hello, world")也行
+
+- gcc --save-temps   用于保留编译过程中产生的“临时中间文件”，不自动删掉，可以用来看编译过程中宏是怎么替换的、调试程序
+
+这样定义出来的东西我们叫做C语言的宏
+
+### 宏
+
+- 如果一个宏的值中有其他的宏的名字，也是会被替换的
+
+- 如果一个宏的值超过一行，最后一行之前的行末需要加\\
+
+- 宏的值后面出现的注释不会被当作宏的值的一部分
+
+#### 没有值的宏
+
+- #define \_DEBUG
+
+- 这类宏是用于条件编辑的，后面有其他的编译预处理指令来检查这个宏是否已经被定义过了（作为判断条件）
+
+#### 预定义的宏
+
+- `__LINE__`    当前所在行的行号;d
+
+- `__FILE__`    源代码文件的文件名;s
+
+- `__DATE__`    编译时候的日期;s
+
+- `__TIME__`    编译时候的时间;s
+
+- `__STDC__`    判断当前使用的是不是标准的C编译器;d （通常是1）
+
+  通常和 `#ifdef` 和 `#if` 一起用
+
+  ```c
+  #include <stdio.h>
+  
+  int main() {
+  #ifdef __STDC__
+      printf("这是一个标准的 C 编译器，版本宏值为: %d\n", __STDC__);
+  #else
+      printf("这不是一个标准的 C 编译器\n");
+  #endif
+      return 0;
+  }
+  ```
+
+### 条件编译指令
+
+- 条件编译是在**真正编译之前**，由预处理器根据条件决定哪些代码留下来参与编译、哪些代码直接删掉
+- 常见用途：调试开关、跨平台代码适配、临时屏蔽大段测试代码、防止头文件重复包含（头文件卫士）
+- 每个条件编译块都必须用 `#endif` 收尾，没写会直接报预处理错误
+
+#### `#ifdef` 与 `#ifndef`
+
+- `#ifdef 宏名`：只要这个宏被 `#define` 定义过（哪怕是上面说的「没有值的宏」），就编译中间的代码
+- `#ifndef 宏名`：和 `#ifdef` 相反，这个宏**没有**被定义过才编译
+- 可以搭配 `#else` 使用，用来写调试日志开关特别顺手
+
+```c
+#include <stdio.h>
+
+#define _DEBUG    // 正式发布时注释掉这一行，所有调试输出就会在编译期直接消失
+
+int main(void) {
+    int sum = 1 + 2;
+
+#ifdef _DEBUG
+    printf("[DEBUG] %s:%d sum = %d\n", __FILE__, __LINE__, sum);
+#else
+    printf("%d\n", sum);
+#endif
+
+#ifndef MAX_SIZE
+    #define MAX_SIZE 100    // 外部没定义时再给一个默认值
+#endif
+
+    return 0;
+}
+```
+
+#### `#if`、`#elif` 与 `defined`
+
+- `#ifdef` 只关心「有没有定义」，`#if` 则会计算后面**常量表达式**的值（非 0 为真，0 为假）
+- 注意：`#if` 后面只能放编译期常量或宏，**不能放普通的运行期变量**（因为预处理发生在编译之前，变量此时还不存在）
+- 多分支用 `#elif`（相当于 `else if`），如果需要同时判断多个宏是否定义，可以配合 `defined(宏名)` 运算符写 `&&`、`||`、`!`
+
+```c
+#include <stdio.h>
+
+#define LOG_LEVEL 2
+
+int main(void) {
+#if LOG_LEVEL >= 2
+    printf("详细日志模式\n");
+#elif LOG_LEVEL == 1
+    printf("精简日志模式\n");
+#else
+    printf("关闭日志\n");
+#endif
+
+    // 配合 defined() 做组合条件判断（常见于跨平台代码）
+#if defined(_WIN32) || defined(_WIN64)
+    printf("当前是 Windows 平台\n");
+#elif defined(__linux__)
+    printf("当前是 Linux 平台\n");
+#elif defined(__APPLE__)
+    printf("当前是 macOS 平台\n");
+#else
+    printf("其他平台\n");
+#endif
+
+    return 0;
+}
+```
+
+- 顺手技巧：想临时注释掉一大段代码，用 `#if 0 ... #endif` 比 `/* ... */` 好用得多——C 语言的 `/* */` 不能嵌套，代码里原本有注释就会报错，而 `#if 0` 可以随便嵌套，想恢复时把 `0` 改成 `1` 就行
+
+```c
+#if 0
+    /* 里面就算本来就带有块注释，也不会产生冲突 */
+    printf("这段代码完全不会参与编译\n");
+#endif
+```
+
+#### 头文件卫士（Include Guard）
+
+- 多文件项目里，同一个 `.h` 头文件经常会被多个文件间接 `#include` 多次；如果里面有 `struct` 定义或 `typedef`，被展开两次编译器就会报「重定义」错误
+- 解决办法就是用 `#ifndef` + `#define` + `#endif` 把整个头文件包起来，这套固定写法叫做**头文件卫士**（宏名一般按文件名全大写、点换成下划线，比如 `STUDENT_H`）
+
+```c
+// student.h
+#ifndef STUDENT_H       // 第 1 次包含时还没定义，进入分支；第 2 次包含时已定义，整段直接跳过
+#define STUDENT_H
+
+struct Student {
+    char name[32];
+    int score;
+};
+
+void print_student(const struct Student *s);
+
+#endif // STUDENT_H
+```
+
+- 现代写法里也常见在头文件第一行直接写 `#pragma once`，效果和头文件卫士一样，还不用操心宏名写重了；GCC、Clang、MSVC 这些主流编译器都支持，只是它不属于 C 语言官方标准，如果追求最大兼容性还是 `#ifndef` 卫士最稳妥
+
+#### 其他常配合使用的指令
+
+- `#undef 宏名`：取消前面已经定义过的宏；取消后 `#ifdef` 会判定为未定义，也常用来在同一文件里重新定义同名宏
+- `#error 报错信息`：预处理执行到这一行时直接终止编译并输出指定提示，适合拦住不支持的平台或漏配的宏
+- 命令行传宏：用 GCC / Clang 编译时可以直接写 `gcc -D_DEBUG main.c`（等价于代码开头写了 `#define _DEBUG 1`）或 `gcc -DLOG_LEVEL=2 main.c`，不用改源码就能切换条件编译分支
+
+```c
+#if !defined(_WIN32) && !defined(__linux__)
+    #error "当前仅支持 Windows 和 Linux 平台"
+#endif
+
+#define TEMP_VAL 10
+#undef TEMP_VAL         // 取消定义，后面就不再替换 TEMP_VAL 了
+```
+### 像函数的宏
+
+- #define cube(x) ((x)\*(x)\*(x))      这里的x是没有定义类型的
+
+  比如printf("%d\\n", cube(5)); 就相当于printf("%d\\n", ((5)\*(5)\*(5)));
+
+- 宏可以带参数
+
+### 错误定义的宏
+
+- #define RADTODEG(x) (x \* 57.29578)
+
+  #define RADTODEG(x) (x) \* 57.29578
+
+- 这两个错在哪？代入值进去看看，比如第一个代5+2，实际上是5+2\*57.29578，运算顺序完全反了；第二个代180/RADTODEG(1)，实际是180/(1) \* 57.29578，同样反了
+
+所以引出下面带参数的宏的原则
+
+### 带参数的宏的原则
+
+- 一切都要括号
+
+  - 整个值要括号
+
+  - 参数出现的每个地方都要括号
+
+- #define RADTODEG(x) ((x) \* 57.29578)
+
+### 带参数的宏
+
+- 可以带多个参数
+
+  - #define MIN(a,b) ((a)>(b)?(b):(a))
+
+- 也可以组合（嵌套）使用其他宏
+
+- 在大型程序的代码中使用非常普遍
+
+- 可以非常复杂，如“产生”函数。它的效率比函数要高，但是到处展开所以代码的大小比调用函数来的大，牺牲空间来换取效率
+
+  - 在#(把参数变成字符串)和##(去空格拼接)这两个运算符的帮助下（有兴趣自己去看资料）
+
+- 宏不做类型检查，部分宏会被inline函数替代(感兴趣自己去看资料)
+
+### inline（内联函数）
+
+- **为什么要有 `inline`**：普通函数调用有压栈、跳转、返回的开销；带参数的宏虽然靠文本展开消除了调用开销，但它有两大硬伤——**不做类型检查**，以及**参数可能被求值多次**（比如 `cube(i++)` 会展开成 `((i++)*(i++)*(i++))`，`i` 被莫名其妙加了三次）
+- **`inline` 的作用**：C99 引入的关键字，加在函数前面，意思是**建议编译器**在调用处直接把函数体代码展开，省去函数调用开销；同时它仍然是真正的 C 函数，既有完整的**参数类型检查**，参数也**只会求值一次**
+
+```c
+#include <stdio.h>
+
+#define CUBE_MACRO(x) ((x) * (x) * (x))
+
+static inline int cube_fn(int x) {
+    return x * x * x;
+}
+
+int main(void) {
+    int a = 2;
+    printf("macro: %d, a = %d\n", CUBE_MACRO(a++), a); // 展开成 ((a++)*(a++)*(a++))，行为未定义且 a 自增了 3 次
+
+    int b = 2;
+    printf("inline: %d, b = %d\n", cube_fn(b++), b);   // 先算出 b++ 为 2 再传入函数，结果固定是 8，b 只自增 1 次
+    return 0;
+}
+```
+
+- **使用 `inline` 的三个注意点**：
+  - **只是「建议」而不是强制**：如果函数体太长、包含复杂循环或递归，编译器可以直接忽略 `inline`，继续按普通函数调用；反过来开启 `-O2` 优化时，哪怕没写 `inline`，编译器也常会自动内联很短的函数
+  - **只适合短小、调用频繁的函数**：到处展开会让最终可执行文件体积变大（代码膨胀），和宏一样是用空间换时间
+  - **C 语言里最容易踩的坑——放头文件里优先写 `static inline`**：C99 中单独写 `inline` 的链接规则比较特殊，不开优化（`-O0`）时经常直接报 `undefined reference` 链接错误；把短小的内联函数放在 `.h` 头文件里给多个 `.c` 文件共用时，最稳的写法是写成 `static inline`（每个 `.c` 文件各自保留一份内部副本，既不报重定义也不会链接失败）
+
+### 其他编译预处理指令
+
+前面已经介绍过 `#define`、`#include` 和条件编译（`#ifdef` / `#if` / `#elif` / `#else` / `#endif` / `#undef`），实际写 C 项目时还会常碰到下面几类预处理指令：
+
+#### `#error` 与 `#warning`
+
+- `#error 提示信息`：预处理器执行到这一行会**立刻中断编译**并把后面的文字作为错误输出；它不是程序运行时的报错，而是用来在编译期提前拦住错误配置、不兼容的平台或过低的 C 标准版本
+- `#warning 提示信息`：和 `#error` 用法一样，但只输出编译警告、**不会中断编译**，常用来标记「某段代码还在测试」或「旧接口即将废弃」（GCC / Clang 长期支持，C23 起正式纳入标准）
+
+```c
+// 1. 强制要求至少使用 C11 标准编译
+#if !defined(__STDC_VERSION__) || __STDC_VERSION__ < 201112L
+    #error "本项目需要 C11 或更高版本的 C 编译器"
+#endif
+
+// 2. 检查外部宏配置是否合法
+#ifndef BUFFER_SIZE
+    #warning "未定义 BUFFER_SIZE，将使用默认值 256"
+    #define BUFFER_SIZE 256
+#elif BUFFER_SIZE <= 0
+    #error "BUFFER_SIZE 必须大于 0"
+#endif
+```
+
+#### `#pragma`（给编译器下达控制指令）
+
+- `#pragma` 用来向编译器传递一些 C 标准之外、但特定编译器支持的开关指令；如果某个编译器不认识某条 `#pragma`，会直接忽略它而不会报错
+- 实际最常用的三个：
+  - `#pragma once`：放在 `.h` 头文件第一行，防止头文件被重复包含（效果类似 `#ifndef` 头文件卫士）
+  - `#pragma pack(n)` / `#pragma pack()`：临时修改**结构体内存对齐**字节数——写网络协议包、串口帧或二进制文件头时非常常用，改完记得用 `#pragma pack()` 恢复默认对齐，免得影响后面的结构体
+  - 临时关闭某条编译器警告：GCC / Clang 用 `#pragma GCC diagnostic ignored "-W..."`，MSVC 用 `#pragma warning(disable: 4996)`（比如在 VS 里关掉 `scanf` 的不安全警告）
+
+```c
+#pragma pack(push, 1)   // 保存当前对齐设置，并临时改为按 1 字节紧凑对齐（不插填充字节）
+struct PacketHeader {
+    unsigned char type; // 1 字节
+    int length;         // 4 字节（紧凑排列，sizeof 为 5 而不是默认的 8）
+};
+#pragma pack(pop)       // 恢复之前的默认对齐方式
+```
+
+#### `#line`（修改当前行号与文件名）
+
+- 语法：`#line 行号` 或 `#line 行号 "文件名"`，执行后会把下一行的 `__LINE__` 和 `__FILE__` 改成指定值
+- 平时手写 C 代码几乎不用它，主要是**代码生成工具**（比如词法/语法分析器生成器 Flex、Bison）把模板翻译成 `.c` 文件时插入 `#line`，这样编译报错时能直接指出原始模板里的对应行号，而不是生成后的 `.c` 文件行号
+
+#### 顺手补全：宏里的 `#` 与 `##` 运算符
+
+呼应上面「带参数的宏」提到的两个预处理运算符，只能在 `#define` 宏定义里用：
+
+- `#参数`（**字符串化**）：把传进来的参数原样套上双引号变成字符串，用来写调试打印宏非常爽
+- `左##右`（**记号拼接**）：把左右两部分去掉空格拼成一个新的标识符（变量名或函数名）
+
+```c
+#include <stdio.h>
+
+#define PRINT_INT(expr) printf(#expr " = %d\n", (expr))
+#define MAKE_VAR(n)     item_##n
+
+int main(void) {
+    int a = 3, b = 4;
+    PRINT_INT(a + b);        // 展开为 printf("a + b" " = %d\n", (a + b));  输出: a + b = 7
+
+    int MAKE_VAR(1) = 100;   // 展开为 int item_1 = 100;
+    printf("%d\n", item_1);
+    return 0;
+}
+```
+## 大程序结构
+
+我们一直在做分而治之的事情
+
+- main()里的代码太长了适合分成几个函数
+
+- 一个源代码文件太长了适合分成几个文件
+
+- 两个独立的源代码文件不能编译形成可执行的程序
+
+### 项目
+
+- 在 Dev-C++ 这类传统 IDE 里，多文件需要先「新建项目」再把 `.c` 文件加进去，点编译时 IDE 会自动把项目里所有 `.c` 文件编译并链接在一起
+- **在 VS Code 里没有「新建项目」这个按钮**：把同一个程序用到的多个 `.c` / `.h` 文件放进**同一个文件夹**，用 VS Code「文件 → 打开文件夹（Open Folder）」，这个文件夹就是一个项目
+- **最常见的坑**：VS Code 装完 C/C++ 插件后，默认按右上角运行或默认构建任务只编译**当前打开的那一个 `.c` 文件**（`${file}`）；所以 `main.c` 调用了 `max.c` 里的函数时，直接点运行会报 `undefined reference to '...'`（链接错误，因为压根没把 `max.c` 编进去）
+- 在 VS Code 里把多个源文件编译链接起来，常见有三种做法：
+
+#### 1. 直接在集成终端用 `gcc`（最推荐，能看清「编译」和「链接」）
+
+按 `` Ctrl + ` `` 打开 VS Code 底部终端，直接把所有 `.c` 文件一起交给 `gcc`（注意：`.h` 头文件不用写进命令里，它会被 `#include` 自动展开）：
+
+```bash
+# 方式 A：一步编译并链接（推荐新手平时直接这样跑）
+gcc main.c max.c -o app.exe
+./app.exe
+
+# 文件多时也可以直接用通配符编当前目录全部 .c
+gcc *.c -o app.exe
+```
+
+部分 IDE 把「编译」和「构建」拆成两个按钮，在命令行里其实就是拆成两步：
+
+```bash
+# 第一步（编译）：加 -c 只编译单个源文件，生成目标文件 .o，不做链接
+gcc -c main.c -o main.o
+gcc -c max.c -o max.o
+
+# 第二步（构建 / 链接）：把所有 .o 目标文件链接成最终的可执行程序
+gcc main.o max.o -o app.exe
+```
+
+这样拆开的好处是：如果只改了 `max.c`，只要重新 `gcc -c max.c -o max.o` 再重新链接就行，不用把没改过的源文件全部重编一遍。
+
+#### 2. 修改 `.vscode/tasks.json`（保留一键构建与 `F5` 调试）
+
+如果还是想在 VS Code 里按快捷键 `Ctrl + Shift + B` 一键编译、或者按 `F5` 打断点调试多文件项目：
+
+- 顶部菜单点「终端 → 配置默认生成任务（Configure Default Build Task）」→ 选择 `C/C++: gcc.exe 生成活动文件`，VS Code 会在当前文件夹下自动生成 `.vscode/tasks.json`
+- 打开 `.vscode/tasks.json`，在 `args` 里把单文件参数 `"${file}"` 改成 `"${fileDirname}\\*.c"`（让 `gcc` 编译当前目录下的所有 `.c` 文件），把输出文件改成固定名字 `"${fileDirname}\\app.exe"`：
+
+```json
+{
+  "tasks": [
+    {
+      "type": "cppbuild",
+      "label": "C/C++: gcc.exe 生成多文件项目",
+      "command": "gcc",
+      "args": [
+        "-fdiagnostics-color=always",
+        "-g",
+        "${fileDirname}\\*.c",
+        "-o",
+        "${fileDirname}\\app.exe"
+      ]
+    }
+  ]
+}
+```
+
+- 如果要用 `F5` 断点调试，同步检查 `.vscode/launch.json` 里的 `"program"` 路径是否也指向 `"${fileDirname}\\app.exe"`，且 `"preLaunchTask"` 和上面 `tasks.json` 里的 `"label"` 名字一致
+- **注意**：一个多文件项目文件夹里**只能有一个 `main()` 函数**——平时练习题如果把好多道题的 `.c` 堆在同一个文件夹里（每个文件都有 `main`），用 `*.c` 就会报 `multiple definition of 'main'`，所以**每个多文件项目单独建一个子文件夹**最省心
+- 另外，如果你装了 Code Runner 插件，它默认也是只编译当前单文件，做多文件练习时不要点它的 Run Code，改用上面的终端命令或 `Ctrl + Shift + B`
+
+#### 3. 更大的项目：用 `Makefile` 或 `CMake`（了解即可）
+
+- 当项目文件变成几十上百个、还分了 `src/` 和 `include/` 子目录时，手动敲 `gcc` 或靠 `*.c` 就不够用了
+- 这时会在项目根目录写一个 `Makefile` 或 `CMakeLists.txt` 来描述「哪些文件需要编译、怎么链接」；在 VS Code 里装官方的 **CMake Tools** 插件后，就能像 Dev-C++ / Visual Studio 一样点按钮自动完成增量编译、链接和调试
+
+
