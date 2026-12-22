@@ -1,6 +1,7 @@
 ---
 title: c语言进阶
 date: 2026-11-21
+updated: 2026-12-22
 summary: 之前的c语言入门都会了看这篇c语言进阶
 tags: [教程, 个人, 备忘]
 draft: false

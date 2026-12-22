@@ -119,7 +119,7 @@ it('updated 的三种例外：手动值不覆盖、没变化不动、更晚的�
     expect(readPost(created).fields.updated).toBeUndefined();
   }finally{vi.useRealTimers();}
 });
-it('updated 只进不退：客户端滞后不会顶回去，没有该字段的文章也不被加上',()=>{
+it('updated 只进不退：客户端滞后不会顶回去；已发布旧文首次实质修改自动补齐，同日新文/草稿/手动清空不强加',()=>{
   vi.useFakeTimers();
   try{
     vi.setSystemTime(new Date('2026-10-27T04:00:00Z'));
@@ -127,9 +127,20 @@ it('updated 只进不退：客户端滞后不会顶回去，没有该字段的�
     const ahead=dated.replace('updated: 2026-10-25','updated: 2026-11-30'),stale=readPost(ahead);
     stale.body='又改一段\n';stale.fields.updated='2026-10-25';
     expect(readPost(write(ahead,stale)).fields.updated).toBe('2026-11-30');
-    // 可选字段：原文没有 updated 就不主动添加（加不加是排版选择）
+    // 已发布旧文（date: 2026-10-25 < 今天 2026-10-27）原本没有 updated，改动正文后自动补齐为今天
     const plain=dated.replace('updated: 2026-10-25\n',''),edit=readPost(plain);edit.body='改过的正文\n';
-    expect(readPost(write(plain,edit)).fields.updated).toBeUndefined();
+    expect(readPost(write(plain,edit)).fields.updated).toBe('2026-10-27');
+    // 没有实质变化直接保存，不补 updated
+    expect(readPost(write(plain,readPost(plain))).fields.updated).toBeUndefined();
+    // 发布当天（date === 今天）修改不补冗余 updated
+    const sameDay=plain.replace('date: 2026-10-25','date: 2026-10-27'),sameEdit=readPost(sameDay);sameEdit.body='当天改的\n';
+    expect(readPost(write(sameDay,sameEdit)).fields.updated).toBeUndefined();
+    // 草稿（原 draft: true）首次发布时不补 updated
+    const draftDoc=plain.replace('draft: false','draft: true'),draftEdit=readPost(draftDoc);draftEdit.body='草稿补全\n';
+    expect(readPost(write(draftDoc,draftEdit)).fields.updated).toBeUndefined();
+    // 原文已有 updated 而用户主动清空，不推进到今天
+    const cleared=readPost(dated);cleared.body='改过的正文\n';delete cleared.fields.updated;
+    expect(readPost(write(dated,cleared)).fields.updated).toBe('2026-10-25');
   }finally{vi.useRealTimers();}
 });
 it('说说正文含换行、引号、制表符与反斜杠时仍是无损的合法 YAML',()=>{

@@ -51,7 +51,8 @@ export function readTalks(text:string):{key:string;value:WriterValue;itemHash:st
 }
 // ── updated 自动推进（与桌面端 lib/content.py 的 sync_updated 同一套规则）──
 // `updated` 是手填字段，编辑正文的人不会记得同步它 ⇒ 文章改了、页面还印着旧的「更新于」。
-// 规则：原文没有该字段就不主动添加；手动清空就尊重；没有实质变化不动；
+// 规则：已发布旧文（非草稿且今天晚于 date）首次实质修改时自动补上 updated；
+//       原文已有 updated 而用户手动清空就尊重；没有实质变化不动；
 //       目标值 = max(今天, 当前值)，不晚于原文值就不写（「更新于」只进不退）。
 // ★ 不区分"手填"是有意的：编辑器可能还停在上一次推进之前的日期，把"提交值早于原文"
 //   当成手填，会把刚写好的日期顶回去（27→25→27 来回跳）。手填更晚的日期照样尊重。
@@ -66,10 +67,14 @@ function shapeOf(fields:Record<string,unknown>,body:string,updated:unknown){
 }
 function advanceUpdated(fields:Record<string,unknown>,body:string,original:WriterValue,today=shanghaiToday()){
   const before=String(original.fields.updated??'');let current=String(fields.updated??'');
-  if(!before||!current) return fields;
+  if(before&&!current) return fields;
+  if(!before&&!current){
+    const pubDate=String(fields.date??original.fields.date??'');
+    if(Boolean(original.fields.draft)||Boolean(fields.draft)||!pubDate||today<=pubDate) return fields;
+  }
   // 「更新于」只进不退：客户端可能还停在上一次推进之前的日期，把原文值写回去。
-  if(current<before){fields={...fields,updated:before};current=before;}
-  if(shapeOf(fields,body,current)===shapeOf(original.fields,original.body,before)) return fields;
+  if(before&&current<before){fields={...fields,updated:before};current=before;}
+  if(shapeOf(fields,body,current)===shapeOf(original.fields,original.body,current)) return fields;
   // 钳位保证 current >= before，所以目标值只会前进或不变 —— 不需要再判"小于原文就不动"。
   const target=current>today?current:today;
   return {...fields,updated:target};
