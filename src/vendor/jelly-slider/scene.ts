@@ -581,7 +581,9 @@ function renderBackground(
     const uvZ_orig = ((hitPosition.z + offsetZ + highlightHeight * 2) / highlightHeight) * 0.5;
 
     const centeredUV = d.vec2f(uvX_orig - 0.5, uvZ_orig - 0.5);
-    const finalUV = d.vec2f(centeredUV.x, 1 - (std.abs(centeredUV.y - 0.5) * 2) ** 2 * 0.3);
+    const yNorm = std.abs(centeredUV.y - 0.5) * 2;
+    const yNorm2 = yNorm * yNorm;
+    const finalUV = d.vec2f(centeredUV.x, 1 - yNorm2 * 0.3);
 
     const density = std.max(
       0,
@@ -591,11 +593,11 @@ function renderBackground(
     );
 
     const fadeX = std.smoothstep(0, -0.2, hitPosition.x - endCapX);
-    const fadeZ = 1 - (std.abs(centeredUV.y - 0.5) * 2) ** 3;
+    const fadeZ = 1 - yNorm2 * yNorm;
     const fadeStretch = std.saturate(1 - sliderStretch);
     const edgeFade = std.saturate(fadeX) * std.saturate(fadeZ) * fadeStretch;
 
-    highlights = (density ** 3 * edgeFade * 3 * (1 + lightDir.z)) / 1.5;
+    highlights = (density * density * density * edgeFade * 3 * (1 + lightDir.z)) / 1.5;
   }
 
   const originYBound = std.saturate(rayOrigin.y + 0.01);
@@ -776,19 +778,20 @@ function rayMarch(rayOrigin: d.v3f, rayDirection: d.v3f, uv: d.v2f) {
         const exitPos = p + refrDir * (SURF_DIST * 2);
 
         const env = rayMarchNoJelly(exitPos, refrDir, uv);
-        const progress = hitInfo.t;
+        const progress = std.saturate(hitInfo.t);
+        const progress2 = progress * progress;
         const jellyColor = layout.$.sceneParams.jellyColor;
 
         const scatterTint = jellyColor.rgb * 1.5;
         const density = d.f32(20);
         const absorb = (1 - jellyColor.rgb) * density;
 
-        const T = beerLambert(absorb * progress ** 2, 0.08);
+        const T = beerLambert(absorb * progress2, 0.08);
 
         const lightDir = layout.$.sceneParams.light.direction * -1;
 
         const forward = std.max(0, std.dot(lightDir, refrDir));
-        const scatter = scatterTint.mul(JELLY_SCATTER_STRENGTH * forward * progress ** 3);
+        const scatter = scatterTint.mul(JELLY_SCATTER_STRENGTH * forward * (progress2 * progress));
         /* ★ 2026-10-17 第四轮：**透射进来的背景**也要压（见下面的 slotShade）。
            胶囊的下半是"透过玻璃看到的地面"，地面等于纸色 ⇒ 那一片与背景同色、看不见。
            只压 `env*T`（透射），**不动 `scatter`**（果冻自己的橙色散射）——
@@ -835,7 +838,8 @@ const rayMarchFragmentFn = tgpu.fragmentFn({
   const tint = layout.$.sceneParams.groundTint.rgb;
   const tanhAtPaper = std.max(std.tanh(tint * 1.3), d.vec3f(0.02));
   const gain = tint / tanhAtPaper;
-  const graded = std.min(std.tanh(color.rgb * 1.3) * gain, d.vec3f(1.0));
+  const safeColor = std.clamp(color.rgb * 1.3, d.vec3f(0.0), d.vec3f(10.0));
+  const graded = std.min(std.tanh(safeColor) * gain, d.vec3f(1.0));
 
   /* ★★ 2026-10-17 第五轮（站主：「按钮背景把底纹无限符号挡住了…直接把按钮背景改透明，
      影子直接出现在关于页的背景上」）

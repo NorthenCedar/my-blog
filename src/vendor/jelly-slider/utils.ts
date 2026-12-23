@@ -3,8 +3,13 @@ import { BoxIntersection } from './dataTypes.ts';
 
 export const fresnelSchlick = (cosTheta: number, ior1: number, ior2: number) => {
   'use gpu';
-  const r0 = std.pow((ior1 - ior2) / (ior1 + ior2), 2.0);
-  return r0 + (1.0 - r0) * std.pow(1.0 - cosTheta, 5.0);
+  // WGSL / Metal 中 pow(负数, y) 为未定义行为：ior1=1, ior2=1.42 时底数为负，
+  // macOS Metal 下算成 NaN 并经 min(tanh(NaN), 1.0) 把整条果冻涂成纯白；改为连乘。
+  const ratio = (ior1 - ior2) / (ior1 + ior2);
+  const r0 = ratio * ratio;
+  const omc = std.saturate(1.0 - cosTheta);
+  const omc2 = omc * omc;
+  return r0 + (1.0 - r0) * (omc2 * omc2 * omc);
 };
 
 export const beerLambert = (sigma: d.v3f, dist: number) => {

@@ -89,7 +89,8 @@ vec3 rl_curve(float t) {
 }
 float rl_easeOutBack(float x) {
     float c1 = 1.70158, c3 = c1 + 1.0;
-    return 1.0 + c3 * pow(x - 1.0, 3.0) + c1 * pow(x - 1.0, 2.0);
+    float u = x - 1.0;
+    return 1.0 + c3 * u * u * u + c1 * u * u;
 }
 
 /* 把一片鳍从「单位盒」搬到 Gerono 曲线上，并算好它的三个轴。 */
@@ -141,7 +142,8 @@ void rl_finTransform(in vec3 lp, in vec3 nrm, out vec3 worldPos, out vec3 worldN
     float along = fract(t / 6.2831853 - 0.25);
     float window = 0.085;
     float local = clamp((uAssemble * (1.0 + window) - along) / window, 0.0, 1.0);
-    float settle = 1.0 - pow(1.0 - local, 3.0);
+    float inv = 1.0 - local;
+    float settle = 1.0 - inv * inv * inv;
     float grow = local > 0.0 ? rl_easeOutBack(local) : 0.0;
     float swing = (1.0 - settle) * 1.1;
 

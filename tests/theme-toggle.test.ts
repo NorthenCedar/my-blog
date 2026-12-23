@@ -867,4 +867,17 @@ describe('软条开页即拖与跨端指针接管（2026-11-22）', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('着色器不向 pow() 传负数底数（防止 macOS Metal 下果冻软条算成 NaN 变纯白）', () => {
+    const utilsSrc = readFileSync(
+      fileURLToPath(new URL('../src/vendor/jelly-slider/utils.ts', import.meta.url)),
+      'utf8',
+    );
+    const finSrc = readFileSync(
+      fileURLToPath(new URL('../src/scripts/fin-shaders.ts', import.meta.url)),
+      'utf8',
+    );
+    expect(utilsSrc, 'fresnelSchlick 禁止用 std.pow 计算可能为负的 (ior1 - ior2)/(ior1 + ior2)').not.toContain('std.pow');
+    expect(finSrc, 'rl_easeOutBack 禁止用 pow(x - 1.0, ...) 传负数底数').not.toMatch(/pow\s*\(\s*x\s*-\s*1\.0/);
+  });
 });
