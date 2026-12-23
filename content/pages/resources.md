@@ -193,6 +193,14 @@ groups:
         badge: Android · 需开发者模式
         cta: 下载定位精灵 APK
         tags: [Android, 模拟定位, 校园跑]
+      - name: Reims-Go
+        href: https://github.com/Nwflower/Reims-Go
+        summary: 在 x86 Windows 上开箱即用的 GPU 加速 macOS 虚拟机启动器，下载镜像、建机与日常使用一站搞定。
+        detail: 基于 [reims-vgpu](https://github.com/steelbrain/reims-vgpu) 打造的开源 Windows 桌面客户端，把 macOS 的 Metal 图形经 Vulkan 转发给宿主独显执行，告别传统虚拟机无显卡加速的卡顿体验。安装运行时、直接从 Apple 官方拉取 macOS 镜像、创建与启动虚拟机都在一个窗口内完成，无需手敲命令；支持剪贴板互通、共享文件夹、文件拖拽、中文输入法以及 SSH 与 VS Code 远程连接（目前主要在 NVIDIA RTX 显卡与 macOS Tahoe 26 上测试，持续迭代中）。快速上手与说明见 [官网文档（reims.dev）](https://reims.dev/)，安装包可直接前往 [GitHub Releases](https://github.com/Nwflower/Reims-Go/releases/latest) 获取。
+        badge: Windows · 开源
+        cta: 前往仓库
+        images: [/resources/covers/reims-go.webp]
+        tags: [macOS虚拟机, GPU加速, 开源]
   - title: 修图与摄影
     note: 桌面端与手机端常用调色、修图和视频剪辑工具。
     items:
