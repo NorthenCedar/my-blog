@@ -45,25 +45,11 @@ export function createMusicDock(root:HTMLElement,onMove:()=>void) {
   };
   const coversControl = (el: HTMLElement, anchor: DOMRect) => {
     if (!el.isConnected) return false;
-    if (el.closest('.post-rail .toc, [data-post-toc-dock]')) return false;
     const rect = el.getBoundingClientRect();
     if (!rect.width || !rect.height) return false;
-    let left = rect.left, top = rect.top, right = rect.right, bottom = rect.bottom;
-    for (let parent = el.parentElement; parent && parent !== doc.body; parent = parent.parentElement) {
-      const ps = win.getComputedStyle(parent);
-      if (/(auto|scroll|hidden|clip)/.test(`${ps.overflow} ${ps.overflowX} ${ps.overflowY}`)) {
-        const pr = parent.getBoundingClientRect();
-        left = Math.max(left, pr.left);
-        top = Math.max(top, pr.top);
-        right = Math.min(right, pr.right);
-        bottom = Math.min(bottom, pr.bottom);
-        if (left >= right || top >= bottom) return false;
-      }
-    }
-    const visWidth = right - left, visHeight = bottom - top;
-    const width = Math.min(anchor.right, right) - Math.max(anchor.left, left);
-    const height = Math.min(anchor.bottom, bottom) - Math.max(anchor.top, top);
-    if (width <= 0 || height <= 0 || width * height < visWidth * visHeight * .5) return false;
+    const width = Math.min(anchor.right, rect.right) - Math.max(anchor.left, rect.left);
+    const height = Math.min(anchor.bottom, rect.bottom) - Math.max(anchor.top, rect.top);
+    if (width <= 0 || height <= 0 || width * height < rect.width * rect.height * .5) return false;
 
     if (el.closest('[inert],:disabled,[aria-disabled="true"],[aria-hidden="true"]')) return false;
     // 全屏手势面不当成独立按钮。
@@ -134,7 +120,7 @@ export function createMusicDock(root:HTMLElement,onMove:()=>void) {
     observer.disconnect();
     observer.observe(doc.body,{subtree:true,childList:true,attributeFilter:['class','hidden','open','inert','disabled','aria-disabled','aria-hidden','role','href','style']});
     observer.observe(doc.documentElement,{attributes:true,attributeFilter:['class']});
-    elements = [...doc.querySelectorAll<HTMLElement>(controls)].filter(el => el !== fallback && !root.contains(el));
+    elements = [...doc.querySelectorAll<HTMLElement>(controls)].filter(el => el !== fallback && !root.contains(el) && !el.closest('[data-post-toc-dock]'));
     fixed = [...doc.querySelectorAll<HTMLElement>(fixedSelector)].filter(el => el !== fallback && !root.contains(el));
     intersection?.disconnect();
     elements.forEach(el => intersection?.observe(el));

@@ -1,11 +1,29 @@
 import { getMotion, primeMotion, type MotionEngine } from './motion-loader';
 
+export interface MorphSelectors {
+  panel: string;
+  content: string;
+  bar: string;
+  sheet: string;
+}
+
+const DEFAULT_SELECTORS: MorphSelectors = {
+  panel: '#music-panel',
+  content: '[data-music-content]',
+  bar: '.music-bar',
+  sheet: '[data-music-morph]',
+};
+
 /** 空玻璃壳承担拉伸，真实面板中的文字和控件不参与缩放。 */
-export function createPlayerMorph(root: HTMLElement, engine: () => MotionEngine | null = getMotion) {
-  const panel = root.querySelector<HTMLElement>('#music-panel')!;
-  const content = panel.querySelector<HTMLElement>('[data-music-content]')!;
-  const bar = root.querySelector<HTMLElement>('.music-bar')!;
-  const sheet = root.querySelector<HTMLElement>('[data-music-morph]')!;
+export function createPlayerMorph(
+  root: HTMLElement,
+  engine: () => MotionEngine | null = getMotion,
+  selectors: MorphSelectors = DEFAULT_SELECTORS,
+) {
+  const panel = root.querySelector<HTMLElement>(selectors.panel)!;
+  const content = panel.querySelector<HTMLElement>(selectors.content)!;
+  const bar = root.querySelector<HTMLElement>(selectors.bar)!;
+  const sheet = root.querySelector<HTMLElement>(selectors.sheet)!;
   const media = window.matchMedia('(prefers-reduced-motion: reduce)');
   const unprime = primeMotion(root);
   let desired = !panel.hidden, version = 0, disposed = false;

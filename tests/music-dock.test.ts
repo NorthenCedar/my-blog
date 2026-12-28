@@ -22,9 +22,9 @@ describe('横条固定停靠',()=>{
     expect(p.left+280).toBe(370);expect(p.top+60).toBe(798);
     expect(chooseMusicDock(320,100,size,[{left:0,top:30,width:320,height:70}])).toBeNull();
   });
-  it('避让计算按滚动裁切祖先过滤不可见列表项，且豁免文章目录与悬浮目录',()=>{
+  it('保持原有避让逻辑不变，仅排除左下角悬浮目录自身',()=>{
     const src = readFileSync('src/scripts/music-dock.ts', 'utf8');
-    expect(src).toContain(".post-rail .toc, [data-post-toc-dock]");
-    expect(src).toMatch(/\(auto\|scroll\|hidden\|clip\)/);
+    expect(src).toContain("!el.closest('[data-post-toc-dock]')");
+    expect(src).not.toContain('.post-rail .toc');
   });
 });

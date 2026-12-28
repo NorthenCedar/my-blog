@@ -56,6 +56,8 @@ while (headings.some((h) => h.id === panelId)) panelId += '-panel';
     )}
   </div>
 
+  {hasToc && <div class="ptd-morph music-glass" data-ptd-morph hidden aria-hidden="true"></div>}
+
   {hasToc && (
     <section
       id={panelId}
@@ -64,7 +66,7 @@ while (headings.some((h) => h.id === panelId)) panelId += '-panel';
       hidden
       aria-label="本文目录与快捷操作"
     >
-      <div class="ptd-panel-content">
+      <div class="ptd-panel-content" data-ptd-content>
         <div class="ptd-heading">
           <span class="ptd-emblem liquid-glass liquid-glass--round" aria-hidden="true">
             <svg viewBox="0 0 24 24" focusable="false">
@@ -132,8 +134,17 @@ while (headings.some((h) => h.id === panelId)) panelId += '-panel';
     pointer-events: none !important;
   }
   .ptd-panel[hidden],
+  .ptd-morph[hidden],
   .ptd-foot-act[hidden] {
     display: none;
+  }
+  .ptd-morph {
+    position: absolute;
+    z-index: 2;
+    pointer-events: none;
+    border-radius: var(--morph-rx, 28px) / var(--morph-ry, 28px);
+    will-change: transform;
+    transform-origin: 0 0;
   }
   .ptd svg {
     width: 20px;
@@ -168,6 +179,9 @@ while (headings.some((h) => h.id === panelId)) panelId += '-panel';
   }
   .ptd[data-dock-hidden] .ptd-bar * {
     pointer-events: none;
+  }
+  .ptd[data-dock-hidden] .ptd-morph {
+    visibility: hidden !important;
   }
   .ptd[data-over-footer] .ptd-bar {
     color: var(--ptd-surface-ink, var(--footer-value));
@@ -255,15 +269,12 @@ while (headings.some((h) => h.id === panelId)) panelId += '-panel';
     border-radius: 28px;
     transform-origin: var(--sp-6) bottom;
   }
-  /* 玻璃层本体不做 opacity/transform 动画，避免子伪元素 ::before 的 backdrop-filter 丢失页面背景采样（与 player-morph.ts 一致）。 */
+  /* 玻璃层本体不做 opacity/transform 动画，由独立空玻璃壳 .ptd-morph 复用音乐播放器形变曲线。 */
   .ptd-panel-content {
     display: flex;
     flex-direction: column;
     flex: 1;
     min-height: 0;
-  }
-  .ptd-panel:not([hidden]) .ptd-panel-content {
-    animation: ptd-content-in .16s ease-out;
   }
   .ptd-heading {
     display: flex;
@@ -428,15 +439,6 @@ while (headings.some((h) => h.id === panelId)) panelId += '-panel';
       color: var(--music-glass-accent);
     }
   }
-  @keyframes ptd-content-in {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
-  }
-
   /* 极窄屏收缩为 52x52 圆形胶囊，确保与右侧 224px 音乐条永不重叠。 */
   @media (max-width: 367px) {
     .ptd {
@@ -470,9 +472,7 @@ while (headings.some((h) => h.id === panelId)) panelId += '-panel';
     .ptd-trigger,
     .ptd-close,
     .ptd-item,
-    .ptd-foot-act,
-    .ptd-panel:not([hidden]) .ptd-panel-content {
-      animation: none;
+    .ptd-foot-act {
       transition: none;
     }
   }
