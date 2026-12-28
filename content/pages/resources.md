@@ -48,6 +48,13 @@ groups:
         cta: 前往官网
         images: [/resources/covers/urnetwork.webp]
         tags: [代理, 隐私网络, 开源]
+      - name: IP Info 网页代理（Shifter）
+        href: https://ip-info.com/web-proxy
+        summary: 免安装、基于住宅代理 IP 的免费在线网页代理，支持 54 个国家地区切换，打开浏览器即可应急访问。
+        detail: 由住宅代理服务商 Shifter 驱动的免费在线网页代理，无需下载客户端或配置节点，在网页里选好国家地区、粘贴目标网址并完成验证即可直接浏览。相比传统走机房服务器的免费网页代理，它背后连接的是所选地区的住宅代理 IP（覆盖美、日、新、英、德等 54 个国家/地区），不易被常规机房风控直接拦截；每日提供 30 分钟 / 100 MiB 免费额度，适合临时查跨区页面、测试不同地区访问效果或轻度应急。注意这是公共网页中转代理，切勿在里面登录主力敏感账号或输入银行卡信息。
+        badge: 网页代理 · 住宅 IP
+        cta: 打开代理
+        tags: [网页代理, 住宅IP, 免安装]
       - name: v2rayN
         href: https://github.com/2dust/v2rayN/releases
         summary: 经典老牌桌面端代理客户端，兼容 Xray / sing-box 等多协议，需自备节点。
