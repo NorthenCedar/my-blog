@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import {describe,expect,it} from 'vitest';
 import {chooseMusicDock} from '../src/scripts/music-dock';
 const overlap=(a:any,b:any)=>a.left<b.left+b.width&&a.left+a.width>b.left&&a.top<b.top+b.height&&a.top+a.height>b.top;
@@ -20,5 +21,10 @@ describe('横条固定停靠',()=>{
     const p=chooseMusicDock(390,844,size,[],{left:0,right:8,top:20,bottom:34})!;
     expect(p.left+280).toBe(370);expect(p.top+60).toBe(798);
     expect(chooseMusicDock(320,100,size,[{left:0,top:30,width:320,height:70}])).toBeNull();
+  });
+  it('避让计算按滚动裁切祖先过滤不可见列表项，且豁免文章目录与悬浮目录',()=>{
+    const src = readFileSync('src/scripts/music-dock.ts', 'utf8');
+    expect(src).toContain(".post-rail .toc, [data-post-toc-dock]");
+    expect(src).toMatch(/\(auto\|scroll\|hidden\|clip\)/);
   });
 });

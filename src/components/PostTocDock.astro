@@ -66,7 +66,7 @@ while (headings.some((h) => h.id === panelId)) panelId += '-panel';
     >
       <div class="ptd-panel-content">
         <div class="ptd-heading">
-          <span class="ptd-emblem" aria-hidden="true">
+          <span class="ptd-emblem liquid-glass liquid-glass--round" aria-hidden="true">
             <svg viewBox="0 0 24 24" focusable="false">
               <path d="M9 6h10M9 12h10M9 18h7" />
               <circle cx="5" cy="6" r="1.2" fill="currentColor" stroke="none" />
@@ -255,14 +255,15 @@ while (headings.some((h) => h.id === panelId)) panelId += '-panel';
     border-radius: 28px;
     transform-origin: var(--sp-6) bottom;
   }
-  .ptd-panel:not([hidden]) {
-    animation: ptd-open .22s var(--ease-glass, ease-out) both;
-  }
+  /* 玻璃层本体不做 opacity/transform 动画，避免子伪元素 ::before 的 backdrop-filter 丢失页面背景采样（与 player-morph.ts 一致）。 */
   .ptd-panel-content {
     display: flex;
     flex-direction: column;
     flex: 1;
     min-height: 0;
+  }
+  .ptd-panel:not([hidden]) .ptd-panel-content {
+    animation: ptd-content-in .16s ease-out;
   }
   .ptd-heading {
     display: flex;
@@ -276,9 +277,6 @@ while (headings.some((h) => h.id === panelId)) panelId += '-panel';
     flex-shrink: 0;
     width: 40px;
     height: 40px;
-    background: var(--music-glass-control);
-    border-radius: 14px;
-    box-shadow: inset 0 1px 1px var(--music-glass-glint);
     color: var(--music-glass-accent);
   }
   .ptd-heading-copy {
@@ -323,10 +321,13 @@ while (headings.some((h) => h.id === panelId)) panelId += '-panel';
     max-height: min(44svh, 300px);
     overflow-y: auto;
     overscroll-behavior: contain;
-    scrollbar-width: thin;
+    scrollbar-width: none;
     margin: var(--sp-3) calc(-1 * var(--sp-1));
     padding: var(--sp-1);
     flex: 1 1 auto;
+  }
+  .ptd-list::-webkit-scrollbar {
+    display: none;
   }
   .ptd-list li + li {
     margin-top: 2px;
@@ -427,14 +428,12 @@ while (headings.some((h) => h.id === panelId)) panelId += '-panel';
       color: var(--music-glass-accent);
     }
   }
-  @keyframes ptd-open {
+  @keyframes ptd-content-in {
     from {
       opacity: 0;
-      transform: translateY(8px) scale(.97);
     }
     to {
       opacity: 1;
-      transform: none;
     }
   }
 
@@ -472,7 +471,7 @@ while (headings.some((h) => h.id === panelId)) panelId += '-panel';
     .ptd-close,
     .ptd-item,
     .ptd-foot-act,
-    .ptd-panel:not([hidden]) {
+    .ptd-panel:not([hidden]) .ptd-panel-content {
       animation: none;
       transition: none;
     }

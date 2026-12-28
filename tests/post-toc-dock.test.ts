@@ -340,12 +340,13 @@ describe('移动端文章悬浮目录抽屉', () => {
     noClip.controller.dispose();
   });
 
-  it('组件样式复用音乐播放器液态玻璃类且不含字面量色值与 innerHTML', () => {
+  it('组件样式复用音乐播放器液态玻璃类、不给玻璃面板本体加动画且不含字面量色值与 innerHTML', () => {
     const astro = readFileSync('src/components/PostTocDock.astro', 'utf8');
     const script = readFileSync('src/scripts/post-toc-dock.ts', 'utf8');
     expect(astro).toContain('liquid-glass liquid-glass--player');
     expect(astro).toContain('liquid-glass liquid-glass--round');
     expect(astro).toContain('ptd-panel music-glass');
+    expect(astro).not.toMatch(/\.ptd-panel(?::not\(\[hidden\]\))?\s*\{[^}]*animation\s*:/);
     expect(astro).not.toMatch(/<script\b/i);
     expect(astro).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);
     expect(script).not.toContain('innerHTML');
