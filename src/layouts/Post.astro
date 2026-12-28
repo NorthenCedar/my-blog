@@ -3,6 +3,7 @@ import { render, type CollectionEntry } from 'astro:content';
 import Base from './Base.astro';
 import Meta from '../components/Meta.astro';
 import Toc from '../components/Toc.astro';
+import PostTocDock from '../components/PostTocDock.astro';
 import CommentSection from '../components/CommentSection.astro';
 import ScrollRail from '../components/ScrollRail.astro';
 import { headingTree, type PostMeta } from '../lib/post-meta';
@@ -58,6 +59,7 @@ const shareCover = !entry.data.draft && entry.data.cover ? `/post-covers/${meta.
      ⚠ 归档页的 `.tape` 现在就挂在 `.shell` 里，有同一个隐患（已记进 spec §6.28 的待办）。 */}
   <Fragment slot="plate">
     <ScrollRail />
+    <PostTocDock headings={toc} topId={topId} />
     {/* 底纹层：工程方格（细格 1u + 粗格 6u）+ 左右视口刻度轨。纯装饰，不拦指针。 */}
     <div class="plate-grid" aria-hidden="true"></div>
 
@@ -566,21 +568,40 @@ import '../scripts/copy-code';
 import '../scripts/comments';
 import '../scripts/scroll-rail';
 import { initPostRail } from '../scripts/post-rail';
+import type { PostTocDockController } from '../scripts/post-toc-dock';
 import type { createTocMotion } from '../scripts/toc-motion';
 import { onPage } from '../scripts/page-lifecycle';
 onPage(({ document, keep, addEventListener, IntersectionObserver }) => {
   const toc = document.querySelector<HTMLElement>('.post-rail .toc');
   let motion: ReturnType<typeof createTocMotion> | undefined;
+  let tocDock: PostTocDockController | undefined;
   let active: HTMLAnchorElement | undefined;
   let live = true;
+  let dockBooting = false;
+  const mobileMedia = window.matchMedia('(max-width: 1119px)');
+  const bootTocDock = () => {
+    if (!live || tocDock || dockBooting || !mobileMedia.matches) return;
+    dockBooting = true;
+    void import('../scripts/post-toc-dock').then(({ initPostTocDock }) => {
+      dockBooting = false;
+      if (!live) return;
+      tocDock = initPostTocDock(document);
+      if (active) tocDock.syncActive(active.getAttribute('href'));
+    }).catch(() => { dockBooting = false; });
+  };
   const disposeRail = initPostRail(document, (link, changed, snap) => {
     active = link;
+    tocDock?.syncActive(link.getAttribute('href'));
     motion?.moveTo(link, changed || snap, snap);
   });
+  bootTocDock();
+  mobileMedia.addEventListener('change', bootTocDock);
 
   const dispose = () => {
     if (!live) return;
     live = false;
+    mobileMedia.removeEventListener('change', bootTocDock);
+    tocDock?.dispose();
     disposeRail();
     disposeSearch?.();
     disposePcb?.();

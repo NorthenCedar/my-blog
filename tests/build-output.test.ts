@@ -974,9 +974,11 @@ describe.skipIf(!hasDist || PUBLISHED.length === 0)('JS 预算（需要至少一
     // 2026-12-02：站主确认适当放宽文章页预算余量（首屏基线 +4 KiB、完整闭包基线 +8 KiB），
     // 避免仅剩 7 B 余量导致正常维护频繁撞线；按需隔离与大型依赖禁入红线全部照旧。
     const POST_SEARCH_BUDGET = 4 * 1024;
+    // 2026-12-28：文章页移动端左下角悬浮目录抽屉（post-toc-dock.*.js）仅在窄屏按需动态加载，不计入首屏静态闭包。
+    const POST_TOC_DOCK_BUDGET = 4 * 1024;
     const BUDGET = 76800 + articleBoot + TECH_HEADING_BOOT_BUDGET + MOTION_ENGINE_BUDGET
       + SAILING_TOC_BUDGET + NAVIGATION_FEEDBACK_BOOT_BUDGET + PAGE_STATS_BOOT_BUDGET
-      + VISITOR_MODE_DROPDOWN_BUDGET + POST_SEARCH_BUDGET;
+      + VISITOR_MODE_DROPDOWN_BUDGET + POST_SEARCH_BUDGET + POST_TOC_DOCK_BUDGET;
     expectMotionStartup(page, 71680 + articleBoot);
     const isSailingToc = (path: string) => /[/\\]toc-motion\.[^/\\]+\.js$/.test(path);
     const sailing = jsClosure(page).files.filter(isSailingToc);
@@ -990,6 +992,11 @@ describe.skipIf(!hasDist || PUBLISHED.length === 0)('JS 预算（需要至少一
     expect(postSearch).toHaveLength(1);
     expect(statSync(postSearch[0]).size).toBeLessThan(POST_SEARCH_BUDGET);
     expect(jsClosure(page, { dynamic: false }).files.filter(isPostSearch), '文章页内搜索必须按需加载').toEqual([]);
+    const isPostTocDock = (path: string) => /[/\\]post-toc-dock\.[^/\\]+\.js$/.test(path);
+    const postTocDock = jsClosure(page).files.filter(isPostTocDock);
+    expect(postTocDock).toHaveLength(1);
+    expect(statSync(postTocDock[0]).size).toBeLessThan(POST_TOC_DOCK_BUDGET);
+    expect(jsClosure(page, { dynamic: false }).files.filter(isPostTocDock), '移动端悬浮目录必须按需加载').toEqual([]);
     console.log(`内联脚本体积: ${inline.join(' + ')} = ${inlineTotal} 字节 · 含同源外链合计 ${full} 字节（预算 ${BUDGET}）· ${scripts.length} 处 <script>`);
 
     /* 2026-11-12：上限 6 → 7。主题开关的引导脚本（ThemeToggle.astro 自带）是

@@ -1,0 +1,480 @@
+---
+import type { Heading } from '../lib/post-meta';
+
+interface Props {
+  headings: Heading[];
+  topId: string;
+}
+const { headings, topId } = Astro.props;
+const hasToc = headings.length > 0;
+let panelId = 'post-toc-panel';
+while (headings.some((h) => h.id === panelId)) panelId += '-panel';
+---
+<aside
+  class="ptd"
+  data-post-toc-dock
+  data-has-toc={hasToc ? 'true' : 'false'}
+  data-top-id={topId}
+  data-dock-hidden
+  aria-label={hasToc ? '快捷目录' : '回到顶部'}
+>
+  <div class="ptd-bar liquid-glass liquid-glass--player">
+    {hasToc ? (
+      <button
+        class="ptd-trigger"
+        type="button"
+        data-ptd-toggle
+        aria-expanded="false"
+        aria-controls={panelId}
+        aria-label="打开本文目录"
+      >
+        <span class="ptd-badge liquid-glass liquid-glass--round" aria-hidden="true">
+          <svg viewBox="0 0 24 24" focusable="false">
+            <path d="M9 6h10M9 12h10M9 18h7" />
+            <circle cx="5" cy="6" r="1.2" fill="currentColor" stroke="none" />
+            <circle cx="5" cy="12" r="1.2" fill="currentColor" stroke="none" />
+            <circle cx="5" cy="18" r="1.2" fill="currentColor" stroke="none" />
+          </svg>
+        </span>
+        <span class="ptd-bar-copy">
+          <span>本文目录</span>
+          <small data-ptd-current>{headings[0]?.text ?? `共 ${headings.length} 节`}</small>
+        </span>
+      </button>
+    ) : (
+      <a class="ptd-trigger" href={`#${topId}`} data-ptd-top aria-label="回到文章顶部">
+        <span class="ptd-badge liquid-glass liquid-glass--round" aria-hidden="true">
+          <svg viewBox="0 0 24 24" focusable="false">
+            <path d="M12 19V5M6 11l6-6 6 6" />
+          </svg>
+        </span>
+        <span class="ptd-bar-copy">
+          <span>回到顶部</span>
+          <small>文章页头</small>
+        </span>
+      </a>
+    )}
+  </div>
+
+  {hasToc && (
+    <section
+      id={panelId}
+      class="ptd-panel music-glass"
+      data-ptd-panel
+      hidden
+      aria-label="本文目录与快捷操作"
+    >
+      <div class="ptd-panel-content">
+        <div class="ptd-heading">
+          <span class="ptd-emblem" aria-hidden="true">
+            <svg viewBox="0 0 24 24" focusable="false">
+              <path d="M9 6h10M9 12h10M9 18h7" />
+              <circle cx="5" cy="6" r="1.2" fill="currentColor" stroke="none" />
+              <circle cx="5" cy="12" r="1.2" fill="currentColor" stroke="none" />
+              <circle cx="5" cy="18" r="1.2" fill="currentColor" stroke="none" />
+            </svg>
+          </span>
+          <div class="ptd-heading-copy">
+            <strong>本文目录</strong>
+            <small data-ptd-progress>{`共 ${headings.length} 节`}</small>
+          </div>
+          <button class="ptd-close" type="button" data-ptd-close aria-label="收起目录">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" /></svg>
+          </button>
+        </div>
+
+        <ol class="ptd-list" data-ptd-list data-scrollbars aria-label="文章章节">
+          {headings.map((h) => (
+            <li class={`lv${h.depth}`}>
+              <a class="ptd-item" href={`#${h.id}`} data-ptd-link>
+                <span>{h.text}</span>
+              </a>
+            </li>
+          ))}
+        </ol>
+
+        <div class="ptd-footer">
+          <a class="ptd-foot-act" href={`#${topId}`} data-ptd-top>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
+            <span>回到顶部</span>
+          </a>
+          <button class="ptd-foot-act" type="button" data-ptd-copy hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="9" y="9" width="10" height="10" rx="2" />
+              <path d="M5 15V7a2 2 0 0 1 2-2h8" />
+            </svg>
+            <span data-ptd-copy-label>复制链接</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  )}
+</aside>
+
+<style>
+  /* 移动端左下角悬浮目录：复刻全站音乐播放器的液态玻璃胶囊与弹出面板样式，与右下角音乐条底边齐平。 */
+  .ptd {
+    --ptd-safe-left: env(safe-area-inset-left, 0px);
+    --ptd-safe-bottom: env(safe-area-inset-bottom, 0px);
+    position: fixed;
+    left: calc(12px + var(--ptd-safe-left));
+    bottom: calc(12px + var(--ptd-safe-bottom));
+    z-index: 35;
+    width: auto;
+    max-width: min(148px, calc(100vw - 260px));
+    pointer-events: none;
+    font-size: var(--fs-xs);
+    color: var(--ptd-page-ink, var(--ink));
+  }
+  .ptd[data-modal-hidden],
+  .ptd[data-modal-hidden] * {
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+  .ptd-panel[hidden],
+  .ptd-foot-act[hidden] {
+    display: none;
+  }
+  .ptd svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
+  }
+
+  .ptd-bar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 52px;
+    max-width: 100%;
+    padding: 6px;
+    border-radius: 999px;
+    pointer-events: none;
+    transition: opacity .2s ease, transform .2s ease, visibility 0s;
+  }
+  .ptd .ptd-bar.liquid-glass {
+    border: 0;
+  }
+  .ptd[data-dock-hidden] .ptd-bar {
+    opacity: 0;
+    transform: translateY(8px);
+    visibility: hidden;
+    transition: opacity .16s ease, transform .16s ease, visibility 0s .16s;
+  }
+  .ptd[data-dock-hidden] .ptd-bar * {
+    pointer-events: none;
+  }
+  .ptd[data-over-footer] .ptd-bar {
+    color: var(--ptd-surface-ink, var(--footer-value));
+    --music-glass-accent: var(--ptd-surface-ink, var(--footer-value));
+    --music-glass-muted: var(--ptd-surface-ink, var(--footer-link));
+  }
+  .ptd[data-toc-open] .ptd-bar {
+    background: var(--music-glass);
+  }
+
+  .ptd-trigger {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    width: 100%;
+    min-width: 40px;
+    min-height: 40px;
+    height: 40px;
+    padding: 0 var(--sp-2) 0 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+    transition: transform .18s;
+  }
+  .ptd-trigger:focus-visible,
+  .ptd-close:focus-visible,
+  .ptd-item:focus-visible,
+  .ptd-foot-act:focus-visible {
+    outline: 2px solid var(--music-glass-accent);
+    outline-offset: 2px;
+  }
+  .ptd-badge {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    color: var(--music-glass-accent);
+  }
+  .ptd-badge svg {
+    width: 19px;
+    height: 19px;
+  }
+  .ptd-bar-copy {
+    flex: 1;
+    min-width: 0;
+  }
+  .ptd-bar-copy > span,
+  .ptd-bar-copy small {
+    display: block;
+    width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ptd-bar-copy > span {
+    font-size: .75rem;
+    font-weight: 600;
+    letter-spacing: -.015em;
+    line-height: 1.4;
+  }
+  .ptd-bar-copy small {
+    color: var(--music-glass-muted);
+    font-size: .68rem;
+    line-height: 1.4;
+  }
+
+  .ptd-panel {
+    pointer-events: auto;
+    position: fixed;
+    left: calc(12px + var(--ptd-safe-left));
+    bottom: calc(76px + var(--ptd-safe-bottom));
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    width: min(352px, calc(100vw - var(--sp-6)));
+    max-height: min(62svh, calc(100dvh - 140px));
+    padding: var(--sp-4);
+    border-radius: 28px;
+    transform-origin: var(--sp-6) bottom;
+  }
+  .ptd-panel:not([hidden]) {
+    animation: ptd-open .22s var(--ease-glass, ease-out) both;
+  }
+  .ptd-panel-content {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+  .ptd-heading {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    flex-shrink: 0;
+  }
+  .ptd-emblem {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    background: var(--music-glass-control);
+    border-radius: 14px;
+    box-shadow: inset 0 1px 1px var(--music-glass-glint);
+    color: var(--music-glass-accent);
+  }
+  .ptd-heading-copy {
+    flex: 1;
+    min-width: 0;
+  }
+  .ptd-heading-copy strong,
+  .ptd-heading-copy small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ptd-heading-copy strong {
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    letter-spacing: -.02em;
+  }
+  .ptd-heading-copy small {
+    font-size: .68rem;
+    color: var(--music-glass-muted);
+    line-height: 1.6;
+  }
+  .ptd-close {
+    display: grid;
+    place-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    margin-right: calc(-1 * var(--sp-2));
+    padding: var(--sp-2);
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--music-glass-muted);
+    cursor: pointer;
+    transition: background .18s, transform .18s;
+  }
+
+  .ptd-list {
+    list-style: none;
+    min-height: 44px;
+    max-height: min(44svh, 300px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    margin: var(--sp-3) calc(-1 * var(--sp-1));
+    padding: var(--sp-1);
+    flex: 1 1 auto;
+  }
+  .ptd-list li + li {
+    margin-top: 2px;
+  }
+  .ptd-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: var(--sp-2) var(--sp-3);
+    border-radius: 12px;
+    color: inherit;
+    text-decoration: none;
+    font-size: .8rem;
+    font-weight: 500;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+    transition: background .18s, color .18s;
+  }
+  .ptd-list li.lv3 .ptd-item {
+    padding-left: calc(var(--sp-3) + var(--sp-3));
+    font-size: .76rem;
+    font-weight: 400;
+    color: var(--music-glass-muted);
+  }
+  .ptd-list li.lv4 .ptd-item {
+    padding-left: calc(var(--sp-3) + var(--sp-5));
+    font-size: .72rem;
+    font-weight: 400;
+    color: var(--music-glass-muted);
+  }
+  .ptd-item[aria-current="location"] {
+    color: var(--music-glass-accent);
+    background: var(--music-glass-selected);
+    box-shadow: inset 0 1px 0 var(--music-glass-inner);
+    padding-left: var(--sp-5);
+    font-weight: 600;
+  }
+  .ptd-list li.lv3 .ptd-item[aria-current="location"] {
+    padding-left: calc(var(--sp-5) + var(--sp-2));
+    color: var(--music-glass-accent);
+  }
+  .ptd-list li.lv4 .ptd-item[aria-current="location"] {
+    padding-left: calc(var(--sp-5) + var(--sp-4));
+    color: var(--music-glass-accent);
+  }
+  .ptd-item[aria-current="location"]::before {
+    content: "";
+    position: absolute;
+    left: var(--sp-3);
+    width: 3px;
+    height: 18px;
+    background: var(--music-glass-accent);
+    border-radius: 999px;
+  }
+
+  .ptd-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    border-top: 1px solid var(--music-glass-inner);
+    padding-top: var(--sp-1);
+    font-size: .68rem;
+    flex-shrink: 0;
+    color: var(--music-glass-muted);
+  }
+  .ptd-foot-act {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-1);
+    min-height: 44px;
+    padding: 0 var(--sp-2);
+    border: 0;
+    border-radius: var(--sp-2);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    transition: color .18s, background .18s;
+  }
+  .ptd-foot-act svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  @media (hover: hover) {
+    .ptd-trigger:active,
+    .ptd-close:active {
+      transform: scale(.96);
+    }
+    .ptd-close:hover,
+    .ptd-item:hover {
+      background: var(--music-glass-hover);
+    }
+    .ptd-foot-act:hover {
+      color: var(--music-glass-accent);
+    }
+  }
+  @keyframes ptd-open {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(.97);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  /* 极窄屏收缩为 52x52 圆形胶囊，确保与右侧 224px 音乐条永不重叠。 */
+  @media (max-width: 367px) {
+    .ptd {
+      max-width: 52px;
+    }
+    .ptd-bar-copy {
+      display: none;
+    }
+    .ptd-trigger {
+      padding: 0;
+    }
+  }
+  @media (max-width: 600px) {
+    .ptd-panel {
+      max-height: min(60svh, calc(100dvh - 116px));
+    }
+  }
+  @media (min-width: 1120px) {
+    .ptd {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .ptd-bar,
+    .ptd[data-toc-open] .ptd-bar {
+      background: var(--music-glass-fallback);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ptd-bar,
+    .ptd-trigger,
+    .ptd-close,
+    .ptd-item,
+    .ptd-foot-act,
+    .ptd-panel:not([hidden]) {
+      animation: none;
+      transition: none;
+    }
+  }
+</style>
