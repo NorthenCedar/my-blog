@@ -48,6 +48,7 @@ function createFixture(opts?: {
   modal?: boolean;
   overFooter?: boolean;
   clipboard?: 'ok' | 'denied' | 'absent';
+  withRailTop?: boolean;
 }) {
   const hasToc = opts?.hasToc ?? true;
   const desktop = opts?.desktop ?? false;
@@ -115,6 +116,8 @@ function createFixture(opts?: {
     return a;
   });
 
+  const railTop = new FakeEl();
+  railTop.setAttribute('href', '#post-top');
   const pagehead = new FakeEl();
   pagehead.rect = { top: 40, bottom: 260, left: 0, right: 360, width: 360, height: 220 };
   const footer = new FakeEl();
@@ -170,6 +173,7 @@ function createFixture(opts?: {
     querySelector: (sel: string) => {
       if (sel === '[data-post-toc-dock]') return dock;
       if (sel === '.post-rail') return rail;
+      if (sel === '.post-tools a[href^="#"]') return opts?.withRailTop ? railTop : null;
       if (sel === '.post-body > .pagehead') return pagehead;
       if (sel.includes('canonical')) return { href: 'https://northcedar.top/posts/demo/' };
       if (sel.includes('.lb.on')) return modal ? {} : null;
@@ -205,6 +209,7 @@ function createFixture(opts?: {
     links,
     railToc,
     railLinks,
+    railTop,
     pagehead,
     outside,
     doc,
@@ -293,7 +298,18 @@ describe('移动端文章悬浮目录抽屉', () => {
     f.controller.dispose();
   });
 
-  it('点击回到顶部时收起面板、清空地址锚点并平滑滚回顶栏', () => {
+  it('点击回到顶部时优先委托侧栏顶部链接（触发远距短滑传送），无侧栏链接时回退平滑滚回', () => {
+    const delegated = createFixture({ withRailTop: true });
+    delegated.railToc.rect.bottom = 0;
+    delegated.flush();
+    delegated.toggle.dispatchEvent(new Event('click'));
+    const evt1 = new Event('click', { cancelable: true });
+    delegated.topBtn.dispatchEvent(evt1);
+    expect(evt1.defaultPrevented).toBe(true);
+    expect(delegated.panel.hidden).toBe(true);
+    expect(delegated.railTop.clicked).toBe(1);
+    delegated.controller.dispose();
+
     const f = createFixture();
     f.railToc.rect.bottom = 0;
     f.flush();

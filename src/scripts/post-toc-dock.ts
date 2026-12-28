@@ -127,6 +127,8 @@ export function initPostTocDock(doc: Document): PostTocDockController {
   dock.querySelectorAll(sel('top')).forEach((el) => on(el, 'click', (e) => {
     e.preventDefault();
     setOpen(false);
+    const railTop = dq<HTMLAnchorElement>('.post-tools a[href^="#"]');
+    if (railTop) { railTop.click(); return; }
     if (win.location.hash) win.history.replaceState(win.history.state, '', `${win.location.pathname}${win.location.search}`);
     focus(doc.getElementById(topId));
     win.scrollTo({ top: 0, behavior: behavior() });

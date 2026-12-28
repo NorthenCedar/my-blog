@@ -41,10 +41,15 @@ function fixture(clipboard: 'ok' | 'denied' | 'absent' = 'ok', onActive?: (link:
   const links = [new Box(), new Box(), new Box()];
   const headings = [new Box(), new Box(), new Box()];
   headings.forEach((heading, i) => { heading.top = 400 + 400 * i; links[i].attrs.set('href', `#section-${i}`); });
+  const topLink = new Box();
+  topLink.attrs.set('href', '#post-top');
+  const topTarget = new Box();
+  topTarget.top = 0;
   const copy = new Box();
   const status = new Box();
   status.textContent = '';
   const writes: string[] = [];
+  const scrolls: ScrollToOptions[] = [];
   const frames = new Map<number, FrameRequestCallback>();
   const timers = new Map<number, () => void>();
   let nextId = 0;
@@ -60,14 +65,14 @@ function fixture(clipboard: 'ok' | 'denied' | 'absent' = 'ok', onActive?: (link:
   const view = Object.assign(new EventTarget(), {
     innerHeight: 900,
     scrollY: 0,
-    scrollTo: () => {},
+    scrollTo: (arg: ScrollToOptions) => { scrolls.push(arg); },
     matchMedia: () => reduce,
     visualViewport: Object.assign(new EventTarget(), { offsetTop: 0, height: 900 }),
-    location: { hash: '' },
+    location: { hash: '', pathname: '/posts/real-note/', search: '' },
     getComputedStyle: (element: Box) => ({
       scrollMarginTop: '32px', scrollPaddingTop: '64px', opacity: element === portal ? '0' : '1', translate: 'none', scale: 'none', position: desktop && element === rail ? 'sticky' : 'static',
     }),
-    history: { state: { entry: true }, replaceState: (_state: unknown, _title: string, hash: string) => { view.location.hash = hash; } },
+    history: { state: { entry: true }, replaceState: (_state: unknown, _title: string, hash: string) => { view.location.hash = hash.includes('#') ? hash.slice(hash.indexOf('#')) : ''; } },
     navigator: { clipboard: clipboard === 'absent' ? undefined : { writeText: async (text: string) => {
       if (clipboard === 'denied') throw new Error('用户拒绝复制');
       writes.push(text);
@@ -81,16 +86,18 @@ function fixture(clipboard: 'ok' | 'denied' | 'absent' = 'ok', onActive?: (link:
     defaultView: view,
     scrollingElement: { scrollHeight: 20000, clientHeight: 900 },
     querySelectorAll: () => links,
-    getElementById: (id: string) => headings[Number(id.replace('section-', ''))] ?? null,
+    getElementById: (id: string) => id === 'post-top' ? topTarget : headings[Number(id.replace('section-', ''))] ?? null,
     querySelector: (selector: string) => selector.includes('canonical') ? { href: 'https://northcedar.top/posts/real-note/' }
       : selector === '.prose' ? prose : selector === '.post-rail' && desktop ? rail : selector === '.st-ship' && showShip ? ship
-        : selector === '[data-copy-link]' ? copy : selector === '[data-copy-status]' ? status : null,
+        : selector === '.post-tools a[href^="#"]' ? topLink
+          : selector === '[data-copy-link]' ? copy : selector === '[data-copy-status]' ? status : null,
   };
   const dispose = init?.(doc as unknown as Document, onActive);
   const flush = () => { const work = [...frames.values()]; frames.clear(); work.forEach(fn => fn(0)); };
-  return { links, headings, copy, status, view, writes, frames, timers, dispose, flush, animations, jumps, reduce, prose, vessel, portal,
+  return { links, headings, topLink, topTarget, copy, status, view, writes, scrolls, frames, timers, dispose, flush, animations, jumps, reduce, prose, vessel, portal,
     focused: () => focused,
     jump(i: number) { links[i].dispatchEvent(Object.assign(new Event('click', { cancelable: true }), { button: 0 })); },
+    jumpTop() { topLink.dispatchEvent(Object.assign(new Event('click', { cancelable: true }), { button: 0 })); },
     async clickCopy() { copy.dispatchEvent(new Event('click')); await Promise.resolve(); await Promise.resolve(); },
   };
 }
@@ -279,6 +286,31 @@ describe('文章阅读侧栏', () => {
     page.flush();
     expect(page.copy.hidden).toBe(true);
     expect(page.links[0].getAttribute('aria-current')).toBe('location');
+  });
+
+  it('远距离点击回到顶部走短滑淡出传送并回到第一节，近距离沿用平滑滚动', async () => {
+    const page = fixture();
+    page.view.scrollY = 2000;
+    page.topTarget.top = -2000;
+    page.jumpTop();
+    expect(page.scrolls).toEqual([{ top: 0, behavior: 'smooth' }]);
+    expect(page.animations).toHaveLength(0);
+
+    page.scrolls.length = 0;
+    page.view.scrollY = 9000;
+    page.view.location.hash = '#section-2';
+    page.topTarget.top = -9000;
+    page.jumpTop();
+    expect(page.animations[0]?.duration).toBe(110);
+    expect(page.animations[0]?.keyframes.at(-1)).toMatchObject({ translate: '0px 16px', opacity: 0 });
+    page.animations[0].finish();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(page.scrolls.at(-1)).toEqual({ top: 0, behavior: 'instant' });
+    expect(page.view.location.hash).toBe('');
+    expect(page.focused()).toBe(page.topTarget);
+    expect(page.animations[1]?.duration).toBe(180);
+    page.dispose?.();
   });
 
   it('释放时取消待执行帧和提示定时器，不响应后续事件', async () => {

@@ -127,6 +127,23 @@ export function initPostRail(doc: Document, onActive?: (link: HTMLAnchorElement,
     motion.jump(pair.heading, areas, behavior => jump(pair, behavior), prepareShip);
   };
   pairs.forEach(({ link }) => link.addEventListener('click', jumpToHeading, options));
+  const topLink = doc.querySelector<HTMLAnchorElement>('.post-tools a[href^="#"]');
+  const topTarget = topLink ? doc.getElementById(topLink.getAttribute('href')!.slice(1)) : null;
+  if (topLink && topTarget) {
+    topLink.addEventListener('click', (event: MouseEvent) => {
+      if (!isPlainAnchorClick(event)) return;
+      event.preventDefault();
+      const areas = rail && win.getComputedStyle(rail).position !== 'sticky' ? [...reading, rail] : reading;
+      motion.jump(topTarget, areas, (behavior) => {
+        if (win.location.hash) win.history.replaceState(win.history.state, '', `${win.location.pathname ?? ''}${win.location.search ?? ''}` || '#');
+        if (!topTarget.hasAttribute('tabindex')) topTarget.setAttribute('tabindex', '-1');
+        topTarget.focus({ preventScroll: true });
+        win.scrollTo({ top: 0, behavior });
+        if (behavior === 'instant' && pairs.length) mark(0, true);
+        schedule();
+      }, pairs.length ? prepareShip : undefined);
+    }, options);
+  }
   win.addEventListener('scroll', schedule, passive);
   win.addEventListener('resize', invalidate, passive);
   win.addEventListener('hashchange', () => { interrupt(); schedule(); }, options);
