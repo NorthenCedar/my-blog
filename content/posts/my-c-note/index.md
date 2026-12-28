@@ -696,7 +696,26 @@ int main(void)
 int g_score = 100;           // 真正的定义（分配内存并赋初值）
 ```
 
-- **跨多个 `.c` 文件共享全局变量**（工程里最常用）：在 `a.c` 里定义一次 `int g_count = 0;`，在 `b.c` 里写上 `extern int g_count;` 就能直接读写同一个 `g_count`（具体配合 `.h` 头文件的规范写法见进阶篇）
+- **跨多个 `.c` 文件共享全局变量**（工程里最常用）：在某一个 `.c` 里唯一定义一次 `int g_count = 0;`，把 `extern int g_count;` 放进对应的 `.h` 头文件里，其他 `.c` 文件只要 `#include` 这个头文件就能共用同一个 `g_count`（切忌把 `int g_count = 0;` 直接写进 `.h`，否则多个 `.c` 包含后链接会报 `multiple definition` 重定义错误）
+
+```c
+// config.h（只放 extern 声明，不分配内存）
+extern int g_count;
+
+// config.c（唯一一次定义，真正分配内存）
+#include "config.h"
+int g_count = 0;
+
+// main.c（包含头文件即可直接读写同一个 g_count）
+#include <stdio.h>
+#include "config.h"
+int main(void)
+{
+    g_count += 5;
+    printf("%d\n", g_count); // 输出: 5
+    return 0;
+}
+```
 - **修饰函数**：函数声明默认就带 `extern`，所以 `extern int add(int a, int b);` 和直接写 `int add(int a, int b);` 效果一样，平时一般省掉不写
 
 **最容易踩的坑（声明 ≠ 定义）**：
