@@ -7,7 +7,7 @@ const cleanups:(()=>void)[]=[];
 afterEach(()=>cleanups.splice(0).forEach(fn=>fn()));
 export function gitFixture(){
   const root=mkdtempSync(join(tmpdir(),'nc-writer-git-')),remote=join(root,'remote.git'),cloud=join(root,'cloud'),local=join(root,'local');
-  cleanups.push(()=>rmSync(root,{recursive:true,force:true}));
+  cleanups.push(()=>rmSync(root,{recursive:true,force:true,maxRetries:10,retryDelay:100}));
   const git=(cwd:string,args:string[])=>spawnSync('git',args,{cwd,encoding:'utf8',env:{...process.env,GIT_TERMINAL_PROMPT:'0'}});
   const must=(cwd:string,args:string[])=>{const r=git(cwd,args);if(r.status!==0) throw new Error(r.stderr);return r.stdout.trim();};
   mkdirSync(remote);must(remote,['init','--bare','--initial-branch=main']);must(root,['clone',remote,cloud]);

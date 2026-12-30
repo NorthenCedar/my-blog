@@ -29,7 +29,7 @@ describe('源码语言统计使用实际文件字节并排除非项目源码', (
   afterAll(() => {
     // 只删除本测试创建且未被替换的独立临时目录。
     if (realpathSync(root) !== root) throw new Error('临时统计目录已变化');
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('统计中文 UTF-8、多目录同类文件、Python 与 SQL，不计临时或第三方副本', () => {

@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
 vi.setConfig({testTimeout:30000});
 
 const dirs: string[] = [];
-afterEach(() => dirs.splice(0).forEach(dir => rmSync(dir, { recursive: true, force: true })));
+afterEach(() => dirs.splice(0).forEach(dir => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })));
 it('构建目标只从最终 HTML 的实际留言及点赞标记产生，排序去重并排除正文与脚本干扰', () => {
   const root = mkdtempSync(join(tmpdir(), 'nc-targets-')); dirs.push(root);
   const dist = join(root, 'dist'); mkdirSync(join(dist, 'posts', 'published'), { recursive: true });

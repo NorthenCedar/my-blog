@@ -23,6 +23,6 @@ it('实际生成器接受单图写作台JSON、隔离空草稿并移除草稿旧
  }finally{
   // 仅删除本测试 mkdtemp 得到且位于当前隔离仓库内的目录。
   if(!root.startsWith(resolve('.qa-album-build-')))throw Error('测试清理范围不匹配');
-  await rm(root,{recursive:true,force:true});
+  await rm(root,{recursive:true,force:true,maxRetries:10,retryDelay:100});
  }
 });

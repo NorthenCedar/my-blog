@@ -39,6 +39,6 @@ it('统一导出沿用音频、视频、留言的先后顺序，校验失败时�
     expect(run('export-videos.mjs').status).toBe(0);
   } finally {
     if (!root.startsWith(prefix)) throw new Error('构建夹具清理范围不匹配');
-    await rm(root, { recursive: true, force: true });
+    await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });

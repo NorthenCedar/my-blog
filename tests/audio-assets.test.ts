@@ -7,7 +7,7 @@ import { exportAudioAssets, validateTalkAudio } from '../src/lib/audio-assets.mj
 import { expandAudioMarkup } from '../src/lib/markdown-audio.mjs';
 
 const dirs: string[] = [];
-afterEach(() => { while (dirs.length) rmSync(dirs.pop()!, { recursive: true, force: true }); });
+afterEach(() => { while (dirs.length) rmSync(dirs.pop()!, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 
 function hash(name: string): string {
   // 构造仅用于链接及格式校验的合法名称。

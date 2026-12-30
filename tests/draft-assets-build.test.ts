@@ -186,6 +186,6 @@ it('冷和热构建隔离草稿素材，开发预览以及公开引用的素材�
     expect(await readFile(join(dist, 'videos', publishedVideo.name))).toEqual(publishedVideo.bytes);
   } finally {
     if (!root.startsWith(prefix)) throw new Error('构建夹具清理范围不匹配');
-    await rm(root, { recursive: true, force: true });
+    await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 }, 30000);
