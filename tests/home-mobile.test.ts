@@ -81,8 +81,11 @@ describe('首页旧版 WebView 兼容防线', () => {
     );
   });
 
-  it('首屏 ∞ 标志遮罩使用纯白 Alpha 通道且不依赖 mask-mode: luminance', async () => {
+  it('首屏 ∞ 标志遮罩使用纯白 Alpha 通道与拆分式 mask 长属性（不依赖 luminance 或 -webkit-mask 斜杠简写）', async () => {
     expect(home).not.toContain('mask-mode: luminance');
+    expect(home).not.toMatch(/-webkit-mask\s*:/);
+    expect(home).toContain('-webkit-mask-image:');
+    expect(home).toContain('-webkit-mask-size: contain;');
     for (const file of ['public/art/inf-mask.png', 'public/art/inf-mask-edge.png']) {
       const { data } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
       let minA = 255;
