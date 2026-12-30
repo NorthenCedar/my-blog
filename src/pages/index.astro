@@ -811,16 +811,15 @@ onPage(({document, addEventListener}) => {
     0%, 100% { transform: rotate(-4.2deg); }
     50% { transform: rotate(4.2deg) translateY(-7px); }
   }
-  /* ★ mask 素材必须是**黑底白图的不透明 PNG** + 显式 mask-mode:luminance ——
-     透明图 + 灰 alpha 会被按亮度解读 ⇒ 糊成灰白方块（原型踩过）。 */
+  /* ★ mask 素材采用纯白前景 + Alpha 通道（由原黑底白图亮度无损转出），走常规 alpha 遮罩：
+     现代内核与旧版 Android System WebView（Chromium < 120 不支持 mask-mode:luminance）
+     渲染逐像素等价，避免老内核把全不透明 PNG 整块放行成实心方块。 */
   .bg-inf-logo .lg-base {
     position: absolute;
     inset: 0;
     background: var(--logo-ink); /* 原型定色 #e9efe9 */
     -webkit-mask: url('/art/inf-mask.png') center / contain no-repeat;
     mask: url('/art/inf-mask.png') center / contain no-repeat;
-    -webkit-mask-mode: luminance;
-    mask-mode: luminance;
   }
   .bg-inf-logo .lg-glow {
     position: absolute;
@@ -829,8 +828,6 @@ onPage(({document, addEventListener}) => {
     opacity: 0.18;
     -webkit-mask: url('/art/inf-mask-edge.png') center / contain no-repeat;
     mask: url('/art/inf-mask-edge.png') center / contain no-repeat;
-    -webkit-mask-mode: luminance;
-    mask-mode: luminance;
   }
 
   /* ====================== 百褶 ∞ 底纹（纸白区）======================
@@ -1301,10 +1298,17 @@ onPage(({document, addEventListener}) => {
      ★ 三处一起删干净（DOM / 样式 / keyframes），不留死样式、不留孤儿动画：
        `@keyframes hint` 已从 tests/b2-motion.test.ts 的动效清单里同步移除（它是契约，不是备注）。 */
 
-  /* 首屏和晨昏带取同一张色场，底纹在到达边缘以前退场。 */
+  /* 首屏和晨昏带取同一张色场，底纹在到达边缘以前退场。
+     ★ 先用 23vh 兜底再以 @supports 升级到 23svh：旧版 Android System WebView（Chromium < 108）
+       不认识 svh，会令 --dusk-depth 在 calc() 里整体作废、整幅首屏背景变白。 */
   .home-sky {
     position: relative;
-    --dusk-depth: clamp(7rem, 23svh, 17rem);
+    --dusk-depth: clamp(7rem, 23vh, 17rem);
+  }
+  @supports (height: 100svh) {
+    .home-sky {
+      --dusk-depth: clamp(7rem, 23svh, 17rem);
+    }
   }
   .home-sky::before {
     content: '';

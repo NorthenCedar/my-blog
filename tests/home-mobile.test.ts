@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 
 const home = readFileSync('src/pages/index.astro', 'utf8');
@@ -67,5 +68,35 @@ describe('首页技术栈的手机折叠', () => {
     view.leave();
     view.resize(768);
     expect(view.details.open).toBe(false);
+  });
+});
+
+describe('首页旧版 WebView 兼容防线', () => {
+  it('首屏色场 --dusk-depth 默认走 vh 兜底，再由 @supports 升级到 svh', () => {
+    const baseSky = home.match(/\.home-sky\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(baseSky).toContain('--dusk-depth: clamp(7rem, 23vh, 17rem)');
+    expect(baseSky).not.toContain('svh');
+    expect(home).toMatch(
+      /@supports\s*\(height:\s*100svh\)\s*\{\s*\.home-sky\s*\{[^}]*--dusk-depth:\s*clamp\(7rem,\s*23svh,\s*17rem\)/,
+    );
+  });
+
+  it('首屏 ∞ 标志遮罩使用纯白 Alpha 通道且不依赖 mask-mode: luminance', async () => {
+    expect(home).not.toContain('mask-mode: luminance');
+    for (const file of ['public/art/inf-mask.png', 'public/art/inf-mask-edge.png']) {
+      const { data } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      let minA = 255;
+      let maxA = 0;
+      let nonWhite = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] !== 255 || data[i + 1] !== 255 || data[i + 2] !== 255) nonWhite++;
+        const a = data[i + 3];
+        if (a < minA) minA = a;
+        if (a > maxA) maxA = a;
+      }
+      expect(nonWhite, `${file} 的 RGB 通道必须全为纯白 255`).toBe(0);
+      expect(minA, `${file} 必须包含透明底（Alpha = 0）`).toBe(0);
+      expect(maxA, `${file} 必须包含可见前景（Alpha > 200）`).toBeGreaterThan(200);
+    }
   });
 });
