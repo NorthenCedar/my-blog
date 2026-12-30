@@ -87,17 +87,25 @@ describe('首页旧版 WebView 兼容防线', () => {
     expect(home).toContain('-webkit-mask-image:');
     expect(home).toContain('-webkit-mask-size: contain;');
     for (const file of ['public/art/inf-mask.png', 'public/art/inf-mask-edge.png']) {
-      const { data } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
       let minA = 255;
       let maxA = 0;
       let nonWhite = 0;
-      for (let i = 0; i < data.length; i += 4) {
-        if (data[i] !== 255 || data[i + 1] !== 255 || data[i + 2] !== 255) nonWhite++;
-        const a = data[i + 3];
-        if (a < minA) minA = a;
-        if (a > maxA) maxA = a;
+      let borderResidue = 0;
+      for (let y = 0; y < info.height; y++) {
+        for (let x = 0; x < info.width; x++) {
+          const i = (y * info.width + x) * 4;
+          if (data[i] !== 255 || data[i + 1] !== 255 || data[i + 2] !== 255) nonWhite++;
+          const a = data[i + 3];
+          if (a < minA) minA = a;
+          if (a > maxA) maxA = a;
+          if ((x < 20 || x >= info.width - 20 || y < 20 || y >= info.height - 20) && a !== 0) {
+            borderResidue++;
+          }
+        }
       }
       expect(nonWhite, `${file} 的 RGB 通道必须全为纯白 255`).toBe(0);
+      expect(borderResidue, `${file} 四周边缘 20px 内不应有残留杂线像素`).toBe(0);
       expect(minA, `${file} 必须包含透明底（Alpha = 0）`).toBe(0);
       expect(maxA, `${file} 必须包含可见前景（Alpha > 200）`).toBeGreaterThan(200);
     }

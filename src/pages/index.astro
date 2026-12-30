@@ -811,19 +811,19 @@ onPage(({document, addEventListener}) => {
     0%, 100% { transform: rotate(-4.2deg); }
     50% { transform: rotate(4.2deg) translateY(-7px); }
   }
-  /* ★ mask 素材采用纯白前景 + Alpha 通道（由原黑底白图亮度无损转出），并拆写为独立
-     -webkit-mask-* / mask-* 长属性：旧版 Chromium（< 120）的 -webkit-mask 简写不认
-     「position / size」斜杠语法，简写会被整条丢弃导致回退成实心方块；拆写后新老内核
-     均原生支持且逐像素等价。URL 附 ?v=2 避开旧版不透明图的浏览器缓存。 */
+  /* ★ mask 素材采用纯白前景 + Alpha 通道（由原黑底白图亮度无损转出并清净四边残线），
+     拆写为独立 -webkit-mask-* / mask-* 长属性：旧版 Chromium（< 120）的 -webkit-mask
+     简写不认「position / size」斜杠语法，简写会被整条丢弃导致回退成实心方块；拆写后
+     新老内核均原生支持且逐像素等价。URL 附 ?v=3 避开旧版图的浏览器缓存。 */
   .bg-inf-logo .lg-base {
     position: absolute;
     inset: 0;
     background: var(--logo-ink); /* 原型定色 #e9efe9 */
-    -webkit-mask-image: url('/art/inf-mask.png?v=2');
+    -webkit-mask-image: url('/art/inf-mask.png?v=3');
     -webkit-mask-position: center;
     -webkit-mask-size: contain;
     -webkit-mask-repeat: no-repeat;
-    mask-image: url('/art/inf-mask.png?v=2');
+    mask-image: url('/art/inf-mask.png?v=3');
     mask-position: center;
     mask-size: contain;
     mask-repeat: no-repeat;
@@ -833,11 +833,11 @@ onPage(({document, addEventListener}) => {
     inset: 0;
     background: var(--logo-glow); /* 原型定色 #8fe0b0 */
     opacity: 0.18;
-    -webkit-mask-image: url('/art/inf-mask-edge.png?v=2');
+    -webkit-mask-image: url('/art/inf-mask-edge.png?v=3');
     -webkit-mask-position: center;
     -webkit-mask-size: contain;
     -webkit-mask-repeat: no-repeat;
-    mask-image: url('/art/inf-mask-edge.png?v=2');
+    mask-image: url('/art/inf-mask-edge.png?v=3');
     mask-position: center;
     mask-size: contain;
     mask-repeat: no-repeat;
