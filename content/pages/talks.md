@@ -15,6 +15,25 @@
 title: 说说
 intro: 短的、没成为文章的东西。碎碎念、随手拍的、看到的一句话，都放这儿。
 items:
+  - date: 2026-12-30
+    id: talk-48ee61f0-7483-46b7-94c6-d94cc2d65fe0
+    text: muse果然还是要接入微信用着才不烧心
+  - date: 2026-12-30
+    id: talk-4b70d176-1e22-4304-ba58-bd2148924cd2
+    text: 你怎么知道我有英国的sim卡了，买的是lebara的eSIM，写到什么都没有的小白卡里面直接插就行
+    images:
+      - src: Screenshot_2026-12-28-21-03-19-65_426a5588c5110c_masked.jpg
+        alt: 哟西
+      - src: Screenshot_2026-12-28-21-01-49-99_cf3cf72bd8e53b_masked.jpg
+        alt: 炫耀一下嘿嘿
+  - date: 2026-12-30
+    id: talk-bfc445c3-2687-48a9-b69f-814831b8a9db
+    text: MD气笑了
+    images:
+      - src: D036F596D39F7EAE00A238CE44B6867C.png
+        alt: MD看到慌了一下
+      - src: FC735263A581516BE9A56C4D26191C12.png
+        alt: 气笑了
   - date: 2026-12-23
     id: talk-5209f6b8-2629-49f4-868f-3ee9d08879ca
     text: GPT的dot有点厉害啊，我更新了自己就来看了
