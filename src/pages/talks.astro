@@ -41,6 +41,7 @@ interface TalkAudio {
 interface Talk {
   id?: string;
   date: string | Date;
+  time?: string;
   text: string;
   href?: string;
   images?: TalkImage[];
@@ -185,7 +186,7 @@ const plate = PLATES['/src/assets/talks/plates/drift-main.webp']?.default;
   <ol class="talks" data-talks-rail>
     {rows.map(({ t, slug, audio, media, columns }) => (
       <li class="talk">
-        <time datetime={iso(t.date)}>{fmt(t.date)}</time>
+        <time datetime={iso(t.date)}>{fmt(t.date)}{t.time ? ` ${t.time}` : ''}</time>
         <div class="talk-content">
           <p class="body">
             <Fragment set:html={renderTalkText(t.text)} />
