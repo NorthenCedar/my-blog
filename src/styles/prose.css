@@ -553,3 +553,45 @@ dialog.pcb-lightbox[open] {
     transition: background-color var(--dur-fast) var(--ease-interact), color var(--dur-fast) var(--ease-interact), border-color var(--dur-fast) var(--ease-interact);
   }
 }
+
+/* 正文防 Cloudflare 邮箱混淆 + 一键复制胶囊（@ 由 CSS 生成，原始 HTML 不含明文 @） */
+.prose a.copy-mail-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0.08em 0.52em;
+  border: 1px solid var(--hair);
+  border-radius: 999px;
+  background: var(--code-inline-bg);
+  color: var(--accent-ink);
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.9em;
+  line-height: 1.5;
+  text-decoration: none;
+  vertical-align: baseline;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-interact), border-color var(--dur-fast) var(--ease-interact), color var(--dur-fast) var(--ease-interact);
+}
+.prose a.copy-mail-chip:is(:hover, :focus-visible) {
+  border-color: var(--accent-ink);
+  background: var(--accent-wash);
+  text-decoration: none;
+}
+.prose a.copy-mail-chip .copy-mail-at::before {
+  content: '@';
+}
+.prose a.copy-mail-chip::after {
+  content: '复制';
+  padding-inline-start: 0.38em;
+  border-inline-start: 1px solid var(--hair);
+  font-size: 0.78em;
+  color: var(--muted);
+}
+.prose a.copy-mail-chip[data-copied='1'] {
+  border-color: var(--accent-ink);
+  background: var(--accent-wash);
+}
+.prose a.copy-mail-chip[data-copied='1']::after {
+  content: '已复制';
+  color: var(--accent-ink);
+}

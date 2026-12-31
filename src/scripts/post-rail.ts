@@ -193,12 +193,59 @@ export function initPostRail(doc: Document, onActive?: (link: HTMLAnchorElement,
     button.hidden = false;
     button.addEventListener('click', copy, options);
   }
+  // 正文防混淆邮箱胶囊：HTML 刻意不落明文 @，点击时拼接文本节点并写入剪贴板。
+  const mailTimers = new Map<HTMLElement, number>();
+  const copyMail = async (chip: HTMLElement) => {
+    const parts = [...chip.childNodes]
+      .filter((node): node is Text => node.nodeType === 3)
+      .map(node => node.textContent?.trim() ?? '')
+      .filter(Boolean);
+    const address = parts.join('@');
+    if (!address.includes('@')) return;
+    let ok = false;
+    try {
+      if (win.navigator.clipboard?.writeText) {
+        await win.navigator.clipboard.writeText(address);
+        ok = true;
+      }
+    } catch { /* 退回下方 textarea 复制 */ }
+    if (!ok) {
+      const area = doc.createElement('textarea');
+      area.value = address;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      doc.body.appendChild(area);
+      area.select();
+      try { ok = doc.execCommand('copy'); } catch { ok = false; }
+      area.remove();
+    }
+    if (!live || !ok) return;
+    win.clearTimeout(mailTimers.get(chip));
+    chip.dataset.copied = '1';
+    if (status) status.textContent = '邮箱已复制';
+    mailTimers.set(chip, win.setTimeout(() => {
+      delete chip.dataset.copied;
+      if (status?.textContent === '邮箱已复制') status.textContent = '';
+      mailTimers.delete(chip);
+    }, 1800));
+  };
+  if (prose) {
+    prose.addEventListener('click', event => {
+      const chip = (event.target as Element | null)?.closest<HTMLAnchorElement>('a.copy-mail-chip');
+      if (!chip) return;
+      event.preventDefault();
+      void copyMail(chip);
+    }, options);
+  }
   return () => {
     live = false;
     events.abort();
     cancel();
     win.cancelAnimationFrame(frame);
     win.clearTimeout(timer);
+    for (const id of mailTimers.values()) win.clearTimeout(id);
+    mailTimers.clear();
     observer?.disconnect();
     edits?.disconnect();
   };

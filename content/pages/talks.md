@@ -15,6 +15,13 @@
 title: 说说
 intro: 短的、没成为文章的东西。碎碎念、随手拍的、看到的一句话，都放这儿。
 items:
+  - date: 2027-01-01
+    time: "00:00"
+    id: talk-20270101-newyear
+    text: 万物伊始，岁岁长明
+    images:
+      - src: newyear-2027.webp
+        alt: 北杉，新年快乐，我们的第一个跨年
   - date: 2026-12-31
     time: "23:59"
     id: talk-7ad7816a-12f9-4fee-b3e7-7548f2791922
