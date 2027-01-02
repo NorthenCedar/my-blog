@@ -187,8 +187,8 @@ groups:
         tags: [编辑器, AI编程, 开发工具]
       - name: Obsidian
         href: https://obsidian.md/download
-        summary: 用本地纯 Markdown 文件搭建个人知识库的跨平台笔记软件，支持双向链接、关系图谱与海量社区插件。
-        detail: 最大的优势是所有笔记都以最纯粹的 .md 文本保存在自己电脑本地，不绑定云端封闭格式——哪怕哪天不用 Obsidian 了，随便拿 Typora、VS Code 或记事本也能直接打开继续写，彻底告别数据焦虑。核心玩法是用双向链接把读书笔记、课堂错题、博客草稿和技术文档连成网，配合反向链接与全局关系图谱，随时能顺藤摸瓜找回相关上下文；再加上官方白板（Canvas）、LaTeX 数学公式、代码块渲染以及上千款社区插件（日程、看板、Git / WebDAV 多端同步等），从轻量随手记到重度学习与写作都能顺手接住，个人使用永久免费。
+        summary: 本地纯 Markdown 知识库软件，支持双向链接、关系图谱与海量插件，个人永久免费。
+        detail: 所有笔记以纯 .md 文件存在本地，不绑定封闭格式，随时可用任意编辑器打开。主打双向链接、白板（Canvas）、LaTeX 公式与上千款社区插件（看板、Git / WebDAV 同步等），个人使用完全免费。
         badge: 跨平台 · Markdown 笔记
         cta: 官网下载
         images: [/resources/covers/obsidian.webp]
@@ -210,8 +210,8 @@ groups:
         tags: [macOS虚拟机, GPU加速, 开源]
       - name: WebToEpub
         href: https://github.com/dteviot/WebToEpub
-        summary: 开源浏览器插件，一键将轻小说、网文与多章节网页打包导出为标准 EPUB 电子书。
-        detail: 支持 Chrome（含 Edge 等 Chromium 内核浏览器）与 Firefox（含安卓版 Firefox），内置 Kakuyomu、小说家になろう、Royal Road、AO3、Baka-Tsuki 等数百个轻小说与网文站点的专用解析器，并提供通用默认解析器。在目录页点开插件即可自动识别全部章节，自由筛选起止章节、调整标题顺序、设置封面与抓取限速间隔，支持暂停缓存与错误重试后一键打包成 EPUB 离线阅读；既可在浏览器扩展商店直接安装，也能从 GitHub 仓库手动加载最新版。
+        summary: 开源浏览器插件，一键将轻小说与多章节网文打包导出为标准 EPUB 电子书。
+        detail: 支持 Chrome / Edge 与 Firefox（含安卓版），内置 Kakuyomu、小说家になろう、AO3 等数百个网文站解析器。在目录页一键抓取章节、自选范围与封面并导出 EPUB 离线阅读，可在扩展商店或 GitHub 安装。
         badge: 浏览器插件 · 开源
         cta: 前往仓库
         images: [/resources/covers/webtoepub.webp]
@@ -254,8 +254,8 @@ groups:
     items:
       - name: Perplexity
         href: https://www.perplexity.ai/
-        summary: 主打“联网检索 + 逐句附带原始来源引用”的 AI 搜索引擎，查资料、做调研和核对事实极快。
-        detail: 和普通大模型纯靠记忆“自由发挥”不同，Perplexity 在你输入自然语言问题后会实时抓取多篇网页与官方文档，把零散信息提炼成结构化答案，并在每条关键结论后面附上可点击的原始出处角标，省去在传统搜索引擎里翻广告和营销号的功夫。日常做技术调研、查软件配置、比对方案差异或核对某条说法时，可以先快速扫一眼结论，再顺着引用链接直达原文确认细节，还支持在同一会话里连续追问、查看关联网页与图片；免费版就足以应付日常高频检索，网页端与手机 App 都很顺手。
+        summary: 联网检索并逐句附带原始来源引用的 AI 搜索引擎，查资料、核对事实极快。
+        detail: 输入问题后会实时抓取多篇网页与官方文档并整理成结构化结论，每条信息后附可点击的原文出处，省去在传统搜索引擎翻广告的功夫。支持连续追问，日常做技术调研与查资料很顺手，免费版已够用。
         badge: AI 搜索 · 带引用
         cta: 打开 Perplexity
         images: [/resources/covers/perplexity.webp]
