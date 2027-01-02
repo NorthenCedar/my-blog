@@ -4,6 +4,7 @@ import sitemap from '@astrojs/sitemap';
 import typegpu from 'unplugin-typegpu/vite';
 import { createVideoDevPlugin } from './src/lib/video-assets.mjs';
 import { createAudioDevPlugin } from './src/lib/audio-assets.mjs';
+import { createAvatarFilesPlugin } from './src/lib/avatar-files-plugin.mjs';
 import { isolateDraftMarkdown } from './src/lib/markdown-drafts.mjs';
 import { markdownContentPolicy } from './src/lib/markdown-content-policy.mjs';
 import { withPreservedIndent } from './src/lib/markdown-preserve-indent.mjs';
@@ -60,6 +61,7 @@ export default defineConfig({
     plugins: [
       createVideoDevPlugin(),
       createAudioDevPlugin(),
+      createAvatarFilesPlugin(),
       // ★ 2026-10-17：Jelly Slider 主题开关（原版 WebGPU 实现，src/vendor/jelly-slider/）。
       //   TypeGPU 的 'use gpu' 函数体必须在构建时抽取 shader 源码；
       //   没有这个插件，运行时报 "Missing metadata for tgpu.fn function body"。

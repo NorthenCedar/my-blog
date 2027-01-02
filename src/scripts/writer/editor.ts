@@ -4,14 +4,14 @@ import type { WriterDraft,WriterValue,WriterKind } from '../../lib/writer/model'
 import { publishedAssetHashes,writerKindLabel,writerImageLimit,writerAssetDirectory } from '../../lib/writer/model';
 import { createSaveController,type RecoveryCopy } from './save';
 import { createRecoveryStore,recoveryKey,type RecoveryRecord } from './recovery';
-import { prepareWriterImage } from './images';
+import { prepareWriterAvatar, prepareWriterImage } from './images';
 import { renderWriterMarkdown } from './preview';
 import { el,button,field,download,errorText,SAVE_LABELS } from './ui';
 import { JOB_LABELS } from './publish';
 import { showWriterStorage } from './storage';
 import { mountWriterBody } from './body-editor';
 import { restoreImageAssets, writerBodyImages } from './markdown';
-import { mountProjectFields,mountForgeFields,mountLinksFields,mountResourcesFields,renderForgePreview,projectImageReferences } from './forge-editor';
+import { mountProjectFields,mountForgeFields,mountLinksFields,mountResourcesFields,mountAvatarsFields,renderForgePreview,projectImageReferences } from './forge-editor';
 type Api=typeof writerApi;
 type Store=ReturnType<typeof createRecoveryStore>;
 type PendingImage={id:string;blob:Blob;alt:string;url:string;cover?:boolean;width?:number;height?:number;originalSize?:number};
@@ -48,7 +48,7 @@ export function mountWriterEditor(root:HTMLElement,api:Api,recovery:Store,option
   };
   const imageUrl=(sha:string)=>'/api/writer/assets?sha256='+sha;
   const newValue=(kind:WriterKind):WriterValue=>({fields:kind==='gallery'?{title:'',titleEn:'',date:today(),images:[],layout:'scatter',draft:true}:kind==='post'?{title:'',date:today(),summary:'',tags:[],draft:false}:kind==='project'?{title:'',summary:'',tagline:'',category:'',status:'',order:0,tags:[],visual:'image',effect:'auto',images:[],links:[]}:kind==='talk'?{date:today()}:{},body:'',assets:[]});
-  function markdownExport(){if(!controller)return;const d=controller.current();const text=d.kind!=='talk'?`---\n${Object.entries(d.value.fields).map(([k,v])=>JSON.stringify(k)+': '+JSON.stringify(v)).join('\n')}\n---\n${d.value.body}`:d.value.body;download(`${d.key}.md`,text,'text/markdown;charset=utf-8');}
+  function markdownExport(){if(!controller)return;const d=controller.current();if(d.kind==='forge'&&d.key==='avatars'){download('avatars.json',JSON.stringify(d.value.fields,null,2)+'\n','application/json;charset=utf-8');return;}const text=d.kind!=='talk'?`---\n${Object.entries(d.value.fields).map(([k,v])=>JSON.stringify(k)+': '+JSON.stringify(v)).join('\n')}\n---\n${d.value.body}`:d.value.body;download(`${d.key}.md`,text,'text/markdown;charset=utf-8');}
   async function recoveryExport(name:string,copy:RecoveryRecord){
     const pendingImages=await Promise.all((copy.pendingImages??[]).map(async image=>{const bytes=new Uint8Array(await image.blob.arrayBuffer()),hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));return {id:image.id,alt:image.alt,cover:image.cover,mime:image.blob.type,sha256:Array.from(hash,b=>b.toString(16).padStart(2,'0')).join(''),bytes:btoa(Array.from(bytes,b=>String.fromCharCode(b)).join(''))};}));
     download(`${name}-recovery.json`,JSON.stringify({format:'northcedar-writer-recovery-1',copy:{...copy,pendingImages}}));
@@ -71,7 +71,7 @@ export function mountWriterEditor(root:HTMLElement,api:Api,recovery:Store,option
           if(mode==='jobs'){await options.onJob?.(item.id);return;}
           const result=mode==='drafts'
             ?await api('/drafts?id='+item.id,{signal:selection})
-            :await api('/drafts',{method:'POST',body:JSON.stringify({action:'import',kind:mode==='links'||mode==='resources'?'forge':mode,key:item.key})});
+            :await api('/drafts',{method:'POST',body:JSON.stringify({action:'import',kind:mode==='links'||mode==='resources'||mode==='avatars'?'forge':mode,key:item.key})});
           await openDraft(result.draft,selection,true);
           if(!selection.aborted)catalog.open=matchMedia('(min-width:768px)').matches;
         },selection);
@@ -167,6 +167,11 @@ export function mountWriterEditor(root:HTMLElement,api:Api,recovery:Store,option
     const edit=()=>{if(controller){if(bodyEditor)working.value.body=bodyEditor.getMarkdown();const restored=restoreImageAssets(working.value.body,working.value.assets,knownImages);if(restored.length!==working.value.assets.length){working.value.assets=restored;renderImages();}controller.edit(working.value);if(!preview.hidden)renderPreview();}};
     const resolveImage=(source:string)=>{
       if(source.startsWith('writer-asset:')){const sha=source.slice(13);return knownImages.has(sha)?imageUrl(sha):null;}
+      if(working.kind==='forge'&&working.key==='avatars'){
+        const raw=source.trim().replace(/^\/avatars\//,'');
+        if(!raw||raw.includes('..')||!/^[\p{L}\p{N}_ .-]+\.(?:svg|png|jpe?g|webp|avif)$/u.test(raw)) return null;
+        return working.base?`/api/writer/content?commit=${working.base.commit}&image=${encodeURIComponent('public/avatars/'+raw)}`:'/avatars/'+raw;
+      }
       if(working.kind==='forge'&&(working.key==='links'||working.key==='resources')){
         const raw=source.trim();
         if(!raw) return null;
@@ -293,12 +298,12 @@ export function mountWriterEditor(root:HTMLElement,api:Api,recovery:Store,option
       if(pending.length) throw Error('还有未处理的待上传图片');
       const existing=publishedAssetHashes(working.base);
       if(working.value.assets.filter(a=>!existing.has(a.sha256)).length>=writerImageLimit(working.kind,working.key)) throw Error('上传图片数量已达上限');
-      const prepared=await prepareWriterImage(file);
+      const prepared=working.key==='avatars'?await prepareWriterAvatar(file):await prepareWriterImage(file);
       URL.revokeObjectURL(prepared.previewUrl);
       if(ticket!==generation) throw Error('编辑会话已切换，请重新上传');
       const result=await api<{sha256:string}>('/assets',{method:'POST',headers:{'Content-Type':'image/webp'},body:prepared.blob});
       if(ticket!==generation) throw Error('编辑会话已切换，请重新上传');
-      const fallbackAlt=working.key==='resources'?'资源封面':'友链头像';
+      const fallbackAlt=working.key==='resources'?'资源封面':working.key==='avatars'?'访客默认头像':'友链头像';
       if(!working.value.assets.some(a=>a.sha256===result.sha256)) working.value.assets.push({sha256:result.sha256,alt:file.name||fallbackAlt});
       knownImages.set(result.sha256,working.value.assets.find(a=>a.sha256===result.sha256)!);
       return 'writer-asset:'+result.sha256;
@@ -308,6 +313,7 @@ export function mountWriterEditor(root:HTMLElement,api:Api,recovery:Store,option
     if(working.kind==='forge'){
       if(working.key==='links')mountLinksFields(fields,{value:working.value,onChange:edit,onError:showError,resolveImage,uploadAvatar:uploadStructuredAsset});
       else if(working.key==='resources')mountResourcesFields(fields,{value:working.value,onChange:edit,onError:showError,resolveImage,uploadAvatar:uploadStructuredAsset});
+      else if(working.key==='avatars')mountAvatarsFields(fields,{value:working.value,onChange:edit,onError:showError,resolveImage,uploadAvatar:uploadStructuredAsset});
       else mountForgeFields(fields,{value:working.value,onChange:edit,onError:showError,resolveImage});
     }
     else bodyEditor=mountWriterBody(bodyLabel,working.value.body,{onChange:edit,resolveImage,onImageFiles:input=>void perform(()=>files(input)),onError:showError});
@@ -379,7 +385,7 @@ export function mountWriterEditor(root:HTMLElement,api:Api,recovery:Store,option
     const deleteDraft=button('删除这份云端草稿',()=>perform(async()=>{if(!confirm(`删除「${working.value.fields.title??working.key}」草稿及其已结束任务？网站上已发布的内容会保留。建议先导出。`))return;await api('/drafts',{method:'POST',body:JSON.stringify({action:'delete',id:working.id,revision:controller!.current().revision})});await controller!.dispose();controller=null;active=null;generation++;releaseUrls();pane.replaceChildren(el('p','草稿已删除，已发布内容仍在网站上。'));await loadList('drafts');}));
     pane.append(tools,status,backup,fields);if(working.kind!=='forge')pane.append(bodyLabel);pane.append(preview);if(working.kind!=='forge')pane.append(imageSection);if(working.kind==='post'||working.kind==='talk')pane.append(audioSection);pane.append(metadata,conflict,publishing,el('p',options.publish?'保存不会发布，点击发布后还需确认本次内容。':'发布尚未配置；私密草稿仍可保存和导出。','writer-note'),deleteDraft);renderImages();renderAudio();void controller.ready;
   }
-  navigation.setAttribute('aria-label','内容分类');for(const [mode,label]of [['drafts','草稿'],['post','文章'],['talk','说说'],['links','友链'],['resources','资源'],['project','造物台项目'],['gallery','相册'],['forge','页面文案'],['jobs','发布记录']])navigation.append(button(label,()=>perform(()=>loadList(mode))));
+  navigation.setAttribute('aria-label','内容分类');for(const [mode,label]of [['drafts','草稿'],['post','文章'],['talk','说说'],['links','友链'],['resources','资源'],['avatars','头像'],['project','造物台项目'],['gallery','相册'],['forge','页面文案'],['jobs','发布记录']])navigation.append(button(label,()=>perform(()=>loadList(mode))));
   const newButtons=el('div','','writer-toolbar');newButtons.append(button('新文章',()=>start('post'),'primary'),button('新说说',()=>start('talk')),button('新项目',()=>start('project')),button('新相册',()=>start('gallery')));sidebar.prepend(newButtons);
   const storage=el('div','','writer-storage');storage.append(button('配图占用与清理',()=>perform(async()=>{await flush();await showWriterStorage(pane,api);})));sidebar.append(storage);
   pane.append(el('h2',`你好，${options.user.nickname}`),el('p','选择一份草稿，或写下新的文章、说说与造物台项目。造物台页面文案可从左侧导入编辑。保存只会留在你的私密空间里。'));

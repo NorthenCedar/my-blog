@@ -91,3 +91,26 @@ export async function prepareWriterImage(file:File|Blob){
     return invalid('压缩后仍超过 300 KiB，请先裁剪、缩小或选择更简单的图片');
   }finally{if('close'in image)image.close();if(temporary)URL.revokeObjectURL(temporary);}
 }
+/** 访客默认头像预处理：按 EXIF 方向矫正后居中裁切为 320×320 正方形 WebP。 */
+export async function prepareWriterAvatar(file:File|Blob){
+  if(file.size>20*1024*1024)invalid('原图不能超过 20 MiB，请先缩小');
+  const rawBytes=new Uint8Array(await file.arrayBuffer());
+  inspectInputImage(rawBytes);
+  const source=extractBestIcoBlob(rawBytes)??file;
+  let image:ImageBitmap|HTMLImageElement,temporary:string|undefined;
+  try{image=await createImageBitmap(source,{imageOrientation:'from-image'});}catch{
+    temporary=URL.createObjectURL(source);image=await new Promise<HTMLImageElement>((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('浏览器无法解码这张图片，请换一张'));img.src=temporary!;}).catch(error=>{URL.revokeObjectURL(temporary!);throw error;});
+  }
+  try{
+    const rawWidth=image.width,rawHeight=image.height;if(!rawWidth||!rawHeight||rawWidth*rawHeight>40_000_000)invalid('图片解码尺寸超限');
+    const side=Math.min(rawWidth,rawHeight),sx=Math.floor((rawWidth-side)/2),sy=Math.floor((rawHeight-side)/2),size=320;
+    const canvas=document.createElement('canvas');canvas.width=size;canvas.height=size;const context=canvas.getContext('2d');if(!context)invalid('浏览器无法处理图片');
+    context.drawImage(image,sx,sy,side,side,0,0,size,size);
+    for(const quality of [.86,.78,.68,.58]){
+      const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/webp',quality));
+      if(!blob||blob.type!=='image/webp')invalid('浏览器不支持 WebP 压缩，请换用较新的浏览器');
+      if(blob.size<=300*1024)return {blob,width:size,height:size,previewUrl:URL.createObjectURL(blob),originalSize:file.size};
+    }
+    return invalid('压缩后仍超过 300 KiB，请换一张更简单的图片');
+  }finally{if('close'in image)image.close();if(temporary)URL.revokeObjectURL(temporary);}
+}

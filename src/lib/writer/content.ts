@@ -5,6 +5,7 @@ import { TAGS } from '../../tag-registry.ts';
 import { projectSchema,safeLink } from '../project-schema.ts';
 import { forgePageSchema } from '../forge-page-schema.ts';
 import { resourcesPageSchema } from '../resources-schema.ts';
+import { PROTECTED_AVATAR_IDS } from '../visitor-avatars.ts';
 import { z } from 'astro/zod';
 import MarkdownIt from 'markdown-it';
 import { requireContentLink } from '../content-urls.mjs';
@@ -30,7 +31,14 @@ function split(text:string){
 }
 export function readPost(text:string):WriterValue{
   const {doc,body}=split(text);
-  return {fields:doc.toJS({maxAliasCount:0}),body,assets:[]};
+  return {fields:doc.toJS({maxAliasCount:0}),body,assets:[],audios:[]};
+}
+export function readAvatars(text:string):WriterValue{
+  if(utf8Length(text)>256*1024) writerFail(413,'content_too_large','头像配置文件过大，请在本地处理');
+  let parsed:unknown;
+  try{parsed=JSON.parse(text);}catch{return bad('头像配置文件不是合法 JSON');}
+  if(!parsed||typeof parsed!=='object'||Array.isArray(parsed)||!Array.isArray((parsed as Record<string,unknown>).groups)) return bad('头像配置文件缺少 groups 列表');
+  return {fields:parsed as Record<string,unknown>,body:'',assets:[],audios:[]};
 }
 function talkNodes(text:string){
   const source=split(text),sequence=source.doc.get('items',true);
@@ -178,6 +186,31 @@ const linksPageSchema = z.object({
     items: z.array(linkItemSchema).max(60),
   }).passthrough()).min(1).max(12),
 }).passthrough();
+const avatarItemSchema = z.object({
+  id: z.string().trim().regex(/^[a-z0-9][a-z0-9_-]{0,47}$/, '头像标识只能包含小写字母、数字、下划线与连字符').refine(v=>v!=='silence','silence 为兼容旧账户的保留标识，请换一个'),
+  title: z.string().trim().min(1, '头像名称不能为空').max(24, '头像名称最多 24 字'),
+  file: z.string().trim().refine(v=>/^writer-asset:[a-f0-9]{64}$/.test(v)||(/^[\p{L}\p{N}_ .-]+\.(?:svg|png|jpe?g|webp|avif)$/u.test(v)&&!v.includes('..')),'头像文件须为安全文件名或已上传图片'),
+});
+const avatarsPageSchema = z.object({
+  title: z.string().trim().min(1).max(60).optional(),
+  groups: z.array(z.object({
+    title: z.string().trim().min(1, '分组名称不能为空').max(40, '分组名称最多 40 字'),
+    items: z.array(avatarItemSchema).max(60),
+  })).min(1, '至少保留一个头像分组').max(12),
+}).superRefine((data,ctx)=>{
+  const seen=new Set<string>();
+  for(let gi=0;gi<data.groups.length;gi++){
+    const items=data.groups[gi].items;
+    for(let ii=0;ii<items.length;ii++){
+      const id=items[ii].id;
+      if(seen.has(id)) ctx.addIssue({code:z.ZodIssueCode.custom,path:['groups',gi,'items',ii,'id'],message:`头像标识 ${id} 重复`});
+      seen.add(id);
+    }
+  }
+  for(const requiredId of PROTECTED_AVATAR_IDS){
+    if(!seen.has(requiredId)) ctx.addIssue({code:z.ZodIssueCode.custom,path:['groups'],message:`兼容历史账户的内置头像 ${requiredId} 不能删除（可改名或移动分组）`});
+  }
+});
 function checkProjectBodyImages(body:string,assets:WriterValue['assets'],allowPrivate=true){
   const known=new Set(assets.map(asset=>'writer-asset:'+asset.sha256));
   const visit=(tokens:ReturnType<MarkdownIt['parse']>)=>{
@@ -216,6 +249,15 @@ export function validatePublish(kind:WriterDraft['kind'],value:WriterValue,base:
     return;
   }
   if(kind==='forge'){
+    if(key==='avatars'){
+      const checked=avatarsPageSchema.safeParse(value.fields);
+      if(!checked.success)bad('头像资料不完整：'+checked.error.issues[0].path.join('.')+'，'+checked.error.issues[0].message);
+      const uploaded=new Set(value.assets.map(a=>'writer-asset:'+a.sha256));
+      for(const group of checked.data.groups)for(const item of group.items){
+        if(item.file.startsWith('writer-asset:')&&!uploaded.has(item.file))bad('头像引用了未上传的图片');
+      }
+      return;
+    }
     if(key==='resources'||(key!=='links'&&!('mine' in value.fields)&&Array.isArray(value.fields.groups))){
       const checked=resourcesPageSchema.safeParse(value.fields);
       if(!checked.success)bad('资源资料不完整：'+checked.error.issues[0].path.join('.')+'，'+checked.error.issues[0].message);
@@ -301,14 +343,21 @@ export function planChanges(draft:Pick<WriterDraft,'kind'|'key'|'base'|'value'>,
           .filter((v):v is string=>typeof v==='string'&&v.startsWith('writer-asset:'))
       )
     :null;
-  const assetFilter=galleryReferences??linksReferences??resourcesReferences;
+  const avatarsReferences=kind==='forge'&&key==='avatars'
+    ?new Set(
+        ((value.fields.groups as Array<{items:Array<{file?:string}>}>)??[])
+          .flatMap(g=>g.items.map(it=>it.file))
+          .filter((v):v is string=>typeof v==='string'&&v.startsWith('writer-asset:'))
+      )
+    :null;
+  const assetFilter=galleryReferences??linksReferences??resourcesReferences??avatarsReferences;
   for(const asset of value.assets){
     if(assetFilter&&!assetFilter.has('writer-asset:'+asset.sha256))continue;
     const bytes=assetBytes.get(asset.sha256);if(!bytes||writerHash(bytes)!==asset.sha256) bad('配图缺失或摘要不一致，请重新上传');
     if(!directory)bad('页面文案不能发布配图');
     changes.push({path:`${directory}writer-${asset.sha256}.webp`,bytes});
   }
-  const resolve=(sha:string)=>{if(!known.has(sha)) return bad('正文引用了未保存的图片');return `${kind==='talk'?'':kind==='forge'&&key==='links'?'/avatars/friends/':kind==='forge'&&key==='resources'?'/resources/covers/':'./'}writer-${sha}.webp`;};
+  const resolve=(sha:string)=>{if(!known.has(sha)) return bad('正文引用了未保存的图片');return `${kind==='talk'||(kind==='forge'&&key==='avatars')?'':kind==='forge'&&key==='links'?'/avatars/friends/':kind==='forge'&&key==='resources'?'/resources/covers/':'./'}writer-${sha}.webp`;};
   let text:string;
   if(kind==='project'||kind==='forge'||kind==='gallery'){
     if(draft.base?currentText!==draft.base.text:currentText!==null)return conflict();
@@ -363,6 +412,22 @@ export function planChanges(draft:Pick<WriterDraft,'kind'|'key'|'base'|'value'>,
           }):g.items,
         }));
       }
+    }
+    if(kind==='forge'&&key==='avatars'){
+      const parsed=avatarsPageSchema.parse(fields);
+      const next={
+        title: parsed.title ?? '默认头像',
+        groups: parsed.groups.map(g=>({
+          title: g.title,
+          items: g.items.map(it=>({
+            id: it.id,
+            title: it.title,
+            file: it.file.startsWith('writer-asset:')?resolve(it.file.slice(13)):it.file,
+          })),
+        })),
+      };
+      changes.unshift({path:writerTargetPath(kind,key),bytes:new TextEncoder().encode(JSON.stringify(next,null,2)+'\n')});
+      return changes;
     }
     const body=kind==='project'?replaceImages(value.body,resolve,true):value.body;
     if(kind==='project')checkProjectBodyImages(body,value.assets,false);

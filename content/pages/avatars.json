@@ -1,0 +1,43 @@
+{
+  "title": "默认头像",
+  "groups": [
+    {
+      "title": "科幻图案",
+      "items": [
+        { "id": "helix", "title": "双螺旋", "file": "helix.svg" },
+        { "id": "orbit", "title": "星轨", "file": "orbit.svg" },
+        { "id": "infinity", "title": "无限环", "file": "infinity.svg" },
+        { "id": "lunar-eclipse", "title": "星蚀", "file": "lunar-eclipse.webp" }
+      ]
+    },
+    {
+      "title": "Q 版",
+      "items": [
+        { "id": "leaf", "title": "多萝西", "file": "dorothy-comic.png" },
+        { "id": "flask", "title": "白面鸮", "file": "ptilopsis-comic.png" },
+        { "id": "crystal", "title": "缪尔赛思", "file": "muelsyse-comic.png" }
+      ]
+    },
+    {
+      "title": "游戏立绘",
+      "items": [
+        { "id": "dorothy", "title": "多萝西", "file": "dorothy-fate.png" },
+        { "id": "ptilopsis", "title": "白面鸮", "file": "ptilopsis-quiescence.png" },
+        { "id": "muelsyse", "title": "缪尔赛思", "file": "muelsyse-golden.png" }
+      ]
+    },
+    {
+      "title": "站长喜欢",
+      "items": [
+        { "id": "fav-hood", "title": "逢坂大河", "file": "fav-hood.webp" },
+        { "id": "fav-azure", "title": "耶拉", "file": "fav-azure.webp" },
+        { "id": "fav-lily", "title": "华法琳", "file": "fav-lily.webp" },
+        { "id": "fav-veil", "title": "七草荠", "file": "fav-veil.webp" },
+        { "id": "fav-dorothy-dove", "title": "多萝西", "file": "fav-dorothy-dove.webp" },
+        { "id": "fav-dorothy-inf", "title": "多萝西", "file": "fav-dorothy-inf.webp" },
+        { "id": "fav-taiga", "title": "逢坂大河", "file": "fav-taiga.webp" },
+        { "id": "fav-pink", "title": "塔莉娅", "file": "fav-pink.webp" }
+      ]
+    }
+  ]
+}

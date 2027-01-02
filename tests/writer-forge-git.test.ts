@@ -2,7 +2,7 @@ import { expect,it,vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gitFixture } from './_writer-git';
-import { readPost,writerHash } from '../src/lib/writer/content';
+import { readAvatars,readPost,writerHash } from '../src/lib/writer/content';
 import { prepare,assertCandidate,verifySnapshotCandidate } from '../scripts/writer/prepare.mjs';
 import { publish } from '../scripts/writer/publish.mjs';
 vi.setConfig({testTimeout:30000});
@@ -80,4 +80,29 @@ it('资源候选支持导出已引用的上传封面与模块内容配图到 pub
   expect(savedResources).toContain(`/resources/covers/writer-${sha}.webp`);
   expect(savedResources).toContain(`/resources/covers/writer-${sha2}.webp`);
   expect(savedResources).toContain(existingItemName);
+});
+
+it('头像候选支持导出上传头像到 public/avatars/ 并阻止删除历史内置头像',()=>{
+  const git=gitFixture(),text=readFileSync('content/pages/avatars.json','utf8');
+  git.cloudCommit('content/pages/avatars.json',text);
+  const value=readAvatars(text);
+  const bytes=new Uint8Array([1,2,3,4,5,6]),sha=writerHash(bytes);
+  const groups=value.fields.groups as Array<{title:string;items:Array<{id:string;title:string;file:string}>}>;
+  groups.at(-1)!.items.push({id:'av-cloud-1',title:'云端测试',file:'writer-asset:'+sha});
+  value.assets=[{sha256:sha,alt:'云端测试'}];
+  const snapshot={kind:'forge',key:'avatars',base:{commit:git.must(git.cloud,['rev-parse','HEAD']),blobSha:'1'.repeat(40),text},value};
+  const assets=new Map([[sha,bytes]]);
+  const prepared=prepare({repoDir:git.cloud,snapshot,assets,jobId:'f'.repeat(32)});
+  expect(prepared.paths).toEqual(['content/pages/avatars.json',`public/avatars/writer-${sha}.webp`]);
+  verifySnapshotCandidate({repoDir:git.cloud,prepared,snapshot,assets});
+  const saved=JSON.parse(readFileSync(join(git.cloud,'content/pages/avatars.json'),'utf8'));
+  const uploadedItem=saved.groups.at(-1).items.find((it:{id:string})=>it.id==='av-cloud-1');
+  expect(uploadedItem).toEqual({id:'av-cloud-1',title:'云端测试',file:`writer-${sha}.webp`});
+
+  const git2=gitFixture();
+  git2.cloudCommit('content/pages/avatars.json',text);
+  const broken=readAvatars(text);
+  const bGroups=broken.fields.groups as Array<{title:string;items:Array<{id:string;title:string;file:string}>}>;
+  bGroups[0].items=bGroups[0].items.filter(it=>it.id!=='helix');
+  expect(()=>prepare({repoDir:git2.cloud,snapshot:{kind:'forge',key:'avatars',base:{commit:git2.must(git2.cloud,['rev-parse','HEAD']),blobSha:'1'.repeat(40),text},value:broken},assets:new Map(),jobId:'f'.repeat(32)})).toThrow(/不能删除/);
 });

@@ -1,24 +1,7 @@
-/** 默认头像静态文件名清单，供匿名留言轻量随机分配，与 DEFAULT_AVATARS 保持逐一同步（由测试校验）。 */
-export const DEFAULT_AVATAR_FILES = [
-  'helix.svg',
-  'orbit.svg',
-  'infinity.svg',
-  'lunar-eclipse.webp',
-  'dorothy-comic.png',
-  'ptilopsis-comic.png',
-  'muelsyse-comic.png',
-  'dorothy-fate.png',
-  'ptilopsis-quiescence.png',
-  'muelsyse-golden.png',
-  'fav-hood.webp',
-  'fav-azure.webp',
-  'fav-lily.webp',
-  'fav-veil.webp',
-  'fav-dorothy-dove.webp',
-  'fav-dorothy-inf.webp',
-  'fav-taiga.webp',
-  'fav-pink.webp',
-] as const;
+import avatarCatalog from '../../content/pages/avatars.json' with { type: 'json' };
+
+/** 默认头像静态文件名清单（Vite 构建期由 avatar-files-plugin 静态内联为纯文件名数组，避免文章页打包分组元数据）。 */
+export const DEFAULT_AVATAR_FILES: readonly string[] = avatarCatalog.groups.flatMap(group => group.items.map(item => item.file));
 
 /** 匿名留言按类型与 ID 做 32 位哈希，均匀随机映射到全部默认头像；新增头像自动参与，同条留言刷新稳定。 */
 export function anonymousAvatarUrl(kind: string, id: number) {
