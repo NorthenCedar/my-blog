@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { DEFAULT_AVATARS } from '../src/lib/visitor-avatars';
 import { profileOf } from '../functions/api/_lib/visitor-core';
 import { publicUser, type Account } from '../functions/api/_lib/visitor-store';
 
@@ -20,6 +21,21 @@ describe('默认头像兼容已有账户', () => {
   it('旧赫默立绘记录兼容为白面鸮幽静，新设置使用白面鸮标识', () => {
     expect(profileOf({ nickname: '读者', avatar: 'silence' }, false).avatar).toBe('silence');
     expect(publicUser(account('silence'), { COMMENTS_DB: {} as D1Database }).avatarUrl).toBe('/avatars/ptilopsis-quiescence.png');
+  });
+  it('科幻图案新增星蚀与站长喜欢分组共 9 枚 WebP 头像均可选中且文件有效', () => {
+    const scifi = DEFAULT_AVATARS.filter(a => a.group === '科幻图案');
+    expect(scifi.map(a => a.id)).toContain('lunar-eclipse');
+    const favorites = DEFAULT_AVATARS.filter(a => a.group === '站长喜欢');
+    expect(favorites).toHaveLength(8);
+    for (const item of [scifi.find(a => a.id === 'lunar-eclipse')!, ...favorites]) {
+      expect(profileOf({ nickname: '读者', avatar: item.id }, false).avatar).toBe(item.id);
+      const url = publicUser(account(item.id), { COMMENTS_DB: {} as D1Database }).avatarUrl;
+      expect(url).toBe(item.url);
+      expect(url.endsWith('.webp')).toBe(true);
+      const image = readFileSync(new URL('../public' + url, import.meta.url));
+      expect(image.subarray(0, 4).toString('ascii')).toBe('RIFF');
+      expect(image.subarray(8, 12).toString('ascii')).toBe('WEBP');
+    }
   });
   it('上传的私人头像优先于默认头像，未知 ID 不能成为图片路径', () => {
     const version = 'b'.repeat(32);
