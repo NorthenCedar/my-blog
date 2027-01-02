@@ -208,6 +208,14 @@ groups:
         cta: 前往仓库
         images: [/resources/covers/reims-go.webp]
         tags: [macOS虚拟机, GPU加速, 开源]
+      - name: WebToEpub
+        href: https://github.com/dteviot/WebToEpub
+        summary: 开源浏览器插件，一键将轻小说、网文与多章节网页打包导出为标准 EPUB 电子书。
+        detail: 支持 Chrome（含 Edge 等 Chromium 内核浏览器）与 Firefox（含安卓版 Firefox），内置 Kakuyomu、小说家になろう、Royal Road、AO3、Baka-Tsuki 等数百个轻小说与网文站点的专用解析器，并提供通用默认解析器。在目录页点开插件即可自动识别全部章节，自由筛选起止章节、调整标题顺序、设置封面与抓取限速间隔，支持暂停缓存与错误重试后一键打包成 EPUB 离线阅读；既可在浏览器扩展商店直接安装，也能从 GitHub 仓库手动加载最新版。
+        badge: 浏览器插件 · 开源
+        cta: 前往仓库
+        images: [/resources/covers/webtoepub.webp]
+        tags: [浏览器插件, EPUB, 开源]
   - title: 修图与摄影
     note: 桌面端与手机端常用调色、修图和视频剪辑工具。
     items:
