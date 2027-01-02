@@ -69,7 +69,8 @@ describe('全站导航抽屉 · 横向溢出', () => {
     expect(SRC).toContain('nav-item-in');
     const baseCss = readFileSync(join(ROOT, 'src/styles/base.css'), 'utf8');
     expect(baseCss).toMatch(/:is\(\.site-staggered\[data-open\],\s*\.navshell\[open\][^)]*\)\s*>\s*\.inner-scroll-frame/);
-    expect(baseCss).toMatch(/animation:\s*inner-scroll-in\s+\.48s/);
+    expect(baseCss).toMatch(/animation:\s*inner-scroll-in\s+\.36s[^;]*\.78s/);
+    expect(baseCss).toMatch(/animation:\s*inner-scroll-out\s+\.22s/);
   });
 
   it('打开态选择器跨了壳 —— 用后代而非同级兄弟', () => {

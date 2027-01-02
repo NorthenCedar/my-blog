@@ -164,20 +164,27 @@ html { scrollbar-color: var(--scrollbar-thumb) transparent; }
 .staggered-menu-panel[inert] + .inner-scroll-frame {
   opacity: 0;
   visibility: hidden;
-  transition: opacity .22s ease, visibility 0s linear .22s;
 }
 :is(.site-staggered[data-open], .navshell[open], .navtog:checked ~ .navshell) > .inner-scroll-frame {
-  animation: inner-scroll-in .48s var(--ease-interact, ease-out) .42s both;
+  /* 面板滑入耗时约 0.78s，待菜单完全到位后再柔和淡入右侧滚动条。 */
+  animation: inner-scroll-in .36s var(--ease-interact, ease-out) .78s both;
+}
+.site-menu-dialog[data-closing] .site-staggered > .inner-scroll-frame {
+  animation: inner-scroll-out .22s ease both;
 }
 @keyframes inner-scroll-in {
   from { opacity: 0; visibility: hidden; }
   to { opacity: 1; visibility: visible; }
 }
+@keyframes inner-scroll-out {
+  from { opacity: 1; visibility: visible; }
+  to { opacity: 0; visibility: hidden; }
+}
 @media (prefers-reduced-motion: reduce) {
-  :is(.site-staggered[data-open], .navshell[open], .navtog:checked ~ .navshell) > .inner-scroll-frame {
+  :is(.site-staggered[data-open], .navshell[open], .navtog:checked ~ .navshell) > .inner-scroll-frame,
+  .site-menu-dialog[data-closing] .site-staggered > .inner-scroll-frame {
     animation: none;
   }
-  .staggered-menu-panel[inert] + .inner-scroll-frame { transition: none; }
 }
 
 /* 原生视频控件在浏览器的内部树里，普通 * 选不到；控件自己的 UA 光标会盖过继承。

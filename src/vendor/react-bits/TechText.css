@@ -14,8 +14,13 @@
 }
 
 [data-tech-title-static] { position: relative; }
+[data-tech-title-mounted] { position: relative; z-index: 12; }
+:is(.pagehead, .archive-hero, .archive-heading, .post-head, .band-copy):has([data-tech-title-mounted]) {
+  position: relative;
+  z-index: 12;
+}
 .tech-heading-source { display: contents; }
-.tech-heading-layer { position: absolute; inset: 0; pointer-events: none; visibility: hidden; }
+.tech-heading-layer { position: absolute; inset: 0; z-index: 1; pointer-events: none; visibility: hidden; }
 .tech-heading-layer .tech-text { pointer-events: auto; }
 [data-tech-ready] > .tech-heading-layer { visibility: visible; }
 [data-tech-ready] .tech-heading-source { visibility: hidden; }

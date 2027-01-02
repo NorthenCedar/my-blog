@@ -121,10 +121,13 @@ describe('归档页索引卷尺：刻度、降级与弹簧', () => {
     expect(CODE).toMatch(/setCursor\(targetFor\(\)\)/);
   });
 
-  it('装置是叠加层：脚本只读 DOM 增强，不重建列表', () => {
+  it('装置是叠加层：脚本只读 DOM 增强，不重建列表，且读数不压住顶端年份刻度', () => {
     // 脚本读 .tape-tick / .yeargroup，不创建文章条目
     expect(CODE).toContain('querySelector');
     expect(CODE).not.toContain('innerHTML');
+    expect(CODE, '应按真实年份分组锚点分段映射游标与读数').toContain('measureGroups');
+    expect(ACSS, '读数区应悬于轨道顶之上（bottom: calc(100% + ...)），避免与 top:0% 的年份刻度重叠')
+      .toMatch(/\.tape-readout\s*\{[^}]*bottom:\s*calc\(100%\s*\+/);
   });
 });
 

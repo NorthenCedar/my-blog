@@ -64,12 +64,53 @@ onPage(({document, window, addEventListener, matchMedia, ResizeObserver}) => {
   /* 游标：二阶欠阻尼弹簧（轻过冲）。游标值域 = 轨道高。 */
   const spring = createSpring(0, { stiffness: 170, damping: 18 });
 
-  /* 当前滚动进度 → 游标目标（轨道顶 = 最新年，底 = 最早年） */
+  /* 当前滚动进度 → 游标目标（按各可见年份分组的真实滚动区间分段映射到对应刻度段，
+     使 1 篇的年份滚出视口时立刻跨过中点切到下一年，同时保留全程平滑进度）。 */
   const scroller = () => document.scrollingElement || document.documentElement;
   const scrollable = () => Math.max(1, scroller().scrollHeight - window.innerHeight);
+  let groupAnchors: { idx: number; start: number }[] = [];
+  const measureGroups = () => {
+    const scrollTop = scroller().scrollTop;
+    const maxScroll = scrollable();
+    const refY = Math.min(window.innerHeight * 0.3, 200);
+    const visible: { idx: number; start: number }[] = [];
+    for (let i = 0; i < yearPos.length; i++) {
+      const g = groups.get(yearPos[i].year);
+      if (!g || g.hidden) continue;
+      const top = g.getBoundingClientRect().top + scrollTop;
+      const prevStart = visible.at(-1)?.start ?? -1;
+      const start = visible.length === 0 ? 0 : Math.max(prevStart + 1, Math.min(maxScroll, top - refY));
+      visible.push({ idx: i, start });
+    }
+    groupAnchors = visible;
+  };
   const targetFor = () => {
-    const p = Math.min(1, Math.max(0, scroller().scrollTop / scrollable()));
-    return p * trackH;
+    const scrollTop = scroller().scrollTop;
+    const maxScroll = scrollable();
+    if (groupAnchors.length === 0 || yearPos.length <= 1) {
+      const p = Math.min(1, Math.max(0, scrollTop / maxScroll));
+      return p * trackH;
+    }
+    if (groupAnchors.length === 1) {
+      return yearPos[groupAnchors[0].idx].y;
+    }
+    const lastIndex = yearPos.length - 1;
+    // 找当前滚动落入的年份分组区间，并线性映射到轨道上属于该年份的区段 [segStart, segEnd]
+    let k = 0;
+    for (let i = 1; i < groupAnchors.length; i++) {
+      if (scrollTop >= groupAnchors[i].start) k = i;
+      else break;
+    }
+    const cur = groupAnchors[k];
+    const next = groupAnchors[k + 1];
+    const s0 = cur.start;
+    const s1 = next ? next.start : maxScroll;
+    const frac = s1 > s0 ? Math.min(1, Math.max(0, (scrollTop - s0) / (s1 - s0))) : 1;
+    const prevIdx = k > 0 ? groupAnchors[k - 1].idx : cur.idx;
+    const nextIdx = next ? next.idx : cur.idx;
+    const segStart = k === 0 ? 0 : ((prevIdx + cur.idx) * 0.5 / lastIndex) * trackH;
+    const segEnd = next ? ((cur.idx + nextIdx) * 0.5 / lastIndex) * trackH : trackH;
+    return segStart + frac * (segEnd - segStart);
   };
   const yearAt = (y: number) => {
     const p = trackH > 0 ? Math.min(1, Math.max(0, y / trackH)) : 0;
@@ -78,11 +119,13 @@ onPage(({document, window, addEventListener, matchMedia, ResizeObserver}) => {
     return yearPos[idx];
   };
 
-  /* 「卷过的刻度留墨」：游标上方（已滚过）的刻度加 .past */
+  /* 「卷过的刻度留墨」：游标上方（已滚过）或当前已进入的年份刻度加 .past */
   const paintPast = (y: number) => {
+    const cur = yearAt(y);
+    const curIdx = yearPos.indexOf(cur);
     for (let i = 0; i < yearPos.length; i++) {
       const el = ticks[i];
-      const above = yearPos[i].y <= y + 0.5; // 刻度位置 ≤ 游标 ⇒ 已卷过
+      const above = yearPos[i].y <= y + 0.5 || i <= curIdx;
       el.classList.toggle('past', above);
     }
   };
@@ -118,6 +161,7 @@ onPage(({document, window, addEventListener, matchMedia, ResizeObserver}) => {
     for (let i = 0; i < ticks.length; i++) {
       yearPos[i].y = (parseFloat(ticks[i].dataset.pos!) / 100) * trackH;
     }
+    measureGroups();
     spring.snap(targetFor());
     render(0);
   };
@@ -125,6 +169,8 @@ onPage(({document, window, addEventListener, matchMedia, ResizeObserver}) => {
   desktop.addEventListener('change', measure);
   const sizeObserver = new ResizeObserver(measure);
   sizeObserver.observe(track);
+  const groupsHost = document.querySelector<HTMLElement>('[data-groups]');
+  if (groupsHost) sizeObserver.observe(groupsHost);
 
   /* 首帧：游标直接停在当前进度（入场不做滑行动画 —— 初始 scrollTop 在顶部，滑了也看不见） */
   measure();

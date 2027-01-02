@@ -48,6 +48,7 @@ export function mountSiteMenu(anchor: HTMLButtonElement, fallback: HTMLElement) 
   }
 
   function onMenuOpen() {
+    delete dialog.dataset.closing;
     syncInk();
     gsap.set(toggle, anchorPosition());
     anchor.dataset.menuMounted = '';
@@ -61,6 +62,10 @@ export function mountSiteMenu(anchor: HTMLButtonElement, fallback: HTMLElement) 
 
   function onMenuClose() {
     closing = true;
+    const scrollFrame = panel.nextElementSibling as HTMLElement | null;
+    if (scrollFrame?.classList.contains('inner-scroll-frame') && Number.parseFloat(getComputedStyle(scrollFrame).opacity) > 0.05) {
+      dialog.dataset.closing = '';
+    }
     toggle.focus({ preventScroll: true });
     panel.inert = true;
     syncInk();
@@ -79,6 +84,7 @@ export function mountSiteMenu(anchor: HTMLButtonElement, fallback: HTMLElement) 
   function finishClose() {
     if (!dialog.isConnected || !closing) return;
     closing = false;
+    delete dialog.dataset.closing;
     delete anchor.dataset.menuMounted;
     dialog.close();
     anchor.focus({ preventScroll: true });

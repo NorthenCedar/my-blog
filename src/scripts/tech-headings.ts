@@ -31,7 +31,7 @@ export function mountTechHeading(heading: HTMLElement) {
       acceptNode: node => node.parentElement?.closest('.display-sr, .heading-dot')
         ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
     });
-    const lines: { text: string; x: number; y: number; right: number; height: number }[] = [];
+    const lines: { text: string; x: number; y: number; right: number; bottom: number; chars: { ch: string; left: number }[] }[] = [];
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       let offset = 0;
       for (const char of node.textContent ?? '') {
@@ -40,17 +40,30 @@ export function mountTechHeading(heading: HTMLElement) {
         range.setEnd(node, offset);
         const box = range.getBoundingClientRect();
         if (box.width === 0 || box.height === 0) continue;
+        const left = box.left - headingBox.left;
         const y = box.top - headingBox.top;
+        const right = box.right - headingBox.left;
+        const bottom = box.bottom - headingBox.top;
         const last = lines.at(-1);
-        if (last && Math.abs(last.y - y) < 2) {
+        if (last && Math.abs(last.y - y) < 4) {
           last.text += char;
-          last.right = Math.max(last.right, box.right - headingBox.left);
+          last.x = Math.min(last.x, left);
+          last.y = Math.min(last.y, y);
+          last.right = Math.max(last.right, right);
+          last.bottom = Math.max(last.bottom, bottom);
+          last.chars.push({ ch: char, left });
         } else {
-          lines.push({ text: char, x: box.left - headingBox.left, y, right: box.right - headingBox.left, height: box.height });
+          lines.push({ text: char, x: left, y, right, bottom, chars: [{ ch: char, left }] });
         }
       }
     }
-    const visibleLines = lines.filter(line => line.text.trim());
+    const visibleLines = lines
+      .map(line => {
+        const text = line.text.trimEnd();
+        const glyphXs = line.chars.slice(0, Array.from(text).length).map(c => c.left - line.x);
+        return { text, x: line.x, y: line.y, right: line.right, height: line.bottom - line.y, glyphXs };
+      })
+      .filter(line => line.text.trim());
     if (!visibleLines.length) return;
     const style = getComputedStyle(heading);
     const size = Number.parseFloat(style.fontSize);
@@ -63,7 +76,8 @@ export function mountTechHeading(heading: HTMLElement) {
     let ready = 0;
     root.render(visibleLines.map((line, index) => createElement(TechText, {
       key: ticket + ':' + index,
-      text: line.text.trimEnd(),
+      text: line.text,
+      glyphXs: line.glyphXs,
       fontFamily: style.fontFamily,
       fontSize: size,
       fontWeight: Number(style.fontWeight) || 600,

@@ -35,6 +35,7 @@ type Kick = { index: number; at: number; velocity: number };
 export interface TechTextProps {
   onFirstFrame?: () => void;
   naturalSize?: boolean;
+  glyphXs?: number[];
   text?: string;
   fontFamily?: string;
   fontWeight?: number;
@@ -65,7 +66,7 @@ export interface TechTextProps {
   style?: CSSProperties;
 }
 
-type Settings = Required<Omit<TechTextProps, 'className' | 'style' | 'onFirstFrame'>>;
+type Settings = Required<Omit<TechTextProps, 'className' | 'style' | 'onFirstFrame' | 'glyphXs'>> & { glyphXs?: number[] };
 
 const LABEL_FONT = '10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 const FALLOFF_STEPS = 8;
@@ -127,6 +128,7 @@ const TechText = ({
   className = '',
   onFirstFrame,
   naturalSize = false,
+  glyphXs,
   style
 }: TechTextProps) => {
   const containerRef = useRef<HTMLSpanElement>(null);
@@ -164,7 +166,8 @@ const TechText = ({
       intro,
       introDuration,
       guides,
-      naturalSize
+      naturalSize,
+      glyphXs
     };
     wakeRef.current();
   });
@@ -276,6 +279,7 @@ const TechText = ({
         s.fontWeight,
         s.fontSize,
         s.naturalSize,
+        s.glyphXs?.join(','),
         s.letterSpacing,
         s.align,
         ink,
@@ -311,8 +315,13 @@ const TechText = ({
       const margin = s.naturalSize ? 0 : width * 0.05;
       const start =
         s.align === 'left' ? margin : s.align === 'right' ? width - margin - inkWidth : (width - inkWidth) / 2;
-      const x = start + m.actualBoundingBoxLeft;
-      const baseline = (height - inkHeight) / 2 + m.actualBoundingBoxAscent;
+      // naturalSize 用于原位接管 DOM 标题：保留原生左留白与字体度量基线，避免首次悬停向左上角跳位。
+      const x = s.naturalSize ? 0 : start + m.actualBoundingBoxLeft;
+      const fontAscent = m.fontBoundingBoxAscent || m.actualBoundingBoxAscent;
+      const fontDescent = m.fontBoundingBoxDescent || m.actualBoundingBoxDescent;
+      const baseline = s.naturalSize
+        ? (height - (fontAscent + fontDescent)) / 2 + fontAscent
+        : (height - inkHeight) / 2 + m.actualBoundingBoxAscent;
       const xHeight = baseline - probe.measureText('x').actualBoundingBoxAscent;
       const capHeight = baseline - probe.measureText('H').actualBoundingBoxAscent;
       const ascender = baseline - probe.measureText('d').actualBoundingBoxAscent;
@@ -351,7 +360,7 @@ const TechText = ({
       chars.forEach((char, i) => {
         prefix += char;
         const own = probe.measureText(char);
-        const gx = x + probe.measureText(prefix).width - own.width;
+        const gx = s.glyphXs?.[i] !== undefined ? s.glyphXs[i]! : (x + probe.measureText(prefix).width - own.width);
         if (!char.trim()) return;
         const base = {
           char,
