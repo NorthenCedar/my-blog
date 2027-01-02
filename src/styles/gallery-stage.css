@@ -82,7 +82,8 @@ body.gallery-story .sp-viewport[hidden]{display:none!important}
 /* 公共外壳保留，展示区使用已验收的独立高度。 */
 body.gallery-story{color-scheme:light}
 html.dark body.gallery-story{color-scheme:dark}
-body.gallery-story .bath-mark{font-family:"Homemade Apple",'STXingkai','楷体',cursive}
+body.gallery-story .bath-mark{font-family:"Homemade Apple",'STXingkai','楷体',cursive;transition:opacity .35s ease}
+html.bath-font-wait body.gallery-story .bath-mark{opacity:0;animation-play-state:paused}
 body.gallery-story .kind-wide .frame{aspect-ratio:var(--gallery-cover-ratio)}
 body.gallery-story .slide[data-weight=regular] .main-ink{stroke-width:2.5}
 body.gallery-story .slide[data-weight=regular] .echo-ink{stroke-width:.8;opacity:.4}

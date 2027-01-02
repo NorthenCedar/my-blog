@@ -154,6 +154,7 @@ const imageURL = /^https?:$/.test(shareURL.protocol) ? shareURL.href : new URL('
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="alternate" type="application/rss+xml" title={`${site.name} — RSS`} href="/rss.xml" />
     <link rel="preload" href="/fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin />
+    <slot name="head" />
     {/* 首帧保险（**两块并成一块**，见下）。都是 inline + 同步（classic）脚本：
         type=module 会被 defer 到绘制之后，那就晚了。
         ① 页面过渡的蒙版（2026-09-27）：上一页在点击时把 pt 写进 sessionStorage 并盖上蒙版；

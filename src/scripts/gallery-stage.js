@@ -3,7 +3,7 @@ import './develop';
 import {finishGalleryEntry} from './gallery-entry';
 import {coverMotion} from './gallery-cover-motion.mjs';
 import { onPage } from './page-lifecycle';
-onPage(({document, keep, matchMedia, ResizeObserver, requestAnimationFrame, addEventListener}) => {
+onPage(({document, keep, matchMedia, ResizeObserver, requestAnimationFrame, addEventListener, setTimeout, clearTimeout}) => {
 const root=document.documentElement,stage=document.querySelector('[data-stage]'),slides=[...document.querySelectorAll('[data-slide]')];
 if(!slides.length)return;
 const selection=createNavigator(slides.length),reduce=matchMedia('(prefers-reduced-motion:reduce)');
@@ -18,6 +18,16 @@ const siteMeta=document.querySelector('[data-gallery-site-meta]');
 const publicFooter=document.querySelector('body.gallery-story>.foot');
 const fromTimeSlice=root.classList.contains('tsl-in')&&!reduce.matches;
 const entryWheelGuard=createEntryWheelGuard({armed:fromTimeSlice,minHoldMs:900,quietGapMs:260,startAt:performance.now()});
+// 显影板手写花体（Homemade Apple）弱网首次冷加载时暂隐等待到位，避免先闪系统兜底字体再跳变。
+let fontTimer=0;
+const fonts=document.fonts;
+if(fonts&&typeof fonts.check==='function'&&typeof fonts.load==='function'&&!fonts.check('1em "Homemade Apple"')){
+  root.classList.add('bath-font-wait');
+  const done=()=>{clearTimeout(fontTimer);root.classList.remove('bath-font-wait');};
+  fontTimer=setTimeout(done,1800);
+  void fonts.load('1em "Homemade Apple"').then(done,done);
+  keep(done);
+}
 keep(finishGalleryEntry(root,reduce.matches));
 const topbar=document.querySelector('body.gallery-story>.topbar');
 function measureChrome(){if(topbar)root.style.setProperty('--gallery-topbar-height',`${topbar.getBoundingClientRect().height}px`)}

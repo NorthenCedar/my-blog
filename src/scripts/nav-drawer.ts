@@ -1,15 +1,32 @@
 import { onPage } from './page-lifecycle';
 
-onPage(({ document, keep, addEventListener }) => {
+type MountSiteMenu = typeof import('./staggered-site-menu').mountSiteMenu;
+// 全站 SPA 换页共享同一份增强菜单模块缓存，避免切页后冷启动退回原生降级。
+let cachedMount: MountSiteMenu | undefined;
+let loadingMount: Promise<MountSiteMenu | undefined> | undefined;
+
+function preloadMenu(): Promise<MountSiteMenu | undefined> {
+  if (cachedMount) return Promise.resolve(cachedMount);
+  if (!loadingMount) {
+    loadingMount = import('./staggered-site-menu')
+      .then(module => (cachedMount = module.mountSiteMenu))
+      .catch(() => {
+        loadingMount = undefined;
+        return undefined;
+      });
+  }
+  return loadingMount;
+}
+
+function canIdlePreload(): boolean {
+  if (!navigator.onLine) return false;
+  const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  return !(conn && (conn.saveData || /2g/.test(conn.effectiveType ?? '')));
+}
+
+onPage(({ document, window, keep, addEventListener, setTimeout, clearTimeout }) => {
   const bar = document.querySelector('[data-scroll-topbar]');
   if (bar) {
-    // React Bits 首页 Navbar.jsx 的滚动阈值 50px。
-    // 为什么不用双阈值迟滞（2026-11-16 实测结论）：
-    // 抽搐的根因不在阈值本身，而在「收条 → 整条变矮 → 文档高度变化 → 滚动锚定把
-    // scrollY 往回带 → 又跌回阈值下」这条自激回路；它在 Topbar.astro 里用一段等量的
-    // margin-block-end 占住高度、让流内高度恒定为 0 代价解决（滚轮实测 23–27 次 → 0 次）。
-    // 阈值保持单值：文章页 JS 有硬预算（tests/build-output.test.ts），双阈值要多几十
-    // 字节，而现在这个问题不再需要它。
     const scroll = () => bar.toggleAttribute('data-topbar-scrolled', scrollY > 50);
     addEventListener('scroll', scroll, { passive: true });
     scroll();
@@ -19,29 +36,62 @@ onPage(({ document, keep, addEventListener }) => {
   const drawer = document.querySelector<HTMLDialogElement>('[data-staggered-menu]');
   if (!fallback || !trigger || typeof drawer?.showModal !== 'function') return;
 
-  let mount: typeof import('./staggered-site-menu').mountSiteMenu | undefined;
-  const preload = () => {
-    void import('./staggered-site-menu').then(module => { mount = module.mountSiteMenu; }, () => {});
-  };
-  const open = () => {
+  let active = true;
+  let opening = false;
+  let idleId = 0;
+  let idleTimer = 0;
+  const openFallback = () => {
     trigger.focus({ preventScroll: true });
     drawer.showModal();
-    preload();
+    void preloadMenu();
   };
 
   trigger.hidden = false;
   const events = new AbortController();
   const options = { signal: events.signal };
-  trigger.addEventListener('pointerenter', preload, options);
-  trigger.addEventListener('click', () => {
-    if (drawer.open) return;
-    // 冷启动由原生面板立即滑入，增强模块就绪后再使用它的分层动画。
-    if (mount) {
-      keep(mount(trigger, drawer));
+  const warm = () => { void preloadMenu(); };
+  trigger.addEventListener('pointerenter', warm, options);
+  trigger.addEventListener('pointerdown', warm, options);
+  trigger.addEventListener('touchstart', warm, { ...options, passive: true });
+  trigger.addEventListener('focus', warm, options);
+
+  // 页面空闲后静默预热增强菜单，弱网或移动端首次直接点击也能立刻播完整分层动画。
+  if (!cachedMount && canIdlePreload()) {
+    idleTimer = setTimeout(() => {
+      idleTimer = 0;
+      if (!active || cachedMount || !canIdlePreload()) return;
+      if (typeof window.requestIdleCallback === 'function') {
+        idleId = window.requestIdleCallback(() => {
+          idleId = 0;
+          if (active && canIdlePreload()) void preloadMenu();
+        }, { timeout: 1200 });
+      } else {
+        void preloadMenu();
+      }
+    }, 900);
+  }
+
+  trigger.addEventListener('click', async () => {
+    if (drawer.open || opening) return;
+    if (cachedMount) {
+      keep(cachedMount(trigger, drawer));
       events.abort();
       return;
     }
-    open();
+    // 网卡时先短暂等待增强模块到位（上限 350ms），避免轻易跳过完整分层动画；超时则用带同款 CSS 分层动画的原生抽屉即时兜底。
+    opening = true;
+    const loaded = await Promise.race([
+      preloadMenu(),
+      new Promise<undefined>(resolve => setTimeout(() => resolve(undefined), 350)),
+    ]);
+    opening = false;
+    if (!active || drawer.open) return;
+    if (loaded) {
+      keep(loaded(trigger, drawer));
+      events.abort();
+      return;
+    }
+    openFallback();
   }, options);
   drawer.addEventListener('click', event => {
     if (event.target === drawer || (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey
@@ -52,9 +102,12 @@ onPage(({ document, keep, addEventListener }) => {
   // 公共脚本迟到时接管已打开的无脚本菜单。
   if (fallback.checked) {
     fallback.checked = false;
-    open();
+    openFallback();
   }
   keep(() => {
+    active = false;
+    clearTimeout(idleTimer);
+    if (idleId && typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(idleId);
     events.abort();
     if (drawer.open) drawer.close();
   });

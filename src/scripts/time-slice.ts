@@ -491,6 +491,8 @@ function init() {
         link.href = dest;
         document.head.append(link);
         keep(() => link.remove());
+        // 同步预热显影板手写花体字，确保滚完蝴蝶进入相册时字体已就绪不闪烁。
+        void document.fonts?.load('1em "Homemade Apple"').catch(() => {});
       }
     }
 

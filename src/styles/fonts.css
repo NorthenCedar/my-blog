@@ -34,10 +34,10 @@
      加载的是自己的 .ttf 副本）。
    ★ 自托管在 public/fonts/（48 KB），**不引 CDN** —— 与站内其余字体同一做法。
    ★★ 只有拉丁字形（unicode-range 是 Latin）：英文花体用它，中文另走系统手写体兜底。
-   ★ font-display: swap：字体没到时先用兜底体把字显示出来，不是"空一片"。 */
+   ★ font-display: block：配合相册页 preload 与字体就绪门控，避免弱网先闪系统兜底字体再跳变。 */
 @font-face {
   font-family: "Homemade Apple";
   src: url("/fonts/homemade-apple.woff2") format("woff2");
   font-weight: 400;
-  font-display: swap;
+  font-display: block;
 }

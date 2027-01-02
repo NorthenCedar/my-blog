@@ -21,6 +21,9 @@ const bathFrames = albums.flatMap(album => album.frames.flatMap(frame => {
 }));
 ---
 <Base title="相册" description={`${albums.map(album=>album.title).join('、')} · ${total} 张照片`} shareImage={shareImage} shareImageAlt={first?.alt} current="gallery" chrome="page" bodyClass="gallery-inf-plate gallery-story" fullWidth>
+  <Fragment slot="head">
+    <link rel="preload" href="/fonts/homemade-apple.woff2" as="font" type="font/woff2" crossorigin />
+  </Fragment>
   <Fragment slot="plate">
     <div class="tsl-veil" aria-hidden="true"></div>
     <div class="film-backdrop" aria-hidden="true"><div class="film-object" data-film><Fragment set:html={filmPattern()}/></div></div>

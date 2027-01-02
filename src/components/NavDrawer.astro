@@ -36,6 +36,10 @@ const socialLinks = [
 
 <dialog class="navshell" id="site-menu" data-staggered-menu lang="en" aria-label="Site menu">
   <label for="nav-toggle" class="navmask" aria-hidden="true"></label>
+  <div class="sm-prelayers nav-prelayers" aria-hidden="true">
+    <div class="sm-prelayer nav-prelayer-1"></div>
+    <div class="sm-prelayer nav-prelayer-2"></div>
+  </div>
   <nav class="navpanel staggered-menu-panel" aria-label="主导航">
     <label class="navclose sm-toggle" for="nav-toggle" aria-hidden="true">Close ×</label>
     <form method="dialog">
@@ -43,8 +47,8 @@ const socialLinks = [
     </form>
     <div class="sm-panel-inner">
       <ul class="sm-panel-list" data-numbering>
-        {NAV_LINKS.map(link => (
-          <li class="sm-panel-itemWrap">
+        {NAV_LINKS.map((link, idx) => (
+          <li class="sm-panel-itemWrap" style={`--nav-idx:${idx}`}>
             <a class="sm-panel-item" href={link.href} aria-current={current === link.key ? 'page' : undefined}>
               <span class="sm-panel-itemLabel">{labels[link.key]}</span>
             </a>
@@ -140,6 +144,9 @@ const socialLinks = [
   }
   /* 圆条态：顶栏 padding 由 --topbar-pad-block 收到 --sp-1，Menu 随之整体下移。 */
   [data-topbar-scrolled] .navclose { top: 2.36rem; }
+  .navshell .nav-prelayers { position: absolute; }
+  .navshell .nav-prelayer-1 { background: var(--nav-trail-first); }
+  .navshell .nav-prelayer-2 { background: var(--nav-trail-second); }
   .navtog:checked ~ .navshell { visibility: visible; display: block; }
   .navtog:checked ~ .navshell .navmask { pointer-events: auto; }
   .navtog:checked ~ .navshell .navpanel { pointer-events: auto; }
@@ -148,10 +155,39 @@ const socialLinks = [
   @media (prefers-reduced-motion: no-preference) {
     .navtog:checked ~ .navshell .navpanel,
     .navshell[open] .navpanel {
-      animation: nav-panel-in .65s var(--ease-glass);
+      animation: nav-panel-in .65s cubic-bezier(.16, 1, .3, 1) .14s both;
     }
     @keyframes nav-panel-in {
       from { transform: translateX(100%); }
+      to { transform: translateX(0); }
+    }
+    .navtog:checked ~ .navshell .nav-prelayers,
+    .navshell[open] .nav-prelayers { opacity: 1; }
+    .navtog:checked ~ .navshell .nav-prelayer-1,
+    .navshell[open] .nav-prelayer-1 {
+      opacity: 1;
+      animation: nav-panel-in .5s cubic-bezier(.16, 1, .3, 1) 0s both;
+    }
+    .navtog:checked ~ .navshell .nav-prelayer-2,
+    .navshell[open] .nav-prelayer-2 {
+      opacity: 1;
+      animation: nav-panel-in .5s cubic-bezier(.16, 1, .3, 1) .07s both;
+    }
+    .navtog:checked ~ .navshell .sm-panel-itemLabel,
+    .navshell[open] .sm-panel-itemLabel {
+      animation: nav-item-in .72s cubic-bezier(.16, 1, .3, 1) calc(.22s + var(--nav-idx, 0) * .055s) both;
+    }
+    .navtog:checked ~ .navshell .sm-socials,
+    .navshell[open] .sm-socials {
+      animation: nav-socials-in .55s cubic-bezier(.16, 1, .3, 1) .44s both;
+    }
+    @keyframes nav-item-in {
+      from { transform: translateY(140%) rotate(10deg); }
+      to { transform: translateY(0) rotate(0deg); }
+    }
+    @keyframes nav-socials-in {
+      from { opacity: 0; transform: translateY(18px); }
+      to { opacity: 1; transform: translateY(0); }
     }
   }
   .navshell [data-nav-close], .navshell[open] label { display: none; }

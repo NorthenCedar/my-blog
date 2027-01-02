@@ -354,6 +354,10 @@ describe('相册页显影板：纯色底、搅动显影与降级', () => {
     expect(script, '字体栈里没有 Homemade Apple ⇒ 不是站主要的那款花体（参考站同款）').toBe(true);
     expect(cnName, '拉丁手写体之外没有中文兜底 ⇒ 万一渲染中文会掉成默认黑体').toBe(true);
     expect(face && shipped, '字体没自托管到 public/fonts（或 @font-face 不存在）⇒ 花体字不生效').toBe(true);
+    expect(FONTS, '显影板花体应使用 font-display: block，避免弱网先闪兜底字体').toMatch(/font-family:\s*"Homemade Apple"[\s\S]{0,180}?font-display:\s*block/);
+    const galleryPage = readFileSync('src/pages/gallery/index.astro', 'utf8');
+    expect(galleryPage, '相册页应预载 homemade-apple.woff2').toContain('href="/fonts/homemade-apple.woff2"');
+    expect(ACSS, '显影板文字需支持字体就绪门控').toContain('bath-font-wait');
     expect(noCdn, '引了外部字体服务 ⇒ 违反"站内不依赖外部资源"').toBe(true);
     expect(noFillText, '字画进了 canvas ⇒ 会被擦痕蒙版一起抠掉（站主要它擦不掉）').toBe(true);
     expect(above, '花体字没压在颗粒层之上 ⇒ 会被噪点糊住').toBe(true);

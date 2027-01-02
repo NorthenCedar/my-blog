@@ -15,7 +15,10 @@ export const NAVIGATION_UI_BOOT_BUDGET = 1024;
 // 2026-11-30：补齐换页底层 4 项修复（真 AbortController 分级超时、防预取脏缓存污染、满 1s 慢加载历史占位与捕获阶段 popstate 回退拦截、超时重试循环），
 // Base 共享 chunk 实测由 30639 B 增至 33701 B（+3062 B，零新增外部依赖）；满 1s 经典小恐龙面板拆进独立按需模块 pt-wait-game.*.js（实测 5773 B，零进首屏静态闭包）。
 // 按实测净增上调至 9728 B（+3584 B，留言首屏 88576 vs 新上限 89600 B，所有按需引擎隔离门闩照旧）。
-export const NAVIGATION_FEEDBACK_BOOT_BUDGET = 9728;
+// 2027-01-02：补齐蝴蝶直入相册交接、跨版本共享脚本检测及导航菜单空闲预热/点击短等逻辑，
+// Base 共享 chunk 实测净增约 +768 B（零新增外部依赖，staggered-site-menu 仍严格走动态按需加载）；
+// 按站主授权将导航引导预算合理上调 +2 KiB 至 11776 B，保留充裕维护余量。
+export const NAVIGATION_FEEDBACK_BOOT_BUDGET = 11776;
 // 访问事件和页脚可见性控制的编译增量使用独立预算。
 export const PAGE_STATS_BOOT_BUDGET = 1024;
 // 只给评论和文章各自的并发归并、目录缓存、身份下拉按需挂载入口与邮件提醒表单/首登补绑计入新增开销

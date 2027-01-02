@@ -161,11 +161,23 @@ html { scrollbar-color: var(--scrollbar-thumb) transparent; }
 .inner-scroll-rail[data-axis="x"] > span { inset: 4px auto 4px 0; }
 .inner-scroll-rail[data-dragging] > span { background: var(--scrollbar-thumb-drag); }
 :is(.navshell, .site-staggered) > .inner-scroll-frame { z-index: 11; }
-.staggered-menu-panel[inert] + .inner-scroll-frame { visibility: hidden; }
-.site-staggered[data-open] > .inner-scroll-frame { animation: inner-scroll-in .12s .48s both; }
+.staggered-menu-panel[inert] + .inner-scroll-frame {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .22s ease, visibility 0s linear .22s;
+}
+:is(.site-staggered[data-open], .navshell[open], .navtog:checked ~ .navshell) > .inner-scroll-frame {
+  animation: inner-scroll-in .48s var(--ease-interact, ease-out) .42s both;
+}
 @keyframes inner-scroll-in {
   from { opacity: 0; visibility: hidden; }
   to { opacity: 1; visibility: visible; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.site-staggered[data-open], .navshell[open], .navtog:checked ~ .navshell) > .inner-scroll-frame {
+    animation: none;
+  }
+  .staggered-menu-panel[inert] + .inner-scroll-frame { transition: none; }
 }
 
 /* 原生视频控件在浏览器的内部树里，普通 * 选不到；控件自己的 UA 光标会盖过继承。

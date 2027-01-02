@@ -64,6 +64,12 @@ describe('全站导航抽屉 · 横向溢出', () => {
     expect(entry?.[1]).toContain('.navtog:checked ~ .navshell .navpanel');
     expect(entry?.[1]).toContain('.navshell[open] .navpanel');
     expect(entry?.[2]).toMatch(/animation:\s*nav-panel-in\b/);
+    // 原生降级抽屉也补齐双色预备层与文字逐项弹起动画，弱网或断网打开同样有完整层次感
+    expect(SRC).toContain('nav-prelayers');
+    expect(SRC).toContain('nav-item-in');
+    const baseCss = readFileSync(join(ROOT, 'src/styles/base.css'), 'utf8');
+    expect(baseCss).toMatch(/:is\(\.site-staggered\[data-open\],\s*\.navshell\[open\][^)]*\)\s*>\s*\.inner-scroll-frame/);
+    expect(baseCss).toMatch(/animation:\s*inner-scroll-in\s+\.48s/);
   });
 
   it('打开态选择器跨了壳 —— 用后代而非同级兄弟', () => {
