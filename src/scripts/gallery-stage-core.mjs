@@ -19,14 +19,35 @@ export function createNavigator(count){
 }
 export const swipeIntent=(dx,dy)=>Math.abs(dy)>=46&&Math.abs(dy)>Math.abs(dx)*1.15?(dy<0?1:-1):0;
 export const wheelPixels=(delta,mode,height)=>delta*(mode===1?18:mode===2?height:1);
-export function mountWheelNavigation(element,{scene,blocked,flip,passThrough=()=>false,nativeScroll=()=>false,inside=event=>!!event.target.closest('[data-spiral]'),height=()=>innerHeight,now=()=>performance.now()}){
+/** 蝴蝶交接进入相册显影板时吸收滚轮/触控板惯性余波：需过最短停留且滚轮停顿后再放行翻页。 */
+export function createEntryWheelGuard({armed=false,minHoldMs=900,quietGapMs=260,startAt=0}={}){
+  let active=!!armed,lastWheelAt=-Infinity;
+  return {
+    get active(){return active;},
+    block(delta,now){
+      if(!active||!Number.isFinite(delta)||!delta)return false;
+      const sinceEnter=now-startAt;
+      const sinceLast=now-lastWheelAt;
+      if(sinceEnter>=minHoldMs&&sinceLast>=quietGapMs){
+        active=false;
+        return false;
+      }
+      lastWheelAt=now;
+      return true;
+    },
+  };
+}
+export function mountWheelNavigation(element,{scene,blocked,flip,passThrough=()=>false,nativeScroll=()=>false,inside=event=>!!event.target.closest('[data-spiral]'),height=()=>innerHeight,now=()=>performance.now(),entryGuard=null}){
   let pageWheel=createWheelIntent(),previousRegion=null;
   const ignored=event=>event.defaultPrevented||event.ctrlKey||event.metaKey||blocked();
   const pageInput=event=>{
     if(ignored(event))return;
     const delta=wheelPixels(event.deltaY,event.deltaMode,height());if(!Number.isFinite(delta)||!delta)return;
-    event.preventDefault();if(previousRegion!=='page'){pageWheel=createWheelIntent();previousRegion='page';}
-    const direction=pageWheel.push(delta,now());if(direction)flip(direction);
+    event.preventDefault();
+    const t=now();
+    if(scene()==='develop'&&entryGuard?.block(delta,t))return;
+    if(previousRegion!=='page'){pageWheel=createWheelIntent();previousRegion='page';}
+    const direction=pageWheel.push(delta,t);if(direction)flip(direction);
   };
   element.addEventListener('wheel',event=>{
     if(ignored(event))return;

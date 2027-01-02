@@ -70,3 +70,42 @@ test('减少动效的平铺网格保留原生滚动，不转盘也不误翻幕',
   const e=nativeWheelFixture(),event=e.wheel(true,false,true);
   assert.equal(event.defaultPrevented,false);assert.equal(e.nativeTurns,0);assert.equal(e.page.index,1);
 });
+test('蝴蝶交接进入显影板时吸收连续滚轮惯性，停稳后再往下滚才翻到下一页',()=>{
+  let now=1000;
+  const handlers=[],page=core.createNavigator(4);
+  const element={addEventListener(type,fn,options){handlers.push({fn,capture:!!options.capture})}};
+  const guard=core.createEntryWheelGuard({armed:true,minHoldMs:900,quietGapMs:260,startAt:now});
+  core.mountWheelNavigation(element,{
+    scene:()=>page.index===0?'develop':'arc',
+    blocked:()=>false,
+    flip:direction=>page.step(direction),
+    height:()=>800,
+    now:()=>now,
+    entryGuard:guard,
+  });
+  const send=(deltaY,at)=>{
+    now=at;
+    const event={ctrlKey:false,metaKey:false,defaultPrevented:false,deltaX:0,deltaY,deltaMode:0,target:{closest:()=>null},preventDefault(){this.defaultPrevented=true},stopPropagation(){}};
+    for(const h of handlers.filter(h=>h.capture))h.fn(event);
+    return event;
+  };
+  // 刚进显影板的 0~1200ms 内，触控板惯性持续每 40ms 触发一次，始终停留在显影板（index=0）
+  for(let t=1020;t<=2200;t+=40){
+    const ev=send(60,t);
+    assert.equal(ev.defaultPrevented,true);
+    assert.equal(page.index,0);
+  }
+  // 惯性停止 280ms（>= quietGapMs）后用户主动再往下滚，立刻翻到第 1 幕
+  send(60,2480);
+  assert.equal(page.index,1);
+  assert.equal(guard.active,false);
+});
+test('非蝴蝶交接进入显影板时滚轮不设入场拦截，向下滚立即翻页',()=>{
+  const handlers=[],page=core.createNavigator(4);
+  const element={addEventListener(type,fn,options){handlers.push({fn,capture:!!options.capture})}};
+  const guard=core.createEntryWheelGuard({armed:false,minHoldMs:900,quietGapMs:260,startAt:0});
+  core.mountWheelNavigation(element,{scene:()=>'develop',blocked:()=>false,flip:direction=>page.step(direction),height:()=>800,now:()=>50,entryGuard:guard});
+  const event={ctrlKey:false,metaKey:false,defaultPrevented:false,deltaX:0,deltaY:60,deltaMode:0,target:{closest:()=>null},preventDefault(){this.defaultPrevented=true},stopPropagation(){}};
+  for(const h of handlers.filter(h=>h.capture))h.fn(event);
+  assert.equal(page.index,1);
+});

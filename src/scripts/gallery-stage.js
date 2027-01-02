@@ -1,4 +1,4 @@
-import {mountWheelNavigation,createNavigator,swipeIntent} from './gallery-stage-core.mjs';
+import {mountWheelNavigation,createNavigator,createEntryWheelGuard,swipeIntent} from './gallery-stage-core.mjs';
 import './develop';
 import {finishGalleryEntry} from './gallery-entry';
 import {coverMotion} from './gallery-cover-motion.mjs';
@@ -16,6 +16,8 @@ const film=document.querySelector('[data-film]');
 const overlayOpen=()=>!!(dialog&&dialog.open)||!!document.querySelector('dialog:modal,[data-notices][aria-expanded="true"]');
 const siteMeta=document.querySelector('[data-gallery-site-meta]');
 const publicFooter=document.querySelector('body.gallery-story>.foot');
+const fromTimeSlice=root.classList.contains('tsl-in')&&!reduce.matches;
+const entryWheelGuard=createEntryWheelGuard({armed:fromTimeSlice,minHoldMs:900,quietGapMs:260,startAt:performance.now()});
 keep(finishGalleryEntry(root,reduce.matches));
 const topbar=document.querySelector('body.gallery-story>.topbar');
 function measureChrome(){if(topbar)root.style.setProperty('--gallery-topbar-height',`${topbar.getBoundingClientRect().height}px`)}
@@ -83,8 +85,12 @@ function show(index,direction=1,initial=false){
   }
   for(const el of target.querySelectorAll('[data-reveal]')){
     const order=Number(el.dataset.order);
+    const developEntry=initial&&fromTimeSlice&&target.dataset.kind==='develop';
     if(!returning){cancel(el);el.style.opacity=order<0?'0':'1';el.style.transform=order<0?'translateY(12px)':order<3?'translateY(120%) rotate(2deg)':'translateY(20px)';if(order>=3)el.style.opacity='0';}
-    animate(el,{opacity:'1',transform:'translateY(0px) rotate(0deg)'},{duration:order<3?720:560,delay:reduce.matches?0:Math.max(80,180+order*80)});
+    animate(el,{opacity:'1',transform:'translateY(0px) rotate(0deg)'},{
+      duration:developEntry?820:(order<3?720:560),
+      delay:reduce.matches?0:(developEntry?(order<0?320:480):Math.max(80,180+order*80)),
+    });
   }
   for(const path of target.querySelectorAll('[data-draw]')){
     if(!returning){cancel(path);path.style.strokeDashoffset='1000';}
@@ -114,6 +120,7 @@ mountWheelNavigation(document,{
     const list=event.target.closest('[data-arc-fallback]');
     return !!list&&(event.deltaY<0?list.scrollTop>0:list.scrollTop+list.clientHeight<list.scrollHeight-1);
   },
+  entryGuard:entryWheelGuard,
   flip:direction=>go(selection.index+direction)
 });
 // 浮在画布上的导航保持可点击；经过控件时把鼠标位置送回同一套显影逻辑。

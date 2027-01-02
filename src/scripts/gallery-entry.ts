@@ -7,6 +7,6 @@ export function finishGalleryEntry(root:HTMLElement,reduced=false){
   if(reduced){clear();return clear;}
   veil?.addEventListener('animationend',clear,{once:true});
   win.addEventListener('pagehide',clear,{once:true});
-  timer=win.setTimeout(clear,1100);
+  timer=win.setTimeout(clear,1750);
   return clear;
 }

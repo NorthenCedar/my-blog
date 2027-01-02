@@ -15,6 +15,6 @@ it('时间切片交接结束后清理背景标记，动画事件缺失也有兜�
   vi.useFakeTimers();document.documentElement.className='tsl-in';document.body.innerHTML='<div class="tsl-veil"></div>';
   const dispose=finishGalleryEntry(document.documentElement);document.querySelector('.tsl-veil')!.dispatchEvent(new Event('animationend'));
   expect(document.documentElement.classList.contains('tsl-in')).toBe(false);dispose();
-  document.documentElement.className='tsl-in';const stop=finishGalleryEntry(document.documentElement);vi.advanceTimersByTime(1200);
+  document.documentElement.className='tsl-in';const stop=finishGalleryEntry(document.documentElement);vi.advanceTimersByTime(1800);
   expect(document.documentElement.classList.contains('tsl-in')).toBe(false);stop();
 });
