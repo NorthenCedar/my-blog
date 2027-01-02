@@ -5,7 +5,7 @@ import { TAGS } from '../../tag-registry.ts';
 import { projectSchema,safeLink } from '../project-schema.ts';
 import { forgePageSchema } from '../forge-page-schema.ts';
 import { resourcesPageSchema } from '../resources-schema.ts';
-import { PROTECTED_AVATAR_IDS } from '../visitor-avatars.ts';
+import { PROTECTED_AVATAR_IDS } from '../visitor-avatar-constants.ts';
 import { z } from 'astro/zod';
 import MarkdownIt from 'markdown-it';
 import { requireContentLink } from '../content-urls.mjs';

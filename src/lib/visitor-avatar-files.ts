@@ -1,4 +1,4 @@
-import avatarCatalog from '../../content/pages/avatars.json' with { type: 'json' };
+import avatarCatalog from '../../content/pages/avatars.json';
 
 /** 默认头像静态文件名清单（Vite 构建期由 avatar-files-plugin 静态内联为纯文件名数组，避免文章页打包分组元数据）。 */
 export const DEFAULT_AVATAR_FILES: readonly string[] = avatarCatalog.groups.flatMap(group => group.items.map(item => item.file));
