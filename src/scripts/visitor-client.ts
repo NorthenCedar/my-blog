@@ -1,4 +1,5 @@
 /** 登录表单和名片按点击创建 DOM，不自动打扰匿名访客。 */
+import { anonymousAvatarUrl } from '../lib/visitor-avatar-files';
 import { openCard, openLogin } from './visitor-dialog';
 import type { IdentityDropdown } from './visitor-mode-dropdown';
 export type Visitor = { id: string; nickname: string; bio: string; avatarUrl: string; isOwner: boolean; username?: string; email?: string };
@@ -49,9 +50,7 @@ export function loadViewer() {
   return loading = request;
 }
 export function defaultAvatar(kind: string, id: number) {
-  // 保留六个槽位的顺序，匿名留言刷新后仍是同一个图案。
-  const avatars = ['dorothy-comic.png', 'helix.svg', 'ptilopsis-comic.png', 'muelsyse-comic.png', 'orbit.svg', 'infinity.svg'];
-  return `/avatars/${avatars[(Math.abs(id) + (kind === 'reply' ? 3 : 0)) % avatars.length]}`;
+  return anonymousAvatarUrl(kind, id);
 }
 export function portrait(url: string, name: string, fallback = '/avatars/helix.svg') {
   const image = node('img', 'visitor-avatar');

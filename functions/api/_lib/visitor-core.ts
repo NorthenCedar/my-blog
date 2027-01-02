@@ -3,6 +3,11 @@ import { scrypt } from 'node:crypto';
 import { DEFAULT_AVATARS } from '../../../src/lib/visitor-avatars';
 import { BODY_CONTROL_OR_BIDI_RE, CONTROL_OR_BIDI_RE, parseOptionalEmail, UNSAFE_NAME_RE, type ReservedEmailOptions } from './comments-core';
 export const AVATARS = [...DEFAULT_AVATARS.map(avatar => avatar.id), 'silence'] as const;
+/** 新注册访客从全部默认头像中真随机抽取初始头像（新增头像自动纳入）。 */
+export function randomDefaultAvatar(): typeof DEFAULT_AVATARS[number]['id'] {
+  const index = crypto.getRandomValues(new Uint32Array(1))[0] % DEFAULT_AVATARS.length;
+  return DEFAULT_AVATARS[index].id;
+}
 const encoder = new TextEncoder();
 export class AccountError extends Error {
   constructor(public status: number, message: string) { super(message); }

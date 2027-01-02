@@ -21,3 +21,4 @@ export const DEFAULT_AVATARS = [
 ] as const;
 
 export const defaultAvatarUrl = (id: string) => DEFAULT_AVATARS.find(avatar => avatar.id === (id === 'silence' ? 'ptilopsis' : id))?.url ?? '/avatars/helix.svg';
+export { anonymousAvatarUrl, DEFAULT_AVATAR_FILES } from './visitor-avatar-files';

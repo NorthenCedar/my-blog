@@ -1,4 +1,4 @@
-import { AccountError, digest, DUMMY_PASSWORD_HASH, emailOf, fail, hashPassword, passwordOf, profileOf, randomToken, recoveryMatches, text, usernameOf, verifyPassword } from './_lib/visitor-core';
+import { AccountError, digest, DUMMY_PASSWORD_HASH, emailOf, fail, hashPassword, passwordOf, profileOf, randomDefaultAvatar, randomToken, recoveryMatches, text, usernameOf, verifyPassword } from './_lib/visitor-core';
 import { hasOnlyQueryParams } from './_lib/public-write';
 import { ACCOUNT_FIELDS, LIVE_ACCOUNT_SQL, accountEmail, accountJson, cleanupAccounts, consumeLimit, createSession, currentAccount, guardWrite, privateUser, readAccountBody, requireAccount, saveAccountEmail, sessionCookie, sessionToken, writeProof, type Account, type VisitorEnv } from './_lib/visitor-store';
 import { cleanAvatarPng } from './_lib/visitor-avatars';
@@ -36,7 +36,7 @@ export const onRequestPost: PagesFunction<VisitorEnv> = async ({ request, env })
       const hashed = await hashPassword(password);
       try {
         await env.COMMENTS_DB.prepare('INSERT INTO visitor_accounts (id,username,nickname,avatar,password_hash,recovery_hash,created_at) VALUES (?,?,?,?,?,?,?)')
-          .bind(id, username, `访客${id.slice(0, 6)}`, 'leaf', hashed, await digest(recoveryCode), new Date().toISOString()).run();
+          .bind(id, username, `访客${id.slice(0, 6)}`, randomDefaultAvatar(), hashed, await digest(recoveryCode), new Date().toISOString()).run();
       } catch (error) {
         if (/UNIQUE constraint failed.*username/i.test(String(error))) return accountJson({ error: '这个账号不可用，请换一个' }, 409);
         throw error;
