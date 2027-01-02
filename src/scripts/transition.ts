@@ -56,6 +56,8 @@ let idleTimer: number | undefined;
 let idleCancel: (() => void) | undefined;
 let waitGameModule: Promise<typeof import('./pt-wait-game')> | undefined;
 
+const baseScript = (doc: Document) => doc.querySelector('script[src*="Base.astro"]')?.getAttribute('src');
+
 const absUrl = (raw: string): string | null => {
   try { return new URL(raw, location.href).href; } catch { return null; }
 };
@@ -555,12 +557,10 @@ const cancelHover = (e: Event) => {
   window.clearTimeout(hoverTimer);
 };
 
-document.addEventListener('mouseover', (e) => schedulePrefetch(e.target), { passive: true });
-document.addEventListener('mouseout', cancelHover, { passive: true });
-document.addEventListener('focusin', (e) => schedulePrefetch(e.target), { passive: true });
-document.addEventListener('focusout', cancelHover, { passive: true });
-document.addEventListener('pointerdown', (e) => schedulePrefetch(e.target, true), { passive: true });
-document.addEventListener('touchstart', (e) => schedulePrefetch(e.target, true), { passive: true });
+const PASSIVE = { passive: true };
+for (const ev of ['mouseover', 'focusin'] as const) document.addEventListener(ev, (e) => schedulePrefetch(e.target), PASSIVE);
+for (const ev of ['mouseout', 'focusout'] as const) document.addEventListener(ev, cancelHover, PASSIVE);
+for (const ev of ['pointerdown', 'touchstart'] as const) document.addEventListener(ev, (e) => schedulePrefetch(e.target, true), PASSIVE);
 
 observeViewportLinks();
 scheduleIdleWarmup();
@@ -772,7 +772,8 @@ document.addEventListener('astro:before-preparation', (event) => {
         doc = parseDocument(page.html, page.mediaType);
       }
       navigation.newDocument = doc;
-      if (!navigation.newDocument.querySelector('[name="astro-view-transitions-enabled"]')) {
+      const curBase = baseScript(document), nextBase = baseScript(doc);
+      if (!doc.querySelector('[name="astro-view-transitions-enabled"]') || (curBase && nextBase && curBase !== nextBase)) {
         navigation.preventDefault();
         return true;
       }

@@ -5,6 +5,7 @@ import { gsap } from 'gsap';
 import { StaggeredMenu } from '../vendor/react-bits/StaggeredMenu';
 
 export function mountSiteMenu(anchor: HTMLButtonElement, fallback: HTMLElement) {
+  document.querySelectorAll('.site-menu-dialog').forEach(el => el.remove());
   const dialog = document.createElement('dialog');
   dialog.className = 'site-menu-dialog';
   dialog.lang = 'en';

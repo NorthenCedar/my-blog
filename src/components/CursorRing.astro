@@ -141,8 +141,8 @@ onPage(({document, addEventListener, matchMedia, requestAnimationFrame, Mutation
     // 原生 modal 位于浏览器顶层，普通页面的 z-index 再高也不能覆盖它。
     // 迁移同一组装饰节点，关闭/移除后归还 body；坐标仍由 fixed 定位指向视口。
     const syncModalLayer = () => {
-      // 访客界面只允许同时打开一个弹窗。
-      const host = document.querySelector('dialog[open]') ?? document.body;
+      // 多弹窗叠加时浏览器 top-layer 后开居上，光标始终挂到最后一个打开的弹窗。
+      const host = [...document.querySelectorAll('dialog[open]')].at(-1) ?? document.body;
       if (ripple.parentNode === host) return;
       // 搬节点会让 CSS 动画**从头**再播一遍（站主看到的就是同一个涟漪闪两次）。
       // 但也不能不搬：不搬的话弹窗打开期间涟漪留在 body 里，被 modal 的背景盖住 —— 等于没有涟漪。

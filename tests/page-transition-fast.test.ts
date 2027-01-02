@@ -835,4 +835,52 @@ describe('换页过渡 · 即时覆盖、内存预取与长文分片', () => {
       await win.happyDOM.close();
     }
   });
+
+  it('跨版本部署导致 Base.astro 共享脚本 hash 变化时，SPA 换页自动回退整页导航，防止新旧脚本双实例共存', async () => {
+    vi.useFakeTimers();
+    vi.resetModules();
+
+    const win = new Window({ url: 'https://northcedar.top/resources/' });
+    const doc = win.document;
+    doc.body.innerHTML = '<main><a id="about-link" href="/about/">关于</a></main><script type="module" src="/_astro/Base.astro_astro_type_script_index_0_lang.OLDHASH.js"></script>';
+
+    const fetchMock = vi.fn(async () => new Response(
+      '<!doctype html><html><head><meta name="astro-view-transitions-enabled" content="true"></head><body><main><h1>关于</h1></main><script type="module" src="/_astro/Base.astro_astro_type_script_index_0_lang.NEWHASH.js"></script></body></html>',
+      { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } },
+    ));
+
+    bindWindowTimersAndDom(win);
+    vi.stubGlobal('location', win.location);
+    vi.stubGlobal('history', win.history);
+    vi.stubGlobal('navigator', { onLine: true });
+    vi.stubGlobal('sessionStorage', win.sessionStorage);
+    vi.stubGlobal('DOMParser', win.DOMParser);
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => win.setTimeout(() => cb(performance.now()), 16));
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => win.clearTimeout(id));
+
+    try {
+      await import('../src/scripts/transition');
+
+      const ac = new AbortController();
+      const prepEvent = Object.assign(new win.Event('astro:before-preparation', { cancelable: true }), {
+        from: new URL('https://northcedar.top/resources/'),
+        to: new URL('https://northcedar.top/about/'),
+        direction: 'forward',
+        navigationType: 'push',
+        sourceElement: doc.getElementById('about-link'),
+        info: undefined,
+        newDocument: doc,
+        signal: ac.signal,
+        loader: async () => {},
+      });
+      doc.dispatchEvent(prepEvent);
+      await (prepEvent.loader as () => Promise<void>)();
+
+      expect(prepEvent.defaultPrevented, 'Base.astro 脚本 hash 变更时必须回退整页导航，避免双份共享脚本同时注册').toBe(true);
+    } finally {
+      await win.happyDOM.close();
+    }
+  });
 });
