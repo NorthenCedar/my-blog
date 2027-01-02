@@ -363,7 +363,8 @@ function init() {
   let waitTimer = 0;
   let retryTimer = 0;
   let navigation: 'idle' | 'pending' | 'failed' = 'idle';
-  const navigationInfo = {};
+  // 带上无缝交接标记：通知全站换页脚本跳过墨幕过渡，由绿/橙满屏直接浮现相册显影板。
+  const navigationInfo = { timeSliceHandoff: true };
   const showWait = (stalled: boolean, message: string) => {
     wait.hidden = false;
     waitText.textContent = message;

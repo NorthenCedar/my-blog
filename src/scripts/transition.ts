@@ -303,12 +303,19 @@ let onCoverDone: (() => void) | undefined;
 let waitingReveal = false;
 let preparing: AbortSignal | undefined;
 let swapping: AbortSignal | undefined;
+let handoffSignal: AbortSignal | undefined;
 let activeCancel: (() => void) | undefined;
 let waitHandle: SlowWaitHandle | undefined;
 let guardPushed = false;
 let suppressGuardPop = false;
 let onPendingEntry = false;
 let guardSeq = 0;
+
+/** 清理全部页面过渡状态类（保留 'pt-on', 'pt-play' 显式字面量以匹配源码收尾契约）。 */
+const dropPt = (el = root) => {
+  el.classList.remove('pt-on', 'pt-play');
+  el.classList.remove('pt-cover', 'pt-hold', 'pt-reveal', 'pt-slow');
+};
 
 function waitUntilAborted(signal: AbortSignal): Promise<void> {
   if (signal.aborted) return Promise.resolve();
@@ -370,8 +377,7 @@ function clearOverlay() {
   destroySlowWait();
   waitingReveal = false;
   onCoverDone = undefined;
-  root.classList.remove('pt-on', 'pt-play');
-  root.classList.remove('pt-cover', 'pt-hold', 'pt-reveal');
+  dropPt();
 }
 
 function finishAfter(ms: number) {
@@ -385,7 +391,7 @@ function beginReveal() {
   cancelRevealSchedule();
   destroySlowWait(true);
   if (!reducedMotion.matches) {
-    root.classList.remove('pt-cover', 'pt-hold', 'pt-play');
+    dropPt();
     root.classList.add('pt-on', 'pt-reveal');
     finishAfter(STALE_MS);
   } else {
@@ -624,6 +630,7 @@ document.addEventListener('astro:before-preparation', (event) => {
 
   const started = performance.now();
   const targetHref = navigation.to.href;
+  const handoff = (navigation.info as { timeSliceHandoff?: unknown } | undefined)?.timeSliceHandoff === true;
 
   window.clearTimeout(cleanupTimer);
   cancelIdleWarmup();
@@ -635,14 +642,16 @@ document.addEventListener('astro:before-preparation', (event) => {
   onCoverDone = undefined;
   try { sessionStorage.removeItem(KEY); } catch { /* 忽略无权限场景。 */ }
   preparing = signal;
-  root.classList.remove('pt-play', 'pt-hold', 'pt-reveal', 'pt-slow');
-  if (!reducedMotion.matches) root.classList.add('pt-on', 'pt-cover');
+  handoffSignal = handoff ? signal : undefined;
+  dropPt();
+  if (!handoff && !reducedMotion.matches) root.classList.add('pt-on', 'pt-cover');
 
   let currentEntry: CacheEntry | undefined;
   let retryWaiter: ((action: 'retry' | 'cancel') => void) | undefined;
   const combined = new AbortController();
 
   const teardown = () => {
+    if (handoffSignal === signal) handoffSignal = undefined;
     preparing = activeCancel = undefined;
     if (currentEntry && !currentEntry.settled) currentEntry.abort();
     currentEntry = undefined;
@@ -703,7 +712,7 @@ document.addEventListener('astro:before-preparation', (event) => {
     }
   }
 
-  if (!reducedMotion.matches) {
+  if (!handoff && !reducedMotion.matches) {
     slowTimer = window.setTimeout(() => {
       slowTimer = undefined;
       void ensureSlowWaitUi(false);
@@ -727,6 +736,7 @@ document.addEventListener('astro:before-preparation', (event) => {
         return true;
       }
       if (!page) {
+        if (handoff) throw new Error('handoff');
         const shown = await ensureSlowWaitUi(true, navigator.onLine ? '连接超时或网络较慢，页面暂时没拉下来' : '当前已离线，请检查网络连接');
         if (!shown) {
           navigation.preventDefault();
@@ -776,7 +786,10 @@ document.addEventListener('astro:before-preparation', (event) => {
   navigation.loader = async () => {
     try {
       let handled = false;
-      try { handled = await loadWithRetry(); } catch { handled = false; }
+      try { handled = await loadWithRetry(); } catch (err) {
+        if (handoff) throw err;
+        handled = false;
+      }
       if (!handled && !combined.signal.aborted) await loader();
       if (preparing !== signal || combined.signal.aborted) {
         // 如果是用户主动点取消/Esc（而 Astro 的 signal 尚未中止），静默挂起到下次真实导航自动 abort，
@@ -785,6 +798,7 @@ document.addEventListener('astro:before-preparation', (event) => {
         return;
       }
       if (navigation.defaultPrevented) {
+        if (handoffSignal === signal) handoffSignal = undefined;
         activeCancel = undefined;
         preparing = undefined;
         guardPushed = false;
@@ -794,7 +808,7 @@ document.addEventListener('astro:before-preparation', (event) => {
       // 加载成功准备切入新页：柔和淡出小恐龙并清除待机占位标记（绝不在此调 history.back() 与 Astro 抢 popstate）。
       guardPushed = false;
       destroySlowWait(true);
-      if (!reducedMotion.matches && !coverDone) {
+      if (!handoff && !reducedMotion.matches && !coverDone) {
         const left = Math.min(
           COVER_MS + 140 - (performance.now() - started),
           COVER_MS - (performance.now() - coverAnchor),
@@ -816,6 +830,7 @@ document.addEventListener('astro:before-preparation', (event) => {
       }
     } catch (error) {
       if (preparing === signal) {
+        if (handoffSignal === signal) handoffSignal = undefined;
         activeCancel = preparing = undefined;
         guardPushed = false;
         clearOverlay();
@@ -829,12 +844,16 @@ document.addEventListener('astro:after-swap', () => {
   onPendingEntry = Boolean(readHistoryState()?.__ptPending);
   if (!preparing || preparing !== swapping) return;
   const signal = preparing;
-  preparing = undefined;
-  activeCancel = undefined;
+  preparing = activeCancel = undefined;
+  if (handoffSignal === signal) {
+    handoffSignal = undefined;
+    clearOverlay();
+    return;
+  }
   destroySlowWait(true);
   if (!reducedMotion.matches) {
     cancelRevealSchedule();
-    root.classList.remove('pt-cover', 'pt-play', 'pt-reveal');
+    dropPt();
     root.classList.add('pt-on', 'pt-hold');
     waitingReveal = true;
     holdTimer = window.setTimeout(beginReveal, HOLD_MAX_MS);
@@ -861,9 +880,10 @@ document.addEventListener('astro:before-swap', (event) => {
   if (preparing === signal) {
     const nextRoot = newDocument.documentElement;
     if (root.classList.contains('dark')) nextRoot.classList.add('dark');
+    dropPt(nextRoot);
     if (!reducedMotion.matches) {
-      nextRoot.classList.remove('pt-cover', 'pt-play', 'pt-reveal', 'pt-slow');
-      nextRoot.classList.add('pt-on', 'pt-hold');
+      if (handoffSignal === signal) nextRoot.classList.add('tsl-in');
+      else nextRoot.classList.add('pt-on', 'pt-hold');
     }
   }
   if (navigationType !== 'push' || from.origin !== to.origin || from.pathname === to.pathname) return;

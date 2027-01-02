@@ -202,13 +202,9 @@ describe.skipIf(!hasDist)('日志页 · 走时仪：档位与标签带（2026-10
     const mons = [...PAGE.matchAll(/<text class="chrono-mon"[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
     const want = TIER === 'day'
       ? [...new Set(DATES.map((d) => Number(d.slice(5, 7)) + '月'))]
-      : /* 月格档：月份写进标签，额外那行只在**年份变化**时出现 */
-        [...new Set(DATES.map((d) => Number(d.slice(5, 7)) + '月'))];
-    if (TIER === 'day') {
-      expect(mons, '月份标记数 = 内容里出现的月份数').toEqual(want);
-    } else {
-      expect(mons.length, '月格档下只在年份变化处标年份').toBeLessThanOrEqual(1);
-    }
+      : /* 月格档：月份写进标签，额外那行在每个年份首次出现时标年份 */
+        [...new Set(DATES.map((d) => d.slice(0, 4) + '年'))];
+    expect(mons, TIER === 'day' ? '月份标记数 = 内容里出现的月份数' : '月格档下年份标记 = 内容里出现的年份序列').toEqual(want);
     /* ★ 每个月份标记必须**只出现一次**（重复出现 = 跨月判定写错了）。 */
     expect(new Set(mons).size, `月份标记有重复：${mons.join(',')}`).toBe(mons.length);
   });

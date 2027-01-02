@@ -92,6 +92,8 @@ body.gallery-story .slide[data-stroke=corner] .word-circle{display:none}
 @media(max-width:767px){body.gallery-story .slide[data-long-title=true] .album-title{white-space:normal}body.gallery-story .slide[data-long-title=true] .title-line{display:block}body.gallery-story .slide[data-long-title=true] .title-line+.title-line{margin-left:0}}
 body.gallery-story .tsl-veil{display:none}
 html.tsl-in body.gallery-story .tsl-veil{display:block;position:fixed;inset:0;z-index:31;pointer-events:none;background:var(--gallery-entry-bg);animation:gallery-veil-out .8s var(--ease) both}
+html.tsl-in:not(.gallery-stage-ready) body.gallery-story{background:var(--gallery-entry-bg)}
+html.tsl-in:not(.gallery-stage-ready) body.gallery-story .tsl-veil{animation-play-state:paused}
 @keyframes gallery-veil-out{from{opacity:1}to{opacity:0}}
 @media(prefers-reduced-motion:reduce){html.tsl-in body.gallery-story .tsl-veil{display:none}}
 body.gallery-story .page-inf{display:none}

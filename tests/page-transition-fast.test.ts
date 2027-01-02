@@ -719,4 +719,120 @@ describe('换页过渡 · 即时覆盖、内存预取与长文分片', () => {
       await win.happyDOM.close();
     }
   });
+
+  it('主页蝴蝶时间切片进入相册页（timeSliceHandoff）跳过全站墨幕过渡与小恐龙，swap 当帧同步暗色与 tsl-in 且不影响普通换页', async () => {
+    vi.useFakeTimers();
+    vi.resetModules();
+
+    const win = new Window({ url: 'https://northcedar.top/' });
+    const doc = win.document;
+    doc.documentElement.className = 'dark';
+    doc.body.innerHTML = `
+      <main><a id="about-link" href="/about/">关于</a></main>
+      <div class="pt" data-transition aria-hidden="true"><div class="pt-ink"></div><div class="pt-word">北杉札记</div><div class="pt-scan"></div></div>
+    `;
+
+    let resolveGallery!: (res: Response) => void;
+    const galleryPromise = new Promise<Response>((r) => { resolveGallery = r; });
+
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.endsWith('/gallery/')) return galleryPromise;
+      return Promise.resolve(new Response(
+        '<!doctype html><html><head><meta name="astro-view-transitions-enabled" content="true"></head><body><main><h1>关于</h1></main></body></html>',
+        { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } },
+      ));
+    });
+
+    bindWindowTimersAndDom(win);
+    vi.stubGlobal('location', win.location);
+    vi.stubGlobal('history', win.history);
+    vi.stubGlobal('navigator', { onLine: true });
+    vi.stubGlobal('sessionStorage', win.sessionStorage);
+    vi.stubGlobal('DOMParser', win.DOMParser);
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+    vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '' }));
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => win.setTimeout(() => cb(performance.now()), 16));
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => win.clearTimeout(id));
+
+    try {
+      await import('../src/scripts/transition');
+
+      // 1. 蝴蝶无缝交接进入相册：全程不挂 pt-*，超过 1 秒也不弹小恐龙
+      const ac = new AbortController();
+      const prepEvent = Object.assign(new win.Event('astro:before-preparation', { cancelable: true }), {
+        from: new URL('https://northcedar.top/'),
+        to: new URL('https://northcedar.top/gallery/'),
+        direction: 'forward',
+        navigationType: 'push',
+        sourceElement: undefined,
+        info: { timeSliceHandoff: true },
+        newDocument: doc,
+        signal: ac.signal,
+        loader: async () => {},
+      });
+      doc.dispatchEvent(prepEvent);
+
+      for (const cls of ['pt-on', 'pt-cover', 'pt-hold', 'pt-reveal', 'pt-play', 'pt-slow']) {
+        expect(doc.documentElement.classList.contains(cls), `蝴蝶直入不应挂载 ${cls}`).toBe(false);
+      }
+
+      const loadDone = (prepEvent.loader as () => Promise<void>)();
+      await vi.advanceTimersByTimeAsync(1200);
+      expect(doc.documentElement.classList.contains('pt-slow')).toBe(false);
+      expect(doc.querySelector('.pt-wait')).toBeNull();
+
+      resolveGallery(new Response(
+        '<!doctype html><html><head><meta name="astro-view-transitions-enabled" content="true"></head><body class="gallery-story"><div class="tsl-veil"></div><main>相册</main></body></html>',
+        { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } },
+      ));
+      await loadDone;
+
+      // 2. before-swap：新文档同步 dark 与 tsl-in，但绝不挂 pt-on / pt-hold
+      const swapEvent = Object.assign(new win.Event('astro:before-swap'), {
+        from: prepEvent.from,
+        to: prepEvent.to,
+        direction: 'forward',
+        navigationType: 'push',
+        sourceElement: undefined,
+        info: prepEvent.info,
+        newDocument: prepEvent.newDocument,
+        signal: ac.signal,
+      });
+      doc.dispatchEvent(swapEvent);
+      expect(prepEvent.newDocument.documentElement.classList.contains('dark')).toBe(true);
+      expect(prepEvent.newDocument.documentElement.classList.contains('tsl-in')).toBe(true);
+      expect(prepEvent.newDocument.documentElement.classList.contains('pt-on')).toBe(false);
+      expect(prepEvent.newDocument.documentElement.classList.contains('pt-hold')).toBe(false);
+
+      // 3. after-swap 与 page-load：绝不进入 pt-hold / pt-reveal
+      doc.dispatchEvent(new win.Event('astro:after-swap'));
+      doc.dispatchEvent(new win.Event('astro:page-load'));
+      await vi.advanceTimersByTimeAsync(60);
+      for (const cls of ['pt-on', 'pt-cover', 'pt-hold', 'pt-reveal', 'pt-play', 'pt-slow']) {
+        expect(doc.documentElement.classList.contains(cls), `相册揭幕期间不应残留 ${cls}`).toBe(false);
+      }
+
+      // 4. 随后的普通页面跳转仍完整保留原有墨幕过渡
+      const acNormal = new AbortController();
+      const normalPrep = Object.assign(new win.Event('astro:before-preparation', { cancelable: true }), {
+        from: new URL('https://northcedar.top/gallery/'),
+        to: new URL('https://northcedar.top/about/'),
+        direction: 'forward',
+        navigationType: 'push',
+        sourceElement: doc.getElementById('about-link'),
+        info: undefined,
+        newDocument: doc,
+        signal: acNormal.signal,
+        loader: async () => {},
+      });
+      doc.dispatchEvent(normalPrep);
+      expect(doc.documentElement.classList.contains('pt-on')).toBe(true);
+      expect(doc.documentElement.classList.contains('pt-cover')).toBe(true);
+      acNormal.abort();
+    } finally {
+      await win.happyDOM.close();
+    }
+  });
 });
